@@ -60,8 +60,24 @@ namespace Caro5D.Rules.Tests
             Assert.That(small.Attack(state, 3), Is.EqualTo(Verdict.OutOfBudget), "the budget is for the object's whole life");
         }
 
+        [TestCase("0,1,0", 2, "0 0 0 -3, 0 1 -3 3, 0 2 1 -2, 0 3 3 3, 0 4 2 -1, 0 5 -3 -3",
+            TestName = "Strike_UsesTheRingAnExpandCardAdds")]
+        [TestCase("1,0,0", 3, "0 0 0 0, 0 1 -1 2, 0 0 1 -2, 1 1 2 -2, 1 2 -1 0, 0 2 1 -2, 1 3 0 0, 0 3 1 0, 0 4 -1 1, 1 4 1 -1, " +
+            "0 5 2 0, 1 5 0 2, 1 6 -1 -2, 0 6 2 2, 1 7 1 0, 0 7 -1 -2",
+            TestName = "Strike_GoesOnAfterADefenderWithTwoBoardsStopsEveryThreat")]
+        [TestCase("2,0,0", 2, "0 0 0 0, 0 1 -2 1, 0 2 0 -1, 0 3 -1 2, 0 2 2 -2, 1 3 1 2, 0 4 1 -1, 1 4 1 -1, 0 3 -2 -2, -1 4 1 0, " +
+            "0 5 2 -2, -1 5 -2 0, 1 5 -1 -1, 0 6 -2 2, 1 6 -2 -2, -1 6 0 2, 1 7 1 1, 0 5 0 -2",
+            TestName = "Strike_PlaysABoardWhereNoStoneHelps")]
+        [TestCase("1,0,1", 2, "0 0 0 0, 0 1 -1 2, 0 2 -2 2, 0 3 2 2, 0 4 0 1, 0 5 -1 0, 0 6 1 2, 0 5 -2 -1, -1 6 1 -1, -1 7 2 1, " +
+            "0 7 0 2, 0 6 0 -1, 1 7 0 -2, 1 8 1 0, 0 8 0 -2, -1 8 1 -2, 1 9 2 0, -1 9 -1 -2, 0 9 2 -2, -1 10 -1 -1, 1 10 1 1",
+            TestName = "Strike_RotatesWithAStoneThatHelpsOnItsOwnBoard")]
+        public void Strike_IsFound(string hand, int turns, string moves)
+        {
+            Assert.That(Attack(TestGame.PlayWith(hand, hand, moves), turns), Is.EqualTo(Verdict.Win));
+        }
+
         [Test]
-        public void TwoTurnStrike_MatchesBruteForce([Values("0,0,0", "1,0,0", "1,0,1")] string hand)
+        public void TwoTurnStrike_MatchesBruteForce([Values("0,0,0", "1,0,0", "0,1,0", "1,0,1")] string hand)
         {
             int wins = 0, others = 0;
             // Brute force is slow with a rotate card: it tries every cell with every card.

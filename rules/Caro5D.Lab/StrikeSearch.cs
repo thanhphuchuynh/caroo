@@ -11,9 +11,9 @@ namespace Caro5D.Lab
     enum Defence { Ordinary, Full }
 
     /// <summary>
-    /// Looks for a strike: turns in a row that each threaten to win at once, until the defender cannot stop it.
-    /// Win is certain against the chosen defence. No only means that no strike of this kind exists: the attacker does not
-    /// try stones that neither build a threat nor stop one.
+    /// Looks for a strike: turns in a row that each end with a threat to win, until the defender cannot stop it.
+    /// Win is certain against the chosen defence. No only means that no strike exists: a plan with a quiet turn in it,
+    /// one that ends without a threat, is not found.
     /// </summary>
     sealed class StrikeSearch
     {
@@ -47,7 +47,7 @@ namespace Caro5D.Lab
         });
 
         /// <summary>The attacker's opponent is to move. Does every reply still lose within this many attacker turns?</summary>
-        public Verdict Hold(GameState state, Side attacker, int turns) => WithinBudget(() => Holds(state, attacker, turns));
+        public Verdict Hold(GameState state, Side attacker, int turns) => WithinBudget(() => Holds(state, attacker, turns, isTurnStart: true));
 
         sealed class OutOfBudgetException : Exception { }
 
@@ -81,21 +81,24 @@ namespace Caro5D.Lab
         {
             if (Threats.WinningMove(state) is Move winning) return winning;
             if (turns <= 1) return null;
-            foreach (var next in Attacks(state, attacker))
-                if (next.ToMove == attacker ? FindAttack(next, attacker, turns) != null : Holds(next, attacker, turns - 1))
+            foreach (var next in Attacks(state, attacker, turns))
+                if (next.ToMove == attacker ? FindAttack(next, attacker, turns) != null : Holds(next, attacker, turns - 1, isTurnStart: true))
                     return next.History[state.History.Count];
             return null;
         }
 
-        bool Holds(GameState state, Side attacker, int turns)
+        bool Holds(GameState state, Side attacker, int turns, bool isTurnStart)
         {
             if (state.ToMove == null) return state.WinningLine?.Side == attacker;
             if (state.ToMove == attacker) return FindAttack(state, attacker, turns) != null;
             if (Threats.WinningMove(state, allowJumps: defence == Defence.Full) != null) return false;
             var threats = Threats.Of(state, attacker);
-            if (threats.Count == 0) return false;
-            foreach (var next in defence == Defence.Full ? AllReplies(state, attacker.Opponent()) : OrdinaryReplies(state, threats))
-                if (!Holds(next, attacker, turns)) return false;
+            // The strike ends when the attacker's turn leaves no threat, not when the defender stops them all halfway.
+            // Before the attacker's last turn only a threat that this turn can finish counts.
+            var next = turns > 1 ? int.MaxValue : state.PresentNumber!.Value + 1;
+            if (isTurnStart && !threats.Any(t => Threats.IsReady(state, t, 0, next))) return false;
+            foreach (var reply in defence == Defence.Full ? AllReplies(state, attacker.Opponent()) : OrdinaryReplies(state, threats))
+                if (!Holds(reply, attacker, turns, isTurnStart: false)) return false;
             return true;
         }
 
@@ -132,26 +135,65 @@ namespace Caro5D.Lab
             bool IsPlayable(int index) => state.PlayableTimelines.Contains(state.Timelines[index].Id);
         }
 
-        IEnumerable<GameState> Attacks(GameState state, Side attacker)
+        /// <summary>
+        /// The last stone of a turn is tried only where the turn can end with a threat. The stones before it are tried
+        /// everywhere, because the threat may come from a board that is still to be played.
+        /// </summary>
+        IEnumerable<GameState> Attacks(GameState state, Side attacker, int turns)
         {
-            Bits blocks = default;
-            foreach (var threat in Threats.Of(state, attacker.Opponent())) blocks |= threat.Cells;
+            var present = state.PresentNumber!.Value;
+            var threats = Threats.Of(state, attacker);
+            var mustBreakLine = Threats.Of(state, attacker.Opponent()).Any(t => t.Second >= 0);
+            var hasRotate = state.RotateCards(attacker) > 0;
 
-            // All playable boards are played before the turn ends, so their order only matters when a jump can cut in.
+            // Every playable board is played before the turn ends. Their order matters only when a jump can cut in, or
+            // when a board can be rotated, which only the last stone of a turn may do.
             var playable = Playable(state);
-            if (state.Energy(attacker) == 0) playable = playable.GetRange(0, 1);
+            var isLast = playable.Count == 1;
+            if (state.Energy(attacker) == 0 && !hasRotate) playable = playable.GetRange(0, 1);
 
             foreach (var (timeline, board) in playable.Concat(Threats.Past(state, attacker)))
             {
                 var free = timeline.FreeCells(board);
                 var isJump = board.Number < timeline.Latest.Number;
-                var useful = (UsefulCells(state, timeline, board, attacker, Card.None) | blocks) & free;
+                var endsTurn = isJump ? board.Number < present : isLast;
+
+                // With one more turn to go, a line helps only if every board it still needs can be played by then.
+                var lastNumber = turns > 2 ? int.MaxValue : isJump && endsTurn ? board.Number + 2 : present + 2;
+
+                // Turning the only board is no use until a jump and one more turn after it.
+                var canRotate = hasRotate && endsTurn && (isJump || turns > 2 || state.Timelines.Count > 1);
                 foreach (var card in AllCards)
                 {
                     if (card == Card.Expand && state.ExpandCards(attacker) == 0) continue;
-                    if (card.IsRotation() && (state.RotateCards(attacker) == 0 || (!isJump && state.Timelines.Count == 1))) continue;
-                    var cells = card.IsRotation() ? UsefulCells(state, timeline, board, attacker, card) & free : useful;
-                    foreach (var next in TryAll(state, timeline, board, cells, card)) yield return next;
+                    if (card.IsRotation() && !canRotate) continue;
+                    var cells = endsTurn ? LastStone(card)
+                        // Before the last turn, a jump that builds nothing only gives the defender one more board.
+                        : isJump && turns == 2 ? Lines(attacker, card, 2)
+                        : free;
+                    foreach (var next in TryAll(state, timeline, board, cells & free, card)) yield return next;
+                }
+
+                Bits Lines(Side side, Card card, int missing, bool acrossOnly = false) =>
+                    LineCells(state, timeline, board, attacker, side, card, missing, lastNumber, turnGoesOn: !endsTurn, acrossOnly);
+
+                Bits LastStone(Card card)
+                {
+                    // Rotating changes nothing on one board. Unless it makes or breaks a line across boards by itself, the
+                    // stone has to be on such a line, or the same stone without the card does as well.
+                    if (turns == 2 && card.IsRotation() && !mustBreakLine && !Lines(attacker, card, 1, acrossOnly: true).Any)
+                        return Lines(attacker, card, 2, acrossOnly: true);
+
+                    var building = Lines(attacker, card, 2);
+                    if (!threats.Any(t => Threats.IsReady(state, t, 0, lastNumber)) && !Lines(attacker, card, 1).Any) return building;
+
+                    // There is a threat wherever the stone goes.
+                    if (turns > 2) return free;
+
+                    // The attacker has to win next turn, so a stone on no line of either side is as good as any other.
+                    var useful = building | Lines(attacker.Opponent(), card, 1);
+                    var rest = free.Without(useful);
+                    return rest.Any ? useful | Bits.At(rest.FirstIndex()) : useful;
                 }
             }
         }
@@ -165,63 +207,77 @@ namespace Caro5D.Lab
         }
 
         /// <summary>
-        /// Cells on lines that could become a threat by the end of this turn if a stone is played there. With a rotation
-        /// only lines across boards count, because rotating changes nothing on one board.
+        /// The mover plays from this board with this card. Returns the cells of every line through the new board that the
+        /// side can still finish and that, before the stone, needs at most this many stones there and one next to it. A
+        /// neighbour still to be played this turn may get two, and a card. Boards after the last number get no more stones.
         /// </summary>
-        static Bits UsefulCells(GameState state, Timeline timeline, Board board, Side side, Card card)
+        static Bits LineCells(GameState state, Timeline timeline, Board board, Side mover, Side side, Card card,
+            int missing, int lastNumber, bool turnGoesOn, bool acrossOnly)
         {
             var isJump = board.Number < timeline.Latest.Number;
+            var radius = card == Card.Expand ? board.Radius + 1 : board.Radius;
             var own = Rotate(board.Of(side), card);
             var enemies = Rotate(board.Of(side.Opponent()), card);
             var here = isJump ? default : Rotate(board.PlayedHere(side), card);
-            Bits useful = default;
+            var open = LineTable.Inside(radius).Without(own | enemies);
+            Bits cells = default;
 
-            if (!card.IsRotation())
+            var count = acrossOnly ? 0 : LineTable.CountFor(radius);
+            for (var l = 0; l < count; l++)
             {
-                var count = LineTable.CountFor(board.Radius);
-                for (var l = 0; l < count; l++)
-                {
-                    ref readonly var line = ref LineTable.Lines[l];
-                    if ((line.All & enemies).Any) continue;
-                    var missing = line.All.Without(own);
-                    if (missing.Count() <= 2) useful |= missing;
-                }
+                ref readonly var line = ref LineTable.Lines[l];
+                if (!(line.All & enemies).Any && CanFill(line.All.Without(own))) cells |= line.All;
             }
 
             var timelines = state.Timelines;
             if (isJump)
             {
-                AddAcross(timelines[side == Side.X ? timelines.Count - 1 : 0]);
+                AddNeighbour(timelines[mover == Side.X ? timelines.Count - 1 : 0]);
             }
             else
             {
                 for (var i = 0; i < timelines.Count; i++)
-                    if (Math.Abs(timelines[i].Id - timeline.Id) == 1) AddAcross(timelines[i]);
+                    if (Math.Abs(timelines[i].Id - timeline.Id) == 1) AddNeighbour(timelines[i]);
             }
-            return card.IsRotation() ? Rotate(useful, Inverse(card)) : useful;
+            return Rotate(cells, Inverse(card));
 
-            void AddAcross(Timeline neighbour)
+            bool CanFill(Bits gaps) => !gaps.Without(open).Any && gaps.Count() <= missing;
+
+            void AddNeighbour(Timeline neighbour)
             {
                 var other = neighbour.Latest;
-                var there = other.PlayedHere(side);
-                if (!there.Any) return;
-                var blocked = enemies | other.Of(side.Opponent());
-                var missingThere = neighbour.IsOpen && other.Number == state.PresentNumber ? 2 : 1;
-                var count = LineTable.CountFor(Math.Max(board.Radius, other.Radius));
-                for (var l = 0; l < count; l++)
+                if (!other.PlayedHere(side).Any) return;
+                if (!turnGoesOn || other.Number != state.PresentNumber)
+                {
+                    AddAcross(other, Card.None, 1);
+                    return;
+                }
+                foreach (var later in AllCards)
+                    if (later == Card.None
+                        || (later == Card.Expand && card != Card.Expand && state.ExpandCards(mover) > 0)
+                        || (later.IsRotation() && state.RotateCards(mover) > 0)) AddAcross(other, later, 2);
+            }
+
+            void AddAcross(Board other, Card otherCard, int missingThere)
+            {
+                var otherRadius = otherCard == Card.Expand ? other.Radius + 1 : other.Radius;
+                var there = Rotate(other.PlayedHere(side), otherCard);
+                var openThere = other.Number <= lastNumber
+                    ? LineTable.Inside(otherRadius).Without(Rotate(other.Taken, otherCard)) : default;
+                var blocked = enemies | Rotate(other.Of(side.Opponent()), otherCard);
+                var lines = LineTable.CountFor(Math.Max(radius, otherRadius));
+                for (var l = 0; l < lines; l++)
                 {
                     ref readonly var line = ref LineTable.Lines[l];
                     if ((line.All & blocked).Any) continue;
-                    AddSplit(line.First3, line.Last2);
-                    AddSplit(line.First2, line.Last3);
-                    AddSplit(line.Last3, line.First2);
-                    AddSplit(line.Last2, line.First3);
+                    if (Split(line.First3, line.Last2) || Split(line.First2, line.Last3)
+                        || Split(line.Last3, line.First2) || Split(line.Last2, line.First3)) cells |= line.All;
                 }
 
-                void AddSplit(Bits onBoard, Bits onOther)
+                bool Split(Bits onBoard, Bits onOther)
                 {
-                    var missing = onBoard.Without(here);
-                    if (missing.Count() <= 2 && onOther.Without(there).Count() <= missingThere) useful |= missing;
+                    var gapsThere = onOther.Without(there);
+                    return gapsThere.Count() <= missingThere && !gapsThere.Without(openThere).Any && CanFill(onBoard.Without(here));
                 }
             }
         }
