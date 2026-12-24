@@ -45,6 +45,7 @@ namespace Caro5D.Rules
     public sealed class GameState
     {
         const int StartRadius = 3;
+        static readonly Card[] AllCards = (Card[])System.Enum.GetValues(typeof(Card));
 
         readonly PlayerSetup x;
         readonly PlayerSetup o;
@@ -148,6 +149,25 @@ namespace Caro5D.Rules
                 return new MoveResult(MoveError.None, new GameState(Setup,
                     side == Side.X ? left : x, side == Side.O ? left : o, next, History.Append(move).ToArray(), winningLine));
             }
+        }
+
+        /// <summary>Every allowed move, found one at a time: ordinary moves first, then jumps. Empty when the game is over.</summary>
+        public IEnumerable<Move> LegalMoves()
+        {
+            if (!(ToMove is Side side)) yield break;
+
+            var present = Timelines.Where(t => PlayableTimelines.Contains(t.Id)).Select(t => (t.Id, Board: t.Latest));
+            var past = Timelines.SelectMany(t => t.Boards.Take(t.Boards.Count - 1).Select(b => (t.Id, Board: b)))
+                .Where(b => MoverOf(b.Board.Number) == side);
+
+            foreach (var (id, board) in present.Concat(past))
+                for (var y = -board.Radius; y <= board.Radius; y++)
+                    for (var x = -board.Radius; x <= board.Radius; x++)
+                        foreach (var card in AllCards)
+                        {
+                            var move = new Move(id, board.Number, new Cell(x, y), card);
+                            if (TryApply(move).Error == MoveError.None) yield return move;
+                        }
         }
 
         PlayerSetup HandOf(Side side) => side == Side.X ? x : o;
