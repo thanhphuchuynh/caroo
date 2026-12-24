@@ -1,0 +1,131 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Caro5D.Rules;
+
+namespace Caro5D.Play
+{
+    /// <summary>One move, drawn from the board it was played on to the board it made, which has the next number.</summary>
+    public sealed class Arrow
+    {
+        public int FromTimeline { get; }
+        public int FromBoard { get; }
+        public int ToTimeline { get; }
+
+        /// <summary>Who jumped, or null for an ordinary move.</summary>
+        public Side? Jumper { get; }
+
+        /// <summary>The rotation that was applied, or None.</summary>
+        public Card Turn { get; }
+
+        /// <summary>The stone that was played, where it is on the new board.</summary>
+        public Spot Stone { get; }
+
+        public IReadOnlyList<Vector2> Points { get; }
+
+        internal Arrow(Step step, params Vector2[] points)
+        {
+            FromTimeline = step.Move.Timeline;
+            FromBoard = step.Move.Board;
+            ToTimeline = step.Stone.Timeline;
+            Jumper = step.IsJump ? step.Side : (Side?)null;
+            Turn = step.Turn;
+            Stone = step.Stone;
+            Points = points;
+        }
+    }
+
+    /// <summary>
+    /// Where everything lies: time runs to the right, higher timelines are further up, and one cell is one unit wide.
+    /// </summary>
+    public sealed class Table
+    {
+        const float ColumnGap = 4;
+        const float RowGap = 3;
+
+        readonly Dictionary<int, Timeline> timelines;
+
+        /// <summary>The width of the widest board of the game, in cells.</summary>
+        public float BoardSize { get; }
+
+        public IReadOnlyList<Arrow> Arrows { get; }
+        public (Vector2 Min, Vector2 Max) Bounds { get; }
+
+        public Table(GameState state)
+        {
+            timelines = state.Timelines.ToDictionary(t => t.Id);
+            var boards = state.Timelines.SelectMany(t => t.Boards.Select(b => (t.Id, Board: b))).ToList();
+            BoardSize = 2 * boards.Max(b => HalfOf(b.Board));
+
+            var min = new Vector2(float.MaxValue);
+            var max = new Vector2(float.MinValue);
+            foreach (var (id, board) in boards)
+            {
+                min = Vector2.Min(min, Centre(id, board.Number) - new Vector2(HalfOf(board)));
+                max = Vector2.Max(max, Centre(id, board.Number) + new Vector2(HalfOf(board)));
+            }
+            Bounds = (min, max);
+
+            var steps = new List<Step>();
+            var replay = GameState.Start(state.Setup);
+            foreach (var move in state.History)
+            {
+                var next = replay.TryApply(move).State;
+                steps.Add(new Step(replay, next));
+                replay = next;
+            }
+            var jumps = steps.Where(s => s.IsJump).ToList();
+            Arrows = steps.Select(s => s.IsJump ? Jump(s, jumps) : new Arrow(s, Start(s, 0), End(s))).ToList();
+        }
+
+        public Vector2 Centre(int timeline, int board) => new Vector2(board * (BoardSize + ColumnGap), timeline * (BoardSize + RowGap));
+
+        public Vector2 At(Spot spot) => Centre(spot.Timeline, spot.Board) + new Vector2(spot.Cell.X, -spot.Cell.Y);
+
+        /// <summary>The cell under this point, or null between boards.</summary>
+        public Spot? Hit(Vector2 point)
+        {
+            var (timeline, board) = Nearest(point);
+            var from = point - Centre(timeline, board);
+            var cell = new Cell(Round(from.X), Round(-from.Y));
+            return BoardOrNull(timeline, board)?.Contains(cell) == true ? new Spot(timeline, board, cell) : (Spot?)null;
+        }
+
+        /// <summary>The board under this point, or null between boards.</summary>
+        public (int Timeline, int Board)? BoardAt(Vector2 point) => Hit(point) is Spot spot ? (spot.Timeline, spot.Board) : ((int, int)?)null;
+
+        (int Timeline, int Board) Nearest(Vector2 point) => (Round(point.Y / (BoardSize + RowGap)), Round(point.X / (BoardSize + ColumnGap)));
+
+        Board? BoardOrNull(int timeline, int board) => timelines.TryGetValue(timeline, out var found) ? found.BoardAt(board) : null;
+
+        static int Round(float value) => (int)MathF.Floor(value + .5f);
+
+        static float HalfOf(Board board) => board.Radius + .5f;
+
+        Vector2 Start(Step step, float up) => Centre(step.Move.Timeline, step.Move.Board)
+            + new Vector2(HalfOf(BoardOrNull(step.Move.Timeline, step.Move.Board)!) + .2f, up);
+
+        Vector2 End(Step step) => Centre(step.Stone.Timeline, step.Stone.Board)
+            - new Vector2(HalfOf(BoardOrNull(step.Stone.Timeline, step.Stone.Board)!) + .35f, 0);
+
+        /// <summary>
+        /// Out of the board, up or down between two columns, and into the new board. Jumps that share these columns get a
+        /// lane each. The latest one goes furthest, so it gets the lane closest to where it starts.
+        /// </summary>
+        Arrow Jump(Step step, List<Step> jumps)
+        {
+            var sameColumn = jumps.Where(j => j.Move.Board == step.Move.Board).ToList();
+            var lane = sameColumn.Count - 1 - sameColumn.IndexOf(step);
+            var x = Centre(0, step.Move.Board).X + BoardSize / 2 + .6f + 1.8f * (lane + .5f) / sameColumn.Count;
+
+            // Leaves above or below the middle, where the arrow of the ordinary move is.
+            var sameBoard = sameColumn.Where(j => j.Move.Timeline == step.Move.Timeline && j.Side == step.Side).ToList();
+            var up = .9f + 2.2f * sameBoard.IndexOf(step) / sameBoard.Count;
+
+            var start = Start(step, step.Side == Side.X ? up : -up);
+            var end = End(step);
+            return new Arrow(step, start, new Vector2(x, start.Y), new Vector2(x, end.Y), end);
+        }
+    }
+}
