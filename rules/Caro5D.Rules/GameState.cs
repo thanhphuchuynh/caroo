@@ -18,6 +18,13 @@ namespace Caro5D.Rules
         CellOccupied,
         CellAlreadyPlayed,
         NotEnoughEnergy,
+        NoCardLeft,
+
+        /// <summary>The rotated board would finish a line at once, for either side.</summary>
+        RotationMakesLine,
+
+        /// <summary>The same player would still have a board to play, so the opponent could not answer.</summary>
+        RotationKeepsTurn,
     }
 
     public readonly struct MoveResult
@@ -108,18 +115,39 @@ namespace Caro5D.Rules
             var hand = HandOf(side);
             if (cost > hand.Energy) return Fail(MoveError.NotEnoughEnergy);
 
+            var expands = move.Card == Card.Expand;
+            var rotates = move.Card.IsRotation();
+            if ((expands && hand.ExpandCards == 0) || (rotates && hand.RotateCards == 0)) return Fail(MoveError.NoCardLeft);
+
             var target = !isJump ? source.Id : side == Side.X ? Timelines[Timelines.Count - 1].Id + 1 : Timelines[0].Id - 1;
-            var next = board.Place(move.Cell, new Stone(side, target), expand: false);
+            var placed = board.Place(move.Cell, new Stone(side, target), expands);
 
-            var timelines = Timelines.ToList();
-            timelines[timelines.IndexOf(source)] =
-                isJump ? source.WithPlayed(move.Board, move.Cell) : source.WithNext(move.Cell, next);
-            if (isJump) timelines.Insert(side == Side.X ? timelines.Count : 0, new Timeline(target, next));
+            var timelines = WithBoard(placed);
+            var line = LineFinder.Find(timelines, side);
+            if (line != null || !rotates) return Succeed(timelines, line, usedRotation: false);
 
-            var spent = new PlayerSetup(hand.Energy - cost, hand.ExpandCards, hand.RotateCards);
-            return new MoveResult(MoveError.None, new GameState(Setup,
-                side == Side.X ? spent : x, side == Side.O ? spent : o, timelines, History.Append(move).ToArray(),
-                LineFinder.Find(timelines, side)));
+            timelines = WithBoard(placed.Rotate(move.Card));
+            if (LineFinder.Find(timelines, Side.X) != null || LineFinder.Find(timelines, Side.O) != null)
+                return Fail(MoveError.RotationMakesLine);
+            var rotated = Succeed(timelines, null, usedRotation: true);
+            return rotated.State.ToMove == side ? Fail(MoveError.RotationKeepsTurn) : rotated;
+
+            IReadOnlyList<Timeline> WithBoard(Board next)
+            {
+                var result = Timelines.ToList();
+                result[result.IndexOf(source)] =
+                    isJump ? source.WithPlayed(move.Board, move.Cell) : source.WithNext(move.Cell, next);
+                if (isJump) result.Insert(side == Side.X ? result.Count : 0, new Timeline(target, next));
+                return result;
+            }
+
+            MoveResult Succeed(IReadOnlyList<Timeline> next, Line? winningLine, bool usedRotation)
+            {
+                var left = new PlayerSetup(hand.Energy - cost,
+                    hand.ExpandCards - (expands ? 1 : 0), hand.RotateCards - (usedRotation ? 1 : 0));
+                return new MoveResult(MoveError.None, new GameState(Setup,
+                    side == Side.X ? left : x, side == Side.O ? left : o, next, History.Append(move).ToArray(), winningLine));
+            }
         }
 
         PlayerSetup HandOf(Side side) => side == Side.X ? x : o;
