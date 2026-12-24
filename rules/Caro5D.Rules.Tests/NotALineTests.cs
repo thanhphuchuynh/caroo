@@ -9,17 +9,17 @@ namespace Caro5D.Rules.Tests
         /// <summary>O blocks the row on the timeline where the row is not.</summary>
         public const string BlockedAbove = TestGame.Trick + "1 3 2 0, 1 4 -1 0, 0 4 2 0";
 
-        const string BlockedBelow = TestGame.Trick + "1 3 3 3, 0 4 2 0, 1 4 3 -3, 0 5 -1 0, 1 5 3 2, 1 6 -1 0";
+        public const string BlockedBelow = TestGame.Trick + "1 3 3 3, 0 4 2 0, 1 4 3 -3, 0 5 -1 0, 1 5 3 2, 1 6 -1 0";
 
-        const string WithInheritedStone = "0 0 -2 0, 0 1 3 3, 0 2 0 0, 0 3 3 2, 0 2 -1 0, 1 3 3 -3, 0 4 1 0, 1 4 3 1, " +
+        public const string WithInheritedStone = "0 0 -2 0, 0 1 3 3, 0 2 0 0, 0 3 3 2, 0 2 -1 0, 1 3 3 -3, 0 4 1 0, 1 4 3 1, " +
             "0 5 3 -3, 1 5 3 -2, 0 6 2 0";
 
-        const string FourAndOne = TestGame.Trick + "1 3 3 3, 0 4 2 0, 1 4 3 -3, 0 5 3 3, 1 5 3 2, 0 6 -1 0";
+        public const string FourAndOne = TestGame.Trick + "1 3 3 3, 0 4 2 0, 1 4 3 -3, 0 5 3 3, 1 5 3 2, 0 6 -1 0";
 
-        static GameState Play(string moves) => TestGame.PlayWith("6,1,1", "6,1,1", moves);
+        internal static GameState Play(string moves) => TestGame.PlayWith("6,1,1", "6,1,1", moves);
 
         /// <summary>Asks about the stone that was just played.</summary>
-        static NotALine? AtLastStone(GameState state)
+        internal static NotALine? AtLastStone(GameState state)
         {
             var move = state.History[state.History.Count - 1];
             return NotALine.At(state, new Spot(move.Timeline, move.Board + 1, move.Cell));
