@@ -102,6 +102,7 @@ namespace Caro5D.Game
             if (Has("-start")) yield return StartScreen(app);
             if (Has("-lesson")) yield return Learn(app);
             if (Has("-undo")) yield return Undo(app);
+            if (Argument("-computer") is string player) yield return AgainstComputer(app, Enum.Parse<Side>(player));
             if (Argument("-follow") is string followed) Follow(app, GameRecord.Read(File.ReadAllText(followed)));
             if (Has("-orbit")) yield return Orbit(app);
             if (Has("-double")) yield return DoubleClick(app);
@@ -120,7 +121,7 @@ namespace Caro5D.Game
                 app.Session.ChooseCard(move.Card);
                 if (app.Session.Pending == null || app.Session.Message != "") Debug.LogError($"cannot preview {preview}: {app.Session.Message}");
             }
-            if (Argument("-follow") != null || Has("-lesson"))
+            if (Argument("-follow") != null || Has("-lesson") || Argument("-computer") != null)
             {
                 app.View.Finish();
                 if (Argument("-shot") is string picture) yield return Shoot(picture);
@@ -157,19 +158,11 @@ namespace Caro5D.Game
         {
             var game = GameRecord.Read(record);
             app.Hud.Choose(game.Setup);
-            yield return Click(app, "play");
+            yield return PlayTogether(app);
             int moves = 0, notices = 0;
             foreach (var move in game.History)
             {
-                var spot = new Spot(move.Timeline, move.Board, move.Cell);
-                app.Rig.Glide(() => app.Rig.Frame(app.View.CornersOf(spot.Timeline, spot.Board).ToList(), App.PreviewInset, app.Rig.WideCell));
-                while (app.Rig.IsGliding) yield return null;
-                var side = GameState.MoverOf(move.Board);
-                if (move.Card != Card.None) yield return Click(app, $"{(move.Card.IsRotation() ? "rotate" : "expand")}-{side}");
-                yield return Click(app, app.Rig.ToPanel(app.View.InSpace(spot)));
-                if (move.Card != Card.None) yield return Click(app, $"card-{move.Card}");
-                if (app.Session.Pending != null) yield return Click(app, "confirm");
-
+                yield return Play(app, move);
                 if (app.Hud.Message.Contains(Texts.NotSaved)) notices++;
                 var played = app.Session.State.History;
                 if (played.Count == ++moves && played[moves - 1].ToString() == move.ToString()) continue;
@@ -181,10 +174,86 @@ namespace Caro5D.Game
             if (app.View.IsLit != (app.Session.State.WinningLine?.IsCross == true) && !Moves) Debug.LogError("a row over two timelines that wins is shown on the light table, and nothing else");
         }
 
+        /// <summary>Starts a game for two people.</summary>
+        IEnumerator PlayTogether(App app)
+        {
+            yield return Click(app, "two-players");
+            yield return Click(app, "play");
+        }
+
+        /// <summary>Plays one move with the mouse, card and preview included.</summary>
+        IEnumerator Play(App app, Move move)
+        {
+            var spot = new Spot(move.Timeline, move.Board, move.Cell);
+            app.Rig.Glide(() => app.Rig.Frame(app.View.CornersOf(spot.Timeline, spot.Board).ToList(), App.PreviewInset, app.Rig.WideCell));
+            while (app.Rig.IsGliding) yield return null;
+            var side = GameState.MoverOf(move.Board);
+            if (move.Card != Card.None) yield return Click(app, $"{(move.Card.IsRotation() ? "rotate" : "expand")}-{side}");
+            yield return Click(app, app.Rig.ToPanel(app.View.InSpace(spot)));
+            if (move.Card != Card.None) yield return Click(app, $"card-{move.Card}");
+            if (app.Session.Pending != null) yield return Click(app, "confirm");
+        }
+
+        /// <summary>
+        /// Plays against the computer with the mouse until somebody wins, or for as many -steps as asked for. The moves of the player
+        /// come from the same bot. Whatever is clicked while the computer thinks does nothing. Then the last stone is taken back.
+        /// </summary>
+        IEnumerator AgainstComputer(App app, Side player)
+        {
+            yield return Click(app, $"play-{player}");
+            yield return Click(app, "play");
+            if (app.Session.Computer != player.Opponent()) Debug.LogError($"the computer plays {app.Session.Computer}");
+            var limit = Argument("-steps") is string steps ? int.Parse(steps) : int.MaxValue;
+            var longest = 0.0;
+            for (var step = 0; step < limit; step++)
+            {
+                while (app.IsBusy) yield return null;
+                if (app.Session.State.Result != GameResult.InProgress) break;
+                if (app.Session.State.ToMove != player) Debug.LogError("the computer does not play");
+
+                var before = app.Session.State;
+                if (before.History.Count > 0)
+                {
+                    // After a jump the board that was made is on another timeline, the first or the last one. When that is far away,
+                    // both boards together would be too small to read.
+                    var last = before.History[before.History.Count - 1];
+                    var isJump = before.Timelines.Single(t => t.Id == last.Timeline).Latest.Number != last.Board + 1;
+                    var made = (player == Side.O ? before.Timelines.Last() : before.Timelines.First()).Id;
+                    if (isJump && Math.Abs(made - last.Timeline) == 1 && !app.Rig.Shows(app.View.CornersOf(last.Timeline, last.Board), 0))
+                        Debug.LogError($"the computer played {last}, and the board it went back to is not seen");
+                }
+                var watch = Stopwatch.StartNew();
+                var move = new Bot(step).Choose(before);
+                longest = Math.Max(longest, watch.Elapsed.TotalSeconds);
+                yield return Play(app, move);
+                var played = app.Session.State.History;
+                if (played.Count <= before.History.Count || played[before.History.Count].ToString() != move.ToString())
+                    Debug.LogError($"{move} was not played. {app.Hud.Message}");
+                if (!app.Session.IsComputersTurn) continue;
+
+                // Only when things take their time, as in a real window.
+                var count = played.Count;
+                var state = app.Session.State;
+                var free = Enumerable.Range(0, 49).Select(i => new Cell(i % 7 - 3, i / 7 - 3)).First(c => state.Timelines[0].Latest[c] == null);
+                yield return Press(app, app.Rig.ToPanel(app.View.InSpace(new Spot(0, state.Timelines[0].Latest.Number, free))));
+                if (app.Session.IsComputersTurn && app.Session.State.History.Count != count) Debug.LogError("the player played for the computer");
+            }
+            while (app.IsBusy) yield return null;
+
+            var end = app.Session.State;
+            Say(FormattableString.Invariant($"{end.History.Count} moves, {end.Result}, {end.Timelines.Count} timelines, the bot needs {longest:F2} s at most"));
+            if (Argument("-shot") != null) yield break;
+            yield return Click(app, "undo");
+            var now = app.Session.State;
+            if (now.ToMove != player || now.History.Count >= end.History.Count) Debug.LogError($"after taking a stone back it is the turn of {now.ToMove}");
+            foreach (var file in SavesFolder != null ? Directory.GetFiles(SavesFolder) : new string[0])
+                if (File.ReadAllText(file) != GameRecord.Write(now)) Debug.LogError("the saved game is a different one");
+        }
+
         /// <summary>Presses on a free cell, moves the mouse and lets go: the table moves, and no stone is played.</summary>
         IEnumerator Drag(App app)
         {
-            yield return Click(app, "play");
+            yield return PlayTogether(app);
             var start = app.Rig.ToPanel(app.View.InSpace(new Spot(0, 0, new Cell(0, 0))));
             var end = start + new Vector2(40, 0);
             Send(app, EventType.MouseDown, start);
@@ -241,15 +310,15 @@ namespace Caro5D.Game
             app.Rig.Orbit(new Vector2(angles[1], angles[0] - CameraRig.LowestPitch) / CameraRig.DegreesPerPoint);
         }
 
-        /// <summary>The game gets the energy and the cards that were chosen on the start screen, also when the language changes in between.</summary>
+        /// <summary>The game gets what was chosen on the start screen, also when the language changes in between.</summary>
         IEnumerator StartScreen(App app)
         {
-            foreach (var button in new[] { "first-game", "less-X", "language-Vietnamese", "less-X", "more-O", "start-rotate-O", "play" }) yield return Click(app, button);
+            foreach (var button in new[] { "first-game", "less-X", "play-O", "language-Vietnamese", "less-X", "more-O", "start-rotate-O", "play" }) yield return Click(app, button);
             var setup = app.Session.State.Setup;
             var got = string.Join(" ", new[] { setup.X, setup.O }.Select(p => $"{p.Energy},{p.ExpandCards},{p.RotateCards}"));
             if (got != "4,0,0 7,0,1") Debug.LogError($"the game starts with {got}");
             var turn = app.Rig.Surface.panel.visualTree.Q("turn").Q<Label>().text;
-            if (turn != "X tới lượt") Debug.LogError($"it says {turn}");
+            if (turn != "Tới lượt bạn" || app.Session.State.History.Count != 1) Debug.LogError($"it says {turn} after {app.Session.State.History.Count} moves");
         }
 
         /// <summary>Clicks where the lesson points, and once somewhere else, until it is over.</summary>
@@ -279,7 +348,7 @@ namespace Caro5D.Game
         /// <summary>A wrong stone is taken back with the button, and the right one can be played instead.</summary>
         IEnumerator Undo(App app)
         {
-            yield return Click(app, "play");
+            yield return PlayTogether(app);
             var (wrong, right) = (new Spot(0, 0, new Cell(2, 2)), new Spot(0, 0, new Cell(0, 0)));
             yield return Click(app, app.Rig.ToPanel(app.View.InSpace(wrong)));
             if (app.Session.State.History.Count != 1) Debug.LogError("nothing was played");
@@ -325,7 +394,7 @@ namespace Caro5D.Game
         IEnumerator Orbit(App app)
         {
             yield return Click(app, "full-game");
-            yield return Click(app, "play");
+            yield return PlayTogether(app);
             yield return Click(app, "expand-X");
             var start = app.Rig.PanelSize / 2;
             Send(app, EventType.MouseDown, start, 1);
@@ -347,8 +416,7 @@ namespace Caro5D.Game
         /// </summary>
         IEnumerator DoubleClick(App app)
         {
-            yield return null;
-            yield return null;
+            yield return Click(app, "two-players");
             var button = app.Rig.Surface.panel.visualTree.Q("play").worldBound.center;
             yield return PressTwice(app, () => button, () =>
             {

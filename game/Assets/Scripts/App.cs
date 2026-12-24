@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Caro5D.Play;
 using Caro5D.Rules;
 using UnityEngine;
@@ -54,6 +55,9 @@ namespace Caro5D.Game
         // Something that happens by itself a moment later.
         Action? planned;
         float plannedAt;
+
+        /// <summary>The next move of the computer. It is worked out next to the drawing, so that nothing stutters.</summary>
+        Task<Move>? thinking;
 
         /// <summary>Which pair of boards is on the light table.</summary>
         int light;
@@ -158,26 +162,28 @@ namespace Caro5D.Game
         {
             Texts.Language = language;
             if (!Application.isBatchMode) PlayerPrefs.SetInt(LanguageKey, (int)language);
-            var chosen = Hud.Chosen;
+            var (chosen, computer) = (Hud.Chosen, Hud.Computer);
             around.Clear();
             Hud = new Hud(around, this);
             Hud.Choose(chosen);
+            Hud.ChooseOpponent(computer);
             Hud.ShowStart(true);
             Refresh();
         }
 
-        public void StartGame(GameSetup setup)
+        /// <param name="computer">The side that the computer plays, or null for two people.</param>
+        public void StartGame(GameSetup setup, Side? computer = null)
         {
             if (!Application.isBatchMode) PlayerPrefs.SetInt(PlayedKey, 1);
             lesson = null;
-            planned = null;
-            Session = new Session(GameState.Start(setup));
+            Session = new Session(GameState.Start(setup), computer);
             saves = savesFolder != null ? new SavedGames(savesFolder) : null;
             notice = "";
             looks = 0;
             Refresh(MotionStart.Skip);
             MeasureNotes();
             LookAt(DueBoards(), 0, true);
+            PlanNext();
         }
 
         /// <summary>Does something to the session, then draws what changed and saves the game.</summary>
@@ -212,9 +218,11 @@ namespace Caro5D.Game
             if (lesson != null || !Session.CanUndo) return;
             LightOff();
             View.Finish();
+            planned = null;
             Session.Undo();
             notice = saves?.Save(Session.State) == false ? Texts.NotSaved : "";
             looks = 0;
+            MeasureNotes();
             Refresh();
             Rig.Glide(LookAgain);
         }
@@ -232,13 +240,23 @@ namespace Caro5D.Game
         }
 
         /// <summary>
-        /// What happens by itself after a move: the opponent of the lesson plays, or a row over two timelines that won is laid on
-        /// the light table, because there it is one straight row.
+        /// What happens by itself after a move: the opponent of the lesson or the computer plays, or a row over two timelines that won
+        /// is laid on the light table, because there it is one straight row.
         /// </summary>
         void PlanNext()
         {
-            planned = lesson?.Reply != null ? (Action?)PlayReply : Session.State.WinningLine?.IsCross == true ? (Action)NextLight : null;
-            plannedAt = Time.unscaledTime + View.TimeLeft + (lesson?.Reply != null ? .7f : 1.1f);
+            var isAnswer = lesson?.Reply != null || Session.IsComputersTurn;
+            planned = lesson?.Reply != null ? (Action?)PlayReply : Session.IsComputersTurn ? (Action)PlayForComputer
+                : Session.State.WinningLine?.IsCross == true ? (Action)NextLight : null;
+            if (Session.IsComputersTurn)
+            {
+                // In a check the same game has to come out every time.
+                var (state, seed) = (Session.State, Application.isBatchMode ? Session.State.History.Count : UnityEngine.Random.Range(0, int.MaxValue));
+                thinking = Task.Run(() => new Bot(seed).Choose(state));
+            }
+
+            // Time to see what was played before.
+            plannedAt = Time.unscaledTime + View.TimeLeft + (isAnswer ? .7f : 1.1f);
             if (planned == null) LookAtTargets();
             else if (IsStill) DoPlanned();
         }
@@ -251,6 +269,19 @@ namespace Caro5D.Game
         }
 
         void PlayReply() => Act(lesson!.PlayReply);
+
+        void PlayForComputer()
+        {
+            var move = thinking!.Result;
+            Act(() => Session.PlayForComputer(move));
+        }
+
+        /// <summary>
+        /// The computer is ready, and the player can see what it does: no page covers the table, the light table is off, and
+        /// nobody is moving the camera.
+        /// </summary>
+        bool MayGoOn => Time.unscaledTime >= plannedAt && !Hud.IsCovering && !View.IsLit && pressedAt == null
+            && (!Session.IsComputersTurn || thinking!.IsCompleted);
 
         void LookAtTargets()
         {
@@ -378,7 +409,10 @@ namespace Caro5D.Game
             }
             if (!(state.PresentNumber is int now)) return;
             if (!wasPreviewed) Rig.Shift(View.Table.Centre(0, now).ToUnity() - View.Table.Centre(0, before.PresentNumber!.Value).ToUnity());
-            KeepDueBoardsInSight(new Step(before, state).Stone.Timeline);
+            var step = new Step(before, state);
+            // The player saw no preview of what the computer does.
+            if (step.IsJump && step.Side == Session.Computer) LookAtStep(step, 0);
+            KeepDueBoardsInSight(step.Stone.Timeline);
         }
 
         /// <summary>After something was taken back or cancelled, the boards to play may be gone from the window.</summary>
@@ -406,16 +440,17 @@ namespace Caro5D.Game
             return together;
         }
 
-        /// <summary>Makes sure the new board can be seen next to the preview, if possible with the board it comes from and its neighbours.</summary>
-        void LookAtPreview()
+        void LookAtPreview() => LookAtStep(new Step(Session.State, Session.Shown), PreviewInset);
+
+        /// <summary>Makes sure the new board can be seen, if possible with the board it comes from and its neighbours.</summary>
+        void LookAtStep(Step step, float rightInset)
         {
-            var step = new Step(Session.State, Session.Shown);
             var made = (step.Stone.Timeline, step.Stone.Board);
-            if (Rig.CellWidth >= SmallestCell && IsVisible(made, PreviewInset) && IsVisible((step.Move.Timeline, step.Move.Board), PreviewInset)) return;
+            if (Rig.CellWidth >= SmallestCell && IsVisible(made, rightInset) && IsVisible((step.Move.Timeline, step.Move.Board), rightInset)) return;
             var around = Session.Shown.Timelines
                 .Where(t => Math.Abs(t.Id - made.Timeline) <= 1 && t.BoardAt(made.Board) != null).Select(t => (t.Id, made.Board))
                 .Prepend((step.Move.Timeline, step.Move.Board)).ToList();
-            Rig.Frame(Corners(AsManyAsFit(around, made, PreviewInset)), PreviewInset, Mathf.Max(Rig.CellWidth, 1.25f * SmallestCell));
+            Rig.Frame(Corners(AsManyAsFit(around, made, rightInset)), rightInset, Mathf.Max(Rig.CellWidth, 1.25f * SmallestCell));
         }
 
         void LateUpdate()
@@ -438,12 +473,15 @@ namespace Caro5D.Game
 
         void LookAt(IReadOnlyCollection<(int, int)> boards, float rightInset, bool mayZoomIn) => Rig.Glide(() => Frame(boards, rightInset, mayZoomIn));
 
+        /// <summary>True while the strip says what the player could do, and what the opponent threatens.</summary>
+        public bool IsHelping => ShowNearWins && lesson == null && Session.Pending == null && !Session.IsComputersTurn;
+
         /// <summary>Tells the camera how much of the top is covered now: by the strip with the turn, a note, and the names of two sheets.</summary>
         void MeasureNotes()
         {
             var state = Session.State;
             var isWon = state.WinningLine != null;
-            var isHelping = ShowNearWins && lesson == null && Session.Pending == null;
+            var isHelping = IsHelping;
             var lines = new[] { Texts.Todo(state), isHelping ? Texts.Chance(state) : "", isHelping ? Texts.Danger(state) : "" }.Count(t => t != "");
             var hasNote = lesson != null || Session.Message != "" || (View.IsLit && !isWon);
             Rig.NoteInset = (isWon ? 168 : 74 + 17 * lines) + (hasNote ? 84 : 0) + (View.IsLit ? 42 : 0);
@@ -487,7 +525,7 @@ namespace Caro5D.Game
             {
                 if (!(pressedAt is Vector2 start))
                 {
-                    View.Hover(View.IsLit ? null : View.SpotAt(e.position));
+                    View.Hover(View.IsLit || Session.IsComputersTurn ? null : View.SpotAt(e.position));
                     return;
                 }
                 isDragging |= ((Vector2)e.position - start).magnitude >= DragFrom;
@@ -516,7 +554,7 @@ namespace Caro5D.Game
         void Update()
         {
             if (Hud == null) return;
-            if (planned != null && Time.unscaledTime >= plannedAt) DoPlanned();
+            if (planned != null && MayGoOn) DoPlanned();
             if (modifiers.Any(Input.GetKey))
             {
                 if (Input.GetKeyDown(KeyCode.Z)) Hud.Press(KeyCode.Z);

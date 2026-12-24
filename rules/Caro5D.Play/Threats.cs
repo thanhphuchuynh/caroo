@@ -1,16 +1,22 @@
 using System;
 using System.Collections.Generic;
-using System.Numerics;
 using Caro5D.Rules;
 
-namespace Caro5D.Lab
+namespace Caro5D.Play
 {
     static class BitsExtensions
     {
-        public static int Count(this Bits bits) => BitOperations.PopCount(bits.Lo) + BitOperations.PopCount(bits.Hi);
+        public static int Count(this Bits bits) => Count(bits.Lo) + Count(bits.Hi);
 
-        public static int FirstIndex(this Bits bits) =>
-            bits.Lo != 0 ? BitOperations.TrailingZeroCount(bits.Lo) : 64 + BitOperations.TrailingZeroCount(bits.Hi);
+        public static int FirstIndex(this Bits bits) => bits.Lo != 0 ? Count((bits.Lo - 1) & ~bits.Lo) : 64 + Count((bits.Hi - 1) & ~bits.Hi);
+
+        /// <summary>How many bits are set. Unity does not have BitOperations, so this adds them up in groups of 2, 4 and 8.</summary>
+        static int Count(ulong bits)
+        {
+            bits -= (bits >> 1) & 0x5555555555555555;
+            bits = (bits & 0x3333333333333333) + ((bits >> 2) & 0x3333333333333333);
+            return (int)((((bits + (bits >> 4)) & 0x0F0F0F0F0F0F0F0F) * 0x0101010101010101) >> 56);
+        }
 
         public static Cell FirstCell(this Bits bits) => Bits.CellAt(bits.FirstIndex());
 

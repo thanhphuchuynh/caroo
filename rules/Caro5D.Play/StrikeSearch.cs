@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Caro5D.Rules;
 
-namespace Caro5D.Lab
+namespace Caro5D.Play
 {
     enum Verdict { No, Win, OutOfBudget }
 

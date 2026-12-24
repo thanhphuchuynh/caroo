@@ -192,6 +192,15 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test]
+        public void AgainstTheComputer()
+        {
+            Assert.That((Texts.Status(Start, Side.O), Texts.Status(Start, Side.X)), Is.EqualTo(("Tới lượt bạn", "Máy đang nghĩ")));
+            var before = TestGame.Play("0 0 0 0, 0 1 1 1, 0 2 1 0, 0 3 -1 -1".Split(", "));
+            Assert.That(Texts.OfComputer(before, before.TryApply(Move.Parse("0 0 2 2 expand")).State),
+                Is.EqualTo("Máy về lại bàn 0 của timeline 0, tốn 2 năng lượng. Máy dùng thẻ Mở rộng."));
+        }
+
+        [Test]
         public void Preview_OfADraw()
         {
             var moves = WinTests.FullBoardMoves();

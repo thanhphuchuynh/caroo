@@ -44,16 +44,25 @@ namespace Caro5D.Play
         /// <summary>Why the last action did nothing, or why the row it made does not count, or nothing.</summary>
         public string Message { get; private set; } = "";
 
-        /// <summary>The games before each stone that the last side has played since the other one, the latest on top.</summary>
+        /// <summary>The side that the computer plays, or null for two people.</summary>
+        public Side? Computer { get; }
+
+        public bool IsComputersTurn => Computer != null && State.ToMove == Computer;
+
+        /// <summary>
+        /// The games before each stone that can be taken back, the latest on top. Between two people those are the stones that the
+        /// last side has played since the other one, and against the computer all stones of the player.
+        /// </summary>
         readonly Stack<GameState> taken = new Stack<GameState>();
 
-        public Session(GameState start) => State = start;
+        public Session(GameState start, Side? computer = null) => (State, Computer) = (start, computer);
 
         /// <summary>
         /// A side can take its stones back until the opponent plays. Often a turn is only one stone, so waiting for the end of
-        /// the turn would not help against a wrong click.
+        /// the turn would not help against a wrong click. The computer does not mind: there the player can go back as far as
+        /// wanted, also after the end, to try something else.
         /// </summary>
-        public bool CanUndo => Pending == null && State.Result == GameResult.InProgress && taken.Count > 0;
+        public bool CanUndo => Pending == null && taken.Count > 0 && (Computer != null || State.Result == GameResult.InProgress);
 
         public void Undo()
         {
@@ -65,6 +74,7 @@ namespace Caro5D.Play
         /// <summary>Plays the stone, or previews it when it is a jump, when a card goes with it, or when a preview is open.</summary>
         public void Click(Spot spot)
         {
+            if (IsComputersTurn) return;
             var move = new Move(spot.Timeline, spot.Board, spot.Cell);
             var card = Pending?.Move.Card ?? Wants;
             if (!(TryKind(move, card) is Pending next)) return;
@@ -75,6 +85,7 @@ namespace Caro5D.Play
         /// <summary>Takes a card for the preview or for the next click. Taking the same kind again puts it back.</summary>
         public void Want(Card card)
         {
+            if (IsComputersTurn) return;
             var now = Pending?.Move.Card ?? Wants;
             if (now == card || (now.IsRotation() && card.IsRotation())) card = Card.None;
             if (Pending == null) Wants = card;
@@ -89,6 +100,19 @@ namespace Caro5D.Play
         public void Confirm()
         {
             if (Pending != null) Play(Pending.After);
+        }
+
+        /// <summary>Plays the move that the computer chose. The player saw no preview of it, so the message says what it did.</summary>
+        public void PlayForComputer(Move move)
+        {
+            var before = State;
+            var result = before.TryApply(move);
+            if (!IsComputersTurn || result.Error != MoveError.None)
+                throw new InvalidOperationException($"The computer cannot play {move}: {result.Error}");
+            var isFirst = before.History.Count == 0 || GameState.MoverOf(before.History[before.History.Count - 1].Board) != Computer;
+            var earlier = isFirst ? "" : Message;
+            Play(result.State);
+            Message = string.Join(" ", new[] { earlier, Texts.OfComputer(before, State), Message }.Where(t => t != ""));
         }
 
         public void Cancel()
@@ -124,8 +148,8 @@ namespace Caro5D.Play
         void Play(GameState after)
         {
             Message = NotALine.At(after, new Step(State, after).Stone) is NotALine line ? Texts.Of(line) : "";
-            if (taken.Count > 0 && taken.Peek().ToMove != State.ToMove) taken.Clear();
-            taken.Push(State);
+            if (Computer == null && taken.Count > 0 && taken.Peek().ToMove != State.ToMove) taken.Clear();
+            if (!IsComputersTurn) taken.Push(State);
             State = after;
             Pending = null;
             Wants = Card.None;

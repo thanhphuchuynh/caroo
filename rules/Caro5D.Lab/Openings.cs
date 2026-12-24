@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Caro5D.Play;
 using Caro5D.Rules;
 
 namespace Caro5D.Lab

@@ -46,6 +46,8 @@ check orbit -orbit &
 check start -start &
 check lesson -lesson &
 check undo -undo &
+check computer -computer X -saves "$out/computer" &
+check computer-first -computer O &
 check lights -open "$games/before-jump.txt" -lights &
 check hits -open "$games/cards.txt" -hits &
 check cancel -open "$games/cards.txt" -moves 10 -cancel "0 10 1 -1 expand" &
@@ -61,6 +63,7 @@ replay animated before-jump -animate &
 replay animated-look before-jump -animate -look history &
 check double-click -double -animate &
 check lesson-animated -lesson -animate &
+check computer-animated -computer X -steps 6 -animate &
 wait
 
 [ ! -e "$out/failed" ]

@@ -3,13 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using Caro5D.Rules;
 
-namespace Caro5D.Lab
+namespace Caro5D.Play
 {
     /// <summary>
-    /// Plays by simple tactics: win, strike, block, build lines, and sometimes jump or play a card. Good enough to
-    /// compare rule variants with each other, not to say how strong players would do. The same seed plays the same game.
+    /// Plays by simple tactics: win, strike, block, build lines, and sometimes jump or play a card. It is the computer that
+    /// people play against, and it compares rule variants, but it does not say how strong players would do. The same seed
+    /// plays the same game.
     /// </summary>
-    sealed class Bot
+    public sealed class Bot
     {
         const long StrikeBudget = 20_000;
         const int StrikeTurns = 2;

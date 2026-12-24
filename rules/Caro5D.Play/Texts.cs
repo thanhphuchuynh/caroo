@@ -151,13 +151,34 @@ namespace Caro5D.Play
             return count > 1 ? Say($"{count} boards to play", $"Còn {count} bàn phải đánh") : "";
         }
 
-        public static string Status(GameState state) => state.Result switch
+        /// <param name="computer">The side that the computer plays, or null for two people.</param>
+        public static string Status(GameState state, Side? computer = null)
         {
-            GameResult.XWins => Say("X wins", "X thắng"),
-            GameResult.OWins => Say("O wins", "O thắng"),
-            GameResult.Draw => Say("Draw", "Hoà"),
-            _ => Say($"{state.ToMove} to move", $"{state.ToMove} tới lượt"),
-        };
+            if (state.Result == GameResult.Draw) return Say("Draw", "Hoà");
+            if (state.ToMove is Side mover)
+                return computer == null ? Say($"{mover} to move", $"{mover} tới lượt")
+                    : mover == computer ? Say("The computer is thinking", "Máy đang nghĩ") : Say("Your turn", "Tới lượt bạn");
+            var winner = state.Result == GameResult.XWins ? Side.X : Side.O;
+            return computer == null ? Say($"{winner} wins", $"{winner} thắng")
+                : winner == computer ? Say("The computer wins", "Máy thắng") : Say("You win", "Bạn thắng");
+        }
+
+        /// <summary>Who plays this side, or nothing when both are people.</summary>
+        public static string Who(Side side, Side? computer) => computer == null ? "" : side == computer ? Say("Computer", "Máy") : Say("You", "Bạn");
+
+        /// <summary>What a move of the computer did besides putting a stone on a board to play, or nothing.</summary>
+        public static string OfComputer(GameState before, GameState after)
+        {
+            var (step, said) = (new Step(before, after), new List<string>());
+            var energy = before.Energy(step.Side) - after.Energy(step.Side);
+            if (step.IsJump)
+                said.Add(Say($"The computer went back to board {step.Move.Board} of timeline {Timeline(step.Move.Timeline)}, for {energy} energy.",
+                    $"Máy về lại bàn {step.Move.Board} của timeline {Timeline(step.Move.Timeline)}, tốn {energy} năng lượng."));
+            var card = after.ExpandCards(step.Side) < before.ExpandCards(step.Side) ? Card.Expand : step.Turn;
+            if (card != Card.None)
+                said.Add(Say($"{(step.IsJump ? "It" : "The computer")} played the card {Of(card)}.", $"Máy dùng thẻ {Of(card)}."));
+            return string.Join(" ", said);
+        }
 
         /// <summary>What the opponent of the side to move threatens, or nothing.</summary>
         public static string Danger(GameState state) =>
@@ -242,6 +263,8 @@ namespace Caro5D.Play
         public static string FirstGame => Say("First game (no cards)", "Ván đầu (không thẻ)");
         public static string FullGame => Say("Full game", "Đầy đủ");
         public static string Play => Say("Play", "Chơi");
+        public static string TwoPlayers => Say("Two players", "2 người");
+        public static string AgainstComputer(Side player) => Say($"Computer, I play {player}", $"Đấu máy, tôi cầm {player}");
 
         public static string Expand => Say("Expand", "Mở rộng");
         public static string Rotate => Say("Rotate", "Xoay");
@@ -285,7 +308,7 @@ namespace Caro5D.Play
             "Bold stones were played on their timeline. Thin ones were inherited from an older timeline: " +
             "they count for a row on one board, but not for a row over two timelines.\n\n" +
             "S opens the light table: the latest boards of two timelines over each other, to see the rows between them. " +
-            "Z takes your stone back until your opponent plays. Drag to move, scroll to zoom, right-click to cancel. " +
+            "Z takes your stone back until your opponent plays, and against the computer as often as you like. Drag to move, scroll to zoom, right-click to cancel. " +
             "Hold the right button and drag to turn the view. T goes back to the fixed views.",
 
             "Thắng khi có 5 quân liền một hàng trên một bàn. Hoặc 3 quân liền nhau ở một timeline nối 2 quân tiếp theo của hàng đó ở timeline kề: " +
@@ -302,7 +325,7 @@ namespace Caro5D.Play
             "Quân đậm được đánh ngay trên timeline đó. Quân mảnh là quân có sẵn từ timeline cũ: " +
             "tính cho hàng trên một bàn, không tính cho hàng nối hai timeline.\n\n" +
             "Phím S soi đèn: áp bàn mới nhất của hai timeline kề nhau để thấy hàng nối. " +
-            "Phím Z đi lại, tới khi đối thủ đánh. Kéo để di chuyển, cuộn để phóng to thu nhỏ, bấm chuột phải để huỷ. " +
+            "Phím Z đi lại, tới khi đối thủ đánh. Đấu với máy thì đi lại bao nhiêu nước cũng được. Kéo để di chuyển, cuộn để phóng to thu nhỏ, bấm chuột phải để huỷ. " +
             "Giữ chuột phải rồi kéo để xoay góc nhìn, phím T về góc có sẵn.");
     }
 }

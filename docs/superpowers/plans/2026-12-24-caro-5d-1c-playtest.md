@@ -12,7 +12,7 @@
 
 **Điều kiện bắt đầu:** bước 1b đã đạt và nằm trong `main`. Làm trên nhánh `feat/playtest`. **[Bạn duyệt, 2026-12-24]**
 
-**Không thuộc bước này:** đấu với máy, âm thanh, hiệu ứng, đồ họa riêng, tiếng Anh, bản Windows, Steam, mở lại ván cũ trong app, đi lại nước trước.
+**Không thuộc bước này:** âm thanh, hiệu ứng, đồ họa riêng, tiếng Anh, bản Windows, Steam, mở lại ván cũ trong app, đi lại nước trước.
 
 ## Hình nháp
 
@@ -474,6 +474,17 @@ Người dùng thấy bản này giống 5D Chess, xem 11 mockup rồi chọn gi
 - [x] Giấy vở, nét bút, dạ quang, mặt gỗ, giấy nhớ.
 - [x] Soi đèn: nút và phím S, giấy trượt vào nhau, camera về chỗ cũ khi tắt.
 - [x] `check.sh`: soi đèn không đánh quân nào, bấm chuột chỉ tắt đèn.
+
+---
+
+### Task 11: Đấu với máy
+
+Người dùng hỏi và duyệt sau đợt sửa đầu tiên. Chi tiết ở mục 4 của thiết kế.
+
+- [x] Chuyển `Bot`, `Threats`, `StrikeSearch` từ `Caro5D.Lab` sang `Caro5D.Play`. 24 ván mẫu giống hệt trước khi chuyển.
+- [x] `Session` biết bên nào là máy: chặn bấm khi tới lượt máy, `PlayForComputer`, đi lại cả quân của máy.
+- [x] Màn bắt đầu chọn đối thủ. Máy nghĩ ở luồng riêng.
+- [x] `check.sh`: chuột giả lập đánh trọn ván với máy ở cả hai bên, và một ván có chuyển động.
 
 ---
 

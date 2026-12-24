@@ -3,6 +3,7 @@
     <TargetFramework>netstandard2.1</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Caro5D.Lab" />
     <InternalsVisibleTo Include="Caro5D.Rules.Tests" />
   </ItemGroup>
   <ItemGroup>

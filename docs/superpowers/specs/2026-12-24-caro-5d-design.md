@@ -17,11 +17,11 @@ Game caro có du hành thời gian và nhiều timeline, lấy cảm hứng từ
 **Mục tiêu**
 - Một bộ luật chặt chẽ: không ai thắng xuyên bàn ngay khi vừa nhảy, và không có đòn thắng chắc quá sớm.
 - Người chơi nhìn vào là biết: đang phải đánh bàn nào, hàng nào sắp thắng.
-- Bản chơi thử cho 2 người chung máy, để biết luật có vui không trước khi đầu tư đồ họa.
+- Bản chơi thử cho 2 người chung máy, để biết luật có vui không trước khi đầu tư đồ họa. Một mình thì đấu với máy. **[Bạn yêu cầu]**
 
 **Chưa làm**
 - Chế độ qua ải, cửa hàng, bộ thẻ kiểu Balatro. Phần này có tài liệu thiết kế riêng.
-- Chơi online qua server riêng, đấu với máy tính.
+- Chơi online qua server riêng.
 - Bản điện thoại, bản web.
 
 **Phải tránh**
@@ -291,6 +291,11 @@ Phần này là chuẩn để viết code. Nếu câu chữ ở trên gây hiể
   - Ô còn thiếu quân được đánh dấu bằng bốn góc vuông, vì vòng tròn trông như quân O.
   - **Bài học 1 phút** (`Caro5D.Play/Lesson.cs`): bấm theo ô được đánh dấu, 5 quân là thắng xuyên hai timeline. Người chưa chơi lần nào thấy nút này nổi nhất, và ván mặc định là ván không thẻ.
   - Trục x, y, z chỉ vẽ ở bàn đã xoay. Phím tắt của hai thẻ là E và R, vì số 1 và 2 trông như số thẻ còn lại.
+- **Đấu với máy, ngày 2026-12-24** **[Bạn yêu cầu]**: màn bắt đầu chọn hai người, hoặc đấu máy và cầm X hay O. Mặc định là đấu máy và cầm X, vì người mở game thường ngồi một mình.
+  - Máy là `Caro5D.Play/Bot.cs`, chính là máy đã dùng để dò lỗ hổng luật ở bước 1b. Chỉ có một mức. Nó biết thắng, chặn và ép thắng trong 2 lượt, nhưng nhảy về quá khứ còn ngẫu nhiên.
+  - Máy nghĩ song song với phần vẽ. Nó chờ quân của người chơi hiện xong rồi mới đánh, và không đánh khi người chơi đang mở luật, soi đèn hoặc kéo camera.
+  - Người chơi không được xem trước nước của máy. Vì vậy máy nhảy hoặc dùng thẻ thì có dòng chữ nói nó vừa làm gì, và camera cho thấy cả bàn nó nhảy từ đó.
+  - Phím Z lấy lại quân của mình cùng các quân máy đánh sau đó, bao nhiêu nước cũng được, kể cả khi ván đã xong.
 - **Đường nối** **[Bạn yêu cầu]**: hàng xuyên bàn nối bằng nét cong mềm, rời bàn này và vào bàn kia theo đúng hướng của hàng. Mỗi lần nhảy có thêm một vòng cung nét đứt, đi từ bàn mới nhất của timeline đó lúc nhảy về bàn quá khứ, ghi số năng lượng đã tốn. Bàn dựng đứng thì vòng cung vồng cao lên. Đây chỉ là nét vẽ: hàng thắng không bao giờ nối qua thời gian.
 - **Soi đèn** **[Bạn chọn]**: phím S. Hai tờ giấy mới nhất của hai timeline kề nhau áp lên đèn, quân của cả hai cùng hiện, nên hàng xuyên bàn thành một hàng thẳng.
   - Quân đánh trực tiếp hiện rõ, quân thừa kế hiện mờ, vì chỉ quân trực tiếp mới tính cho hàng xuyên bàn.
@@ -318,7 +323,7 @@ Bắt buộc có, kể cả ở bản chơi thử **[Đề xuất]**:
 - Bàn vừa bị xoay có ký hiệu cách xoay trên mũi tên, để đối thủ hiểu vì sao quân đổi chỗ.
 - **Trục x, y, z ở mỗi bàn** **[Bạn yêu cầu]**: gốc trục nằm ở góc vốn là góc trái trên của bàn đầu tiên, và xoay theo bàn. Xoay thì x và y đổi hướng. Lật thì z quay ra sau bàn, ký hiệu từ dấu chấm thành dấu chéo. Chỉ bàn đã xoay mới có trục.
 - Khi thắng, camera đưa tới hàng thắng và tô sáng đủ 5 ô, kể cả khi nằm trên hai bàn.
-- Nhảy và dùng thẻ cần bấm xác nhận, vì không hồi lại được. Đi lại được quân của mình tới khi đối thủ đánh quân đầu tiên **[Bạn chọn]**, vì một lượt thường chỉ có một quân và bấm nhầm rất dễ. Ván đã thắng thì không đi lại.
+- Nhảy và dùng thẻ cần bấm xác nhận, vì không hồi lại được. Đi lại được quân của mình tới khi đối thủ đánh quân đầu tiên **[Bạn chọn]**, vì một lượt thường chỉ có một quân và bấm nhầm rất dễ. Ván đã thắng thì không đi lại. Đấu với máy thì được, xem mục 4.
 
 ## 5. Các hướng công nghệ đã xem xét
 

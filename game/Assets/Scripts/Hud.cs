@@ -98,21 +98,23 @@ namespace Caro5D.Game
                 var isMoving = state.ToMove == side;
                 box.EnableInClassList("moving", isMoving);
 
-                energy.text = $"{Texts.Energy} {state.Energy(side)}/{setup.Energy}";
+                var who = Texts.Who(side, session.Computer);
+                energy.text = $"{(who != "" ? who + " · " : "")}{Texts.Energy} {state.Energy(side)}/{setup.Energy}";
                 (atStart, left) = (setup.Energy, state.Energy(side));
                 after = session.Pending != null && isMoving ? session.Shown.Energy(side) : left;
                 dots.EnableInClassList("two-rows", atStart > 6);
                 dots.MarkDirtyRepaint();
 
                 var card = isMoving ? session.Pending?.Move.Card ?? session.Wants : Card.None;
-                Refresh(expand, setup.ExpandCards, isMoving, state.ExpandCards(side), card == Card.Expand);
-                Refresh(rotate, setup.RotateCards, isMoving, state.RotateCards(side), card.IsRotation());
+                var mayTake = isMoving && !session.IsComputersTurn;
+                Refresh(expand, setup.ExpandCards, mayTake, state.ExpandCards(side), card == Card.Expand);
+                Refresh(rotate, setup.RotateCards, mayTake, state.RotateCards(side), card.IsRotation());
             }
 
-            static void Refresh(Button button, int atStart, bool isMoving, int left, bool isTaken)
+            static void Refresh(Button button, int atStart, bool mayTake, int left, bool isTaken)
             {
                 Show(button, atStart > 0);
-                button.SetEnabled(isMoving && left > 0);
+                button.SetEnabled(mayTake && left > 0);
                 button.EnableInClassList("used", left == 0);
                 button.EnableInClassList("on", isTaken);
             }
@@ -127,6 +129,9 @@ namespace Caro5D.Game
         readonly VisualElement legend;
         readonly Label lowerSheet, upperSheet;
         readonly Button nearWins, look, light, undo, again, firstGame, fullGame;
+
+        /// <summary>The buttons for who plays, with the side of the computer that each one stands for.</summary>
+        readonly List<(Button Button, Side? Computer)> opponents = new List<(Button, Side?)>();
         readonly Dictionary<KeyCode, Action> keys;
         bool isLesson;
 
@@ -185,6 +190,14 @@ namespace Caro5D.Game
             var card = start.Q("card");
             Text(card, Texts.Title, "title");
             Text(card, Texts.Subtitle, "subtitle");
+            var who = Box(card, "who", "row");
+            Opponent("two-players", Texts.TwoPlayers, null);
+            Opponent("play-X", Texts.AgainstComputer(Side.X), Side.O);
+            Opponent("play-O", Texts.AgainstComputer(Side.O), Side.X);
+            void Opponent(string name, string text, Side? computer) => opponents.Add((Button(who, name, text, () => ChooseOpponent(computer)), computer));
+
+            // Somebody who opens the game is mostly alone.
+            ChooseOpponent(Side.O);
             var choices = Box(card, "choices", "row");
             choices.Add(x.Element);
             choices.Add(o.Element);
@@ -333,6 +346,15 @@ namespace Caro5D.Game
             fullGame.EnableInClassList("on", Is(x.Value, 1) && Is(o.Value, 1));
         }
 
+        /// <summary>The side that the computer is going to play, or null for two people.</summary>
+        public Side? Computer { get; private set; }
+
+        public void ChooseOpponent(Side? computer)
+        {
+            Computer = computer;
+            foreach (var opponent in opponents) opponent.Button.EnableInClassList("on", opponent.Computer == computer);
+        }
+
         void Learn()
         {
             ShowStart(false);
@@ -344,7 +366,7 @@ namespace Caro5D.Game
         void Play()
         {
             ShowStart(false);
-            app.StartGame(Chosen);
+            app.StartGame(Chosen, Computer);
         }
 
         void AskNewGame()
@@ -376,6 +398,9 @@ namespace Caro5D.Game
             else if (!IsShown(start) || key == KeyCode.L) keys[key]();
         }
 
+        /// <summary>True while a page covers the table.</summary>
+        public bool IsCovering => IsShown(start) || IsShown(leave) || IsShown(rules);
+
         public IEnumerable<KeyCode> Keys => keys.Keys;
         public string Message => message.text;
 
@@ -405,12 +430,12 @@ namespace Caro5D.Game
             foreach (var hand in hands) hand.Refresh(session);
 
             var side = state.ToMove ?? state.WinningLine?.Side;
-            status.text = Texts.Status(state);
+            status.text = Texts.Status(state, session.Computer);
             todo.text = state.WinningLine != null ? Texts.How(state) : Texts.Todo(state);
             Show(todo, todo.text != "");
 
             // The preview has its own numbers, for the game after the move.
-            var isHelping = app.ShowNearWins && lesson == null && session.Pending == null;
+            var isHelping = app.IsHelping;
             chance.text = isHelping ? Texts.Chance(state) : "";
             danger.text = isHelping ? Texts.Danger(state) : "";
             Show(chance, chance.text != "");

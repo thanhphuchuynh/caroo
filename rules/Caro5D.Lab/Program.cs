@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Linq;
+using Caro5D.Play;
 using Caro5D.Rules;
 
 namespace Caro5D.Lab

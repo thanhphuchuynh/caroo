@@ -1,7 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
-using Caro5D.Lab;
+using Caro5D.Play;
 using NUnit.Framework;
 
 namespace Caro5D.Rules.Tests

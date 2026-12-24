@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using Caro5D.Lab;
+using Caro5D.Play;
 using NUnit.Framework;
 
 namespace Caro5D.Rules.Tests

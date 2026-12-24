@@ -1,5 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+
+// Here and not in the project file, because Unity does not read that one.
+[assembly: InternalsVisibleTo("Caro5D.Play")]
 
 namespace Caro5D.Rules
 {
