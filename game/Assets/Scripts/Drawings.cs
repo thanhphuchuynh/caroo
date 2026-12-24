@@ -113,9 +113,11 @@ namespace Caro5D.Game
 
             // Torn off at both ends.
             const int Teeth = 6;
-            var right = Enumerable.Range(0, Teeth + 1).Select(i => new Vector2(r.width - (i % 2) * 5, i * r.height / Teeth));
-            var left = Enumerable.Range(0, Teeth + 1).Select(i => new Vector2((i % 2) * 5, r.height - i * r.height / Teeth));
-            Fill(p, paper, right.Concat(left).ToArray());
+            const float Depth = 5;
+            Fill(p, paper, new Rect(Depth, 0, r.width - 2 * Depth, r.height));
+            for (var i = 1; i < Teeth; i += 2)
+                foreach (var (edge, tip) in new[] { (Depth, 0f), (r.width - Depth, r.width) })
+                    Fill(p, paper, new Vector2(edge, (i - 1) * r.height / Teeth), new Vector2(tip, i * r.height / Teeth), new Vector2(edge, (i + 1) * r.height / Teeth));
             var tape = new Color32(240, 222, 160, 190);
             Fill(p, tape, new Vector2(-16, 8), new Vector2(14, -8), new Vector2(22, 6), new Vector2(-8, 22));
             Fill(p, tape, new Vector2(r.width + 16, 8), new Vector2(r.width - 14, -8), new Vector2(r.width - 22, 6), new Vector2(r.width + 8, 22));
