@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -39,10 +40,12 @@ namespace Caro5D.Rules
     public static class LineFinder
     {
         const int Length = 5;
-        static readonly (int x, int y)[] Directions = { (1, 0), (0, 1), (1, 1), (1, -1) };
+        internal static readonly (int x, int y)[] Directions = { (1, 0), (0, 1), (1, 1), (1, -1) };
 
         public static Line? Find(IReadOnlyList<Timeline> timelines, Side side)
         {
+            if (!Exists(timelines, side)) return null;
+
             foreach (var timeline in timelines)
                 if (FindOnOneBoard(timeline, side) is Line line) return line;
 
@@ -52,6 +55,40 @@ namespace Caro5D.Rules
                 if (line != null) return line;
             }
             return null;
+        }
+
+        /// <summary>Quick check with masks. Almost every move makes no line, so the search below rarely runs.</summary>
+        static bool Exists(IReadOnlyList<Timeline> timelines, Side side)
+        {
+            var lines = LineTable.Lines;
+            for (var i = 0; i < timelines.Count; i++)
+            {
+                var board = timelines[i].Latest;
+                var own = board.Of(side);
+                var count = LineTable.CountFor(board.Radius);
+                for (var l = 0; l < count; l++)
+                    if (!lines[l].All.Without(own).Any) return true;
+
+                if (i + 1 == timelines.Count) break;
+                var other = timelines[i + 1].Latest;
+                var here = board.PlayedHere(side);
+                var there = other.PlayedHere(side);
+                if (!here.Any || !there.Any) continue;
+
+                var enemies = board.Of(side.Opponent()) | other.Of(side.Opponent());
+                var both = here | there;
+                count = LineTable.CountFor(Math.Max(board.Radius, other.Radius));
+                for (var l = 0; l < count; l++)
+                {
+                    ref readonly var line = ref lines[l];
+                    if (line.All.Without(both).Any || (line.All & enemies).Any) continue;
+                    if (Split(line.First3, line.Last2) || Split(line.First2, line.Last3)
+                        || Split(line.Last3, line.First2) || Split(line.Last2, line.First3)) return true;
+                }
+
+                bool Split(Bits onBoard, Bits onOther) => !onBoard.Without(here).Any && !onOther.Without(there).Any;
+            }
+            return false;
         }
 
         static Line? FindOnOneBoard(Timeline timeline, Side side)

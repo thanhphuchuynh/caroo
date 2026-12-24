@@ -24,20 +24,24 @@ namespace Caro5D.Rules
     /// <summary>One board at one moment. Never changes after it is created.</summary>
     public sealed class Board
     {
-        readonly Stone?[] cells;
+        // The masks make rule checks fast. The timeline of each stone, by Bits.Index, is only needed to describe it.
+        readonly sbyte[] timelines = new sbyte[121];
+        Bits x, o, xPlayedHere, oPlayedHere;
+
+        /// <summary>The timeline this board is on: the one its last stone was played on.</summary>
+        int timeline;
 
         public int Radius { get; }
 
         /// <summary>How many stones are on the board. X moves on even boards, O on odd ones.</summary>
         public int Number { get; }
 
-        public bool IsFull => Number == cells.Length;
+        public bool IsFull => Number == (2 * Radius + 1) * (2 * Radius + 1);
 
         Board(int radius, int number)
         {
             Radius = radius;
             Number = number;
-            cells = new Stone?[(2 * radius + 1) * (2 * radius + 1)];
         }
 
         public static Board Empty(int radius) => new Board(radius, 0);
@@ -45,7 +49,17 @@ namespace Caro5D.Rules
         public bool Contains(Cell cell) =>
             cell.X >= -Radius && cell.X <= Radius && cell.Y >= -Radius && cell.Y <= Radius;
 
-        public Stone? this[Cell cell] => Contains(cell) ? cells[IndexOf(cell)] : null;
+        public Stone? this[Cell cell]
+        {
+            get
+            {
+                if (!Contains(cell)) return null;
+                var bit = Bits.Of(cell);
+                if ((x & bit).Any) return new Stone(Side.X, timelines[Bits.Index(cell)]);
+                if ((o & bit).Any) return new Stone(Side.O, timelines[Bits.Index(cell)]);
+                return null;
+            }
+        }
 
         /// <summary>All stones, row by row from the top left.</summary>
         public IEnumerable<KeyValuePair<Cell, Stone>> Stones
@@ -56,29 +70,55 @@ namespace Caro5D.Rules
                     for (var x = -Radius; x <= Radius; x++)
                     {
                         var cell = new Cell(x, y);
-                        if (cells[IndexOf(cell)] is Stone stone) yield return new KeyValuePair<Cell, Stone>(cell, stone);
+                        if (this[cell] is Stone stone) yield return new KeyValuePair<Cell, Stone>(cell, stone);
                     }
             }
         }
 
+        internal Bits Taken => x | o;
+        internal Bits Of(Side side) => side == Side.X ? x : o;
+
+        /// <summary>The side's stones that were played on this board's own timeline, not inherited.</summary>
+        internal Bits PlayedHere(Side side) => side == Side.X ? xPlayedHere : oPlayedHere;
+
         public Board Place(Cell cell, Stone stone, bool expand)
         {
             if (!Contains(cell)) throw new ArgumentException($"{cell} is outside the board.", nameof(cell));
-            if (this[cell] != null) throw new ArgumentException($"{cell} is already taken.", nameof(cell));
+            if ((Taken & Bits.Of(cell)).Any) throw new ArgumentException($"{cell} is already taken.", nameof(cell));
 
-            var next = new Board(expand ? Radius + 1 : Radius, Number + 1);
-            foreach (var placed in Stones) next.cells[next.IndexOf(placed.Key)] = placed.Value;
-            next.cells[next.IndexOf(cell)] = stone;
+            var next = new Board(expand ? Radius + 1 : Radius, Number + 1) { x = x, o = o, timeline = stone.Timeline };
+            if (stone.Timeline == timeline)
+            {
+                next.xPlayedHere = xPlayedHere;
+                next.oPlayedHere = oPlayedHere;
+            }
+            Array.Copy(timelines, next.timelines, timelines.Length);
+            next.Add(cell, stone);
             return next;
         }
 
         public Board Rotate(Card card)
         {
-            var next = new Board(Radius, Number);
-            foreach (var placed in Stones) next.cells[next.IndexOf(card.Rotate(placed.Key))] = placed.Value;
+            var next = new Board(Radius, Number) { timeline = timeline };
+            foreach (var placed in Stones) next.Add(card.Rotate(placed.Key), placed.Value);
             return next;
         }
 
-        int IndexOf(Cell cell) => (cell.Y + Radius) * (2 * Radius + 1) + cell.X + Radius;
+        void Add(Cell cell, Stone stone)
+        {
+            var bit = Bits.Of(cell);
+            var here = stone.Timeline == timeline ? bit : default;
+            timelines[Bits.Index(cell)] = checked((sbyte)stone.Timeline);
+            if (stone.Side == Side.X)
+            {
+                x |= bit;
+                xPlayedHere |= here;
+            }
+            else
+            {
+                o |= bit;
+                oPlayedHere |= here;
+            }
+        }
     }
 }

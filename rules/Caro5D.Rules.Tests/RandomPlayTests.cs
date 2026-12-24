@@ -89,7 +89,7 @@ namespace Caro5D.Rules.Tests
             if (!ok) Assert.Fail($"{problem}\n{GameRecord.Write(state)}");
         }
 
-        static Move Pick(GameState state, Random random)
+        internal static Move Pick(GameState state, Random random)
         {
             for (var attempt = 0; attempt < 200; attempt++)
             {

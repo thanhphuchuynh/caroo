@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -45,7 +46,7 @@ namespace Caro5D.Rules
     public sealed class GameState
     {
         const int StartRadius = 3;
-        static readonly Card[] AllCards = (Card[])System.Enum.GetValues(typeof(Card));
+        static readonly Card[] AllCards = (Card[])Enum.GetValues(typeof(Card));
 
         readonly PlayerSetup x;
         readonly PlayerSetup o;
@@ -75,7 +76,7 @@ namespace Caro5D.Rules
             Timelines = timelines;
             History = history;
             WinningLine = winningLine;
-            PresentNumber = timelines.Where(t => t.IsOpen).Min(t => (int?)t.Latest.Number);
+            PresentNumber = LowestOpenNumber(timelines);
             Result = winningLine != null ? (winningLine.Side == Side.X ? GameResult.XWins : GameResult.OWins)
                 : PresentNumber == null ? GameResult.Draw
                 : GameResult.InProgress;
@@ -83,7 +84,7 @@ namespace Caro5D.Rules
             ToMove = isOver ? (Side?)null : MoverOf(PresentNumber!.Value);
             PlayableTimelines = isOver
                 ? new int[0]
-                : timelines.Where(t => t.IsOpen && t.Latest.Number == PresentNumber).Select(t => t.Id).ToArray();
+                : OpenAt(timelines, PresentNumber!.Value);
         }
 
         public static GameState Start(GameSetup setup) =>
@@ -98,8 +99,9 @@ namespace Caro5D.Rules
             MoveResult Fail(MoveError error) => new MoveResult(error, this);
 
             if (!(ToMove is Side side)) return Fail(MoveError.GameOver);
-            var source = Timelines.FirstOrDefault(t => t.Id == move.Timeline);
-            if (source == null) return Fail(MoveError.NoSuchTimeline);
+            var index = IndexOf(move.Timeline);
+            if (index < 0) return Fail(MoveError.NoSuchTimeline);
+            var source = Timelines[index];
             var board = source.BoardAt(move.Board);
             if (board == null) return Fail(MoveError.NoSuchBoard);
 
@@ -108,8 +110,8 @@ namespace Caro5D.Rules
             if (!isJump && move.Board > PresentNumber) return Fail(MoveError.BoardWaiting);
 
             if (!board.Contains(move.Cell)) return Fail(MoveError.CellOutside);
-            if (board[move.Cell] != null) return Fail(MoveError.CellOccupied);
-            if (source.WasPlayed(move.Board, move.Cell)) return Fail(MoveError.CellAlreadyPlayed);
+            if ((board.Taken & Bits.Of(move.Cell)).Any) return Fail(MoveError.CellOccupied);
+            if ((source.PlayedFrom(move.Board) & Bits.Of(move.Cell)).Any) return Fail(MoveError.CellAlreadyPlayed);
 
             // Rounded up: the timeline may have stopped on the opponent's turn.
             var cost = (source.Latest.Number - move.Board + 1) / 2;
@@ -135,10 +137,12 @@ namespace Caro5D.Rules
 
             IReadOnlyList<Timeline> WithBoard(Board next)
             {
-                var result = Timelines.ToList();
-                result[result.IndexOf(source)] =
-                    isJump ? source.WithPlayed(move.Board, move.Cell) : source.WithNext(move.Cell, next);
-                if (isJump) result.Insert(side == Side.X ? result.Count : 0, new Timeline(target, next));
+                var count = Timelines.Count;
+                var shift = isJump && side == Side.O ? 1 : 0;
+                var result = new Timeline[isJump ? count + 1 : count];
+                for (var i = 0; i < count; i++) result[i + shift] = Timelines[i];
+                result[index + shift] = isJump ? source.WithPlayed(move.Board, move.Cell) : source.WithNext(move.Cell, next);
+                if (isJump) result[side == Side.X ? count : 0] = new Timeline(target, next);
                 return result;
             }
 
@@ -147,7 +151,7 @@ namespace Caro5D.Rules
                 var left = new PlayerSetup(hand.Energy - cost,
                     hand.ExpandCards - (expands ? 1 : 0), hand.RotateCards - (usedRotation ? 1 : 0));
                 return new MoveResult(MoveError.None, new GameState(Setup,
-                    side == Side.X ? left : x, side == Side.O ? left : o, next, History.Append(move).ToArray(), winningLine));
+                    side == Side.X ? left : x, side == Side.O ? left : o, next, HistoryWith(move), winningLine));
             }
         }
 
@@ -168,6 +172,41 @@ namespace Caro5D.Rules
                             var move = new Move(id, board.Number, new Cell(x, y), card);
                             if (TryApply(move).Error == MoveError.None) yield return move;
                         }
+        }
+
+        // Plain loops from here on: these run for every move that is tried.
+
+        static int? LowestOpenNumber(IReadOnlyList<Timeline> timelines)
+        {
+            int? lowest = null;
+            for (var i = 0; i < timelines.Count; i++)
+                if (timelines[i].IsOpen && !(lowest <= timelines[i].Latest.Number)) lowest = timelines[i].Latest.Number;
+            return lowest;
+        }
+
+        static int[] OpenAt(IReadOnlyList<Timeline> timelines, int number)
+        {
+            var count = 0;
+            for (var i = 0; i < timelines.Count; i++) if (IsOpenAt(timelines[i])) count++;
+            var ids = new int[count];
+            for (var i = timelines.Count - 1; i >= 0; i--) if (IsOpenAt(timelines[i])) ids[--count] = timelines[i].Id;
+            return ids;
+
+            bool IsOpenAt(Timeline timeline) => timeline.IsOpen && timeline.Latest.Number == number;
+        }
+
+        int IndexOf(int timelineId)
+        {
+            for (var i = 0; i < Timelines.Count; i++) if (Timelines[i].Id == timelineId) return i;
+            return -1;
+        }
+
+        Move[] HistoryWith(Move move)
+        {
+            var history = new Move[History.Count + 1];
+            for (var i = 0; i < History.Count; i++) history[i] = History[i];
+            history[History.Count] = move;
+            return history;
         }
 
         PlayerSetup HandOf(Side side) => side == Side.X ? x : o;
