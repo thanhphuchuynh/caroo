@@ -3,6 +3,8 @@ using System.Linq;
 using System.Text;
 using NUnit.Framework;
 
+[assembly: Parallelizable(ParallelScope.Fixtures)]
+
 namespace Caro5D.Rules.Tests
 {
     static class TestGame
