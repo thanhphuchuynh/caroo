@@ -96,6 +96,8 @@ namespace Caro5D.Play
             static string Sentence(string names) => names.Contains('°') || names.Contains("Lật ") ? names : names[..1] + names[1..].ToLowerInvariant();
         }
 
+        public static string Spent(int energy) => $"về lại, tốn {energy}";
+
         /// <summary>How many boards the side to move still has to play, when it is more than one.</summary>
         public static string Todo(GameState state) =>
             state.PlayableTimelines.Count > 1 ? $"Còn {state.PlayableTimelines.Count} bàn phải đánh" : "";

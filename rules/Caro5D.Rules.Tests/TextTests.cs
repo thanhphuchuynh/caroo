@@ -160,6 +160,9 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test]
+        public void Jumps_SayWhatTheyCost() => Assert.That(Texts.Spent(3), Is.EqualTo("về lại, tốn 3"));
+
+        [Test]
         public void Todo_CountsTheBoardsLeft()
         {
             Assert.That(Texts.Todo(Start), Is.Empty);

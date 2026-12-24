@@ -50,6 +50,16 @@
     background-color: rgb(246, 206, 110);
 }
 
+/* On its line, centred. */
+.pin > .returned {
+    font-size: 12px;
+    padding: 1px 7px;
+    border-radius: 9px;
+    -unity-font-style: bold;
+    background-color: rgb(52, 38, 30);
+    translate: -50% -50%;
+}
+
 .pin > .turn {
     translate: -50% -50%;
 }

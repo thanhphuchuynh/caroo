@@ -55,7 +55,7 @@ namespace Caro5D.Game
         const float TurnsOnArrowsFrom = 112;
 
         /// <summary>Between a board and the text above or below it, so that the text clears the coloured frame.</summary>
-        const float TextGap = 1.2f;
+        const float TextGap = 1;
 
         /// <summary>The paper around the squares, and the strip with the holes at the side that was the top on the first board.</summary>
         const float PaperEdge = .3f, HoleStrip = 1.05f;
@@ -95,7 +95,7 @@ namespace Caro5D.Game
         Mesh desk = null!, present = null!, ribbons = null!, newRibbon = null!, shadows = null!, newShadow = null!;
 
         // On these, what is closer to the viewer hides the rest.
-        Mesh boards = null!, frames = null!, newBoard = null!, marks = null!, pointer = null!;
+        Mesh boards = null!, frames = null!, newBoard = null!, returns = null!, marks = null!, pointer = null!;
         GameObject[] restingLayers = null!;
 
         // Above everything else, while two boards lie over each other on the light table.
@@ -104,6 +104,8 @@ namespace Caro5D.Game
         float lightClock;
         Material deskMaterial = null!;
         readonly List<Pin> pins = new List<Pin>();
+        readonly List<(Arrow Jump, Pin Name)> returnNames = new List<(Arrow, Pin)>();
+        float returnsStanding;
         Label tipText = null!;
         Pin tip = null!;
         int placedVersion = -1;
@@ -132,7 +134,8 @@ namespace Caro5D.Game
             // Where another board is in front, lines shine through a little.
             pointer = new Mesh();
             marks = new Mesh();
-            restingLayers = new[] { Layer("Marks", marks, Solid), Layer("Hidden marks", marks, Behind), Layer("Pointer", pointer, Solid) };
+            returns = new Mesh();
+            restingLayers = new[] { Layer("Returns", returns, Solid), Layer("Hidden returns", returns, Behind), Layer("Marks", marks, Solid), Layer("Hidden marks", marks, Behind), Layer("Pointer", pointer, Solid) };
             lightTable = Layer("Light table", Above);
             tip = new Pin { Element = Text("", "tip") };
             tipText = tip.Element.Q<Label>();
@@ -227,6 +230,10 @@ namespace Caro5D.Game
             dark.CopyTo(shadows);
 
             foreach (var arrow in Table.Arrows.Where(a => a.Turn != Card.None)) AddTurn(arrow);
+            returnNames.Clear();
+            foreach (var jump in Table.Arrows.Where(a => a.Jumper != null))
+                returnNames.Add((jump, AddPin(Vector2.zero, Vector2.zero, Texts.Spent(jump.Cost), "returned", 80, Palette.Light(jump.Jumper!.Value))));
+            DrawReturns();
             if (shown.ToMove is Side mover)
                 AddPin(null, new Vector2(Centre(0, shown.PresentNumber!.Value).x, max.Y + 5.2f), Texts.Present, "present", 0, Palette.Of(mover)).Behind = Table.BoardSize;
 
@@ -325,7 +332,7 @@ namespace Caro5D.Game
             {
                 // The hand is never quite steady. It is at the same place again when the line gets longer.
                 var points = new List<Vector2> { from };
-                for (var x = Mathf.Floor(from.x / 2.6f + 1) * 2.6f; x < end.x - .5f; x += 2.6f) points.Add(new Vector2(x, from.y + .09f * Mathf.Sin(x * 1.7f + from.y)));
+                for (var x = Mathf.Floor(from.x / 2.6f + 1) * 2.6f; x < end.x - .5f; x += 2.6f) points.Add(new Vector2(x, from.y + .13f * Mathf.Sin(x * 1.7f + from.y)));
                 points.Add(end);
                 sketch.Stroke(points, MarkerWidth, color, 1, 1);
                 sketch.Stroke(points.Select(p => p + new Vector2(0, MarkerWidth * .3f)).ToList(), MarkerWidth * .35f, color.Fade(.35f), 1, 1);
@@ -348,19 +355,59 @@ namespace Caro5D.Game
                 var length = (corners[i] - points[points.Count - 1]).magnitude;
                 var way = (corners[i] - points[points.Count - 1]).normalized;
                 var isLast = i + 1 == corners.Length;
-                var turn = isLast ? 0 : Mathf.Min(.9f, length / 2);
+
+                // As round as the space allows. The way up or down has a bend at both ends.
+                var turn = isLast ? 0 : Mathf.Min(2.6f, i == 1 ? length : length / 2, (corners[i + 1] - corners[i]).magnitude * (i == 1 ? .5f : 1));
                 for (var at = 1f; at < length - turn; at += 1) points.Add(points[points.Count - 1] + way);
                 points.Add(corners[i] - way * turn);
                 if (isLast) break;
                 var next = (corners[i + 1] - corners[i]).normalized;
-                for (var k = 1; k <= 4; k++)
+                for (var k = 1; k <= 8; k++)
                 {
-                    var angle = k * Mathf.PI / 8;
+                    var angle = k * Mathf.PI / 16;
                     points.Add(corners[i] - way * (turn * (1 - Mathf.Sin(angle))) + next * (turn * (1 - Mathf.Cos(angle))));
                 }
             }
             sketch.Stroke(points, JumpWidth, Palette.Marker(arrow.Stone.Timeline), part, 1);
             if (part == 1) DrawChevron(sketch, corners[corners.Length - 1] - new Vector2(1.3f, 0));
+        }
+
+        /// <summary>
+        /// For each jump a dashed arc from the board that was the latest one then, back to the board it went to. Between two timelines there
+        /// is little room, but when the boards stand up it rises high over them. The latest one is the strongest.
+        /// </summary>
+        void DrawReturns()
+        {
+            returnsStanding = rig.Standing;
+            var sketch = new Sketch { Sheet = Sheet.Ring };
+            for (var number = 0; number < returnNames.Count; number++)
+            {
+                var (jump, name) = returnNames[number];
+                var timeline = shown.Timelines.Single(t => t.Id == jump.FromTimeline);
+                var (from, to) = (Centre(timeline.Id, jump.LatestThen), Centre(timeline.Id, jump.FromBoard));
+                float Top(int board) => Half(timeline.BoardAt(board)!) + HoleStrip + .2f;
+                var (start, end) = (Top(jump.LatestThen), Top(jump.FromBoard));
+                var length = (from - to).magnitude;
+                var high = 1.7f + .25f * (number % 3) + rig.Standing * Mathf.Min(9, .16f * length);
+
+                (Vector2 Centre, Vector2 At) Point(float t) =>
+                    (Vector2.Lerp(from, to, t), new Vector2(0, Mathf.Lerp(start, end, t) + high * (1 - Mathf.Pow(Mathf.Abs(2 * t - 1), 2))));
+
+                // One point for about a third of a cell, so that the dashes are the same everywhere.
+                var count = Mathf.CeilToInt(length * 3);
+                var isLast = number == returnNames.Count - 1;
+                
+                // Between the colours for paper and for the desk, because it passes over both.
+                var color = Palette.Light(jump.Jumper!.Value).Over(Palette.Of(jump.Jumper.Value), .5f).Fade(isLast ? 1 : .65f);
+                sketch.Curve(Enumerable.Range(0, count + 1).Select(i => Point((float)i / count)).ToList(), isLast ? .2f : .14f, color, 3);
+
+                var (tip, before) = (Point(1), Point(1 - 1.1f / length));
+                var way = (before.Centre + before.At - tip.Centre - tip.At).normalized;
+                sketch.OnBoard(tip.Centre);
+                foreach (var side in new[] { -1, 1 }) sketch.Line(tip.At, tip.At + way * .75f + Vector2.Perpendicular(way) * (.42f * side), .2f, color);
+                (name.Board, name.At) = Point(.5f);
+            }
+            sketch.CopyTo(returns);
         }
 
         void AddTurn(Arrow arrow)
@@ -371,7 +418,7 @@ namespace Caro5D.Game
             var above = arrow.Jumper == Side.O ? -1 : 1;
             var board = Centre(arrow.ToTimeline, arrow.FromBoard + 1);
             AddPin(board, new Vector2(-Table.BoardSize / 2 - 2.6f, 1.9f * above), Texts.Of(arrow.Turn), "turn", TurnsOnArrowsFrom).Across = false;
-            var corner = new Vector2(-Table.BoardSize / 2 - TextGap, isUp ? Table.BoardSize / 2 + 2.6f : -Table.BoardSize / 2 - TextGap);
+            var corner = new Vector2(-Table.BoardSize / 2 - TextGap, isUp ? Table.BoardSize / 2 + 3.5f : -Table.BoardSize / 2 - TextGap);
             var pin = AddPin(board, corner, Texts.Of(arrow.Turn), isUp ? "turn-above" : "turn-below", TurnsFrom);
             (pin.To, pin.Across) = (TurnsOnArrowsFrom, false);
 
@@ -547,7 +594,7 @@ namespace Caro5D.Game
             sketch.CopyTo(marks);
         }
 
-        /// <summary>A strip over the cells, and a thin line from one board to the other when there are two.</summary>
+        /// <summary>A strip over the cells, and a thin curve from one board to the other when there are two.</summary>
         void DrawBand(Sketch sketch, IReadOnlyList<Spot> cells, Color32 color, Color32 link, float width)
         {
             var parts = cells.GroupBy(c => c.Timeline).Select(g => (Centre: CentreOf(g.First()), From: At(g.First().Cell), To: At(g.Last().Cell))).ToList();
@@ -558,7 +605,19 @@ namespace Caro5D.Game
                 sketch.OnBoard(centre).Line(from - reach, to + reach, width, color);
             }
             sketch.Sheet = Sheet.Ring;
-            if (parts.Count == 2) sketch.Link((parts[0].Centre, parts[0].To), (parts[1].Centre, parts[1].From), .16f, link);
+            if (parts.Count != 2) return;
+
+            // Leaves the first board in the direction of the row and arrives in the same direction, so it bends softly.
+            const int Points = 28;
+            var (a, b) = (parts[0], parts[1]);
+            var way = (At(cells[1].Cell) - At(cells[0].Cell)).normalized * Mathf.Min(11, .8f * (b.Centre - a.Centre).magnitude);
+            sketch.Curve(Enumerable.Range(0, Points + 1).Select(i =>
+            {
+                var t = (float)i / Points;
+                float t2 = t * t, t3 = t2 * t;
+                return (Vector2.Lerp(a.Centre, b.Centre, 3 * t2 - 2 * t3),
+                    (2 * t3 - 3 * t2 + 1) * a.To + (3 * t2 - 2 * t3) * b.From + (t3 - 2 * t2 + t) * way + (t3 - t2) * way);
+            }).ToList(), .17f, link);
         }
 
         /// <summary>Draws everything that moves, at this moment.</summary>
@@ -813,6 +872,7 @@ namespace Caro5D.Game
         {
             if (placedVersion == rig.Version || Table == null || float.IsNaN(rig.PanelSize.x)) return;
             placedVersion = rig.Version;
+            if (returnsStanding != rig.Standing) DrawReturns();
             var width = 7 * rig.CellWidth;
 
             // The names of the timelines are always there, so they shrink with the space between two rows.

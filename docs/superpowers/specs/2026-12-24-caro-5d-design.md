@@ -278,6 +278,7 @@ Phần này là chuẩn để viết code. Nếu câu chữ ở trên gây hiể
   - Quân là nét bút tay, hơi lệch nhau, không quân nào giống hệt quân nào.
   - Dải thời gian là nét bút dạ quang, không có đầu mũi tên. Chiều thời gian là dấu `>` viết tay giữa hai bàn.
   - Mặt bàn gỗ thay cho nền ô vuông. Cột "Hiện tại" là hai đường gạch đứt và một tờ giấy nhớ.
+- **Đường nối** **[Bạn yêu cầu]**: hàng xuyên bàn nối bằng nét cong mềm, rời bàn này và vào bàn kia theo đúng hướng của hàng. Mỗi lần nhảy có thêm một vòng cung nét đứt, đi từ bàn mới nhất của timeline đó lúc nhảy về bàn quá khứ, ghi số năng lượng đã tốn. Bàn dựng đứng thì vòng cung vồng cao lên. Đây chỉ là nét vẽ: hàng thắng không bao giờ nối qua thời gian.
 - **Soi đèn** **[Bạn chọn]**: phím S. Hai tờ giấy mới nhất của hai timeline kề nhau áp lên đèn, quân của cả hai cùng hiện, nên hàng xuyên bàn thành một hàng thẳng.
   - Quân đánh trực tiếp hiện rõ, quân thừa kế hiện mờ, vì chỉ quân trực tiếp mới tính cho hàng xuyên bàn.
   - Bấm S tiếp thì sang cặp khác. Cặp đang có hàng thắng hoặc sắp thành được soi trước. Hết cặp thì tắt đèn, camera về chỗ cũ.

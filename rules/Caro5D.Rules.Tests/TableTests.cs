@@ -96,6 +96,34 @@ namespace Caro5D.Rules.Tests
             }));
         }
 
+        /// <summary>A jump goes back from the latest board of its timeline, two boards for each energy.</summary>
+        [Test]
+        public void Jumps_KnowWhereTheyCameFrom()
+        {
+            var jump = new Table(Trick).Arrows.Single(a => a.Jumper != null);
+            Assert.That((jump.FromBoard, jump.LatestThen, jump.Cost), Is.EqualTo((2, 4, 1)));
+
+            var jumps = 0;
+            foreach (var state in Games.Value)
+            {
+                var spent = new Dictionary<Side, int> { [Side.X] = 0, [Side.O] = 0 };
+                foreach (var arrow in new Table(state).Arrows)
+                {
+                    if (arrow.Jumper is Side side)
+                    {
+                        spent[side] += arrow.Cost;
+                        jumps++;
+                        Assert.That(arrow.LatestThen, Is.InRange(arrow.FromBoard + 2 * arrow.Cost - 1, arrow.FromBoard + 2 * arrow.Cost));
+                        Assert.That(TestGame.Timeline(state, arrow.FromTimeline).BoardAt(arrow.LatestThen), Is.Not.Null);
+                    }
+                    else Assert.That((arrow.LatestThen, arrow.Cost), Is.EqualTo((arrow.FromBoard, 0)));
+                }
+                Assert.That(spent[Side.X], Is.EqualTo(state.Setup.X.Energy - state.Energy(Side.X)));
+                Assert.That(spent[Side.O], Is.EqualTo(state.Setup.O.Energy - state.Energy(Side.O)));
+            }
+            Assert.That(jumps, Is.GreaterThan(100));
+        }
+
         [Test]
         public void Arrow_CarriesTheRotationThatHappened()
         {

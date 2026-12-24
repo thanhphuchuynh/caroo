@@ -82,22 +82,22 @@ namespace Caro5D.Game
         static Vector2 Across(Vector2 from, Vector2 to, float width) => Vector2.Perpendicular((to - from).normalized) * (width / 2);
 
         /// <summary>
-        /// A line from a point on one board to a point on another one: two strips across each other, so that one of them is seen
-        /// however the boards stand.
+        /// A curve that leaves one board and gets to another one. Every point has the middle of a board, or of a place between
+        /// two boards, and its place seen from there. Two strips across each other, so that one is seen however the boards stand.
         /// </summary>
-        public void Link((Vector2 Centre, Vector2 At) from, (Vector2 Centre, Vector2 At) to, float width, Color32 color)
+        /// <param name="dash">How many points are drawn before as many are left out, or 0 for all.</param>
+        public void Curve(IReadOnlyList<(Vector2 Centre, Vector2 At)> points, float width, Color32 color, int dash = 0)
         {
             foreach (var across in new[] { new Vector2(width / 2, 0), new Vector2(0, width / 2) })
-            {
-                var first = vertices.Count;
-                OnBoard(from.Centre);
-                Add(from.At - across, color);
-                Add(from.At + across, color);
-                OnBoard(to.Centre);
-                Add(to.At + across, color);
-                Add(to.At - across, color);
-                triangles.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
-            }
+                for (var i = 0; i < points.Count; i++)
+                {
+                    OnBoard(points[i].Centre);
+                    Add(points[i].At - across, color);
+                    Add(points[i].At + across, color);
+                    if (i == 0 || (dash > 0 && (i - 1) / dash % 2 != 0)) continue;
+                    var first = vertices.Count - 4;
+                    triangles.AddRange(new[] { first, first + 1, first + 3, first, first + 3, first + 2 });
+                }
         }
 
         /// <summary>Light that gets weaker from the middle to the edge.</summary>
