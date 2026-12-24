@@ -44,7 +44,23 @@ namespace Caro5D.Play
         /// <summary>Why the last action did nothing, or why the row it made does not count, or nothing.</summary>
         public string Message { get; private set; } = "";
 
+        /// <summary>The games before each stone that the last side has played since the other one, the latest on top.</summary>
+        readonly Stack<GameState> taken = new Stack<GameState>();
+
         public Session(GameState start) => State = start;
+
+        /// <summary>
+        /// A side can take its stones back until the opponent plays. Often a turn is only one stone, so waiting for the end of
+        /// the turn would not help against a wrong click.
+        /// </summary>
+        public bool CanUndo => Pending == null && State.Result == GameResult.InProgress && taken.Count > 0;
+
+        public void Undo()
+        {
+            if (!CanUndo) return;
+            State = taken.Pop();
+            Cancel();
+        }
 
         /// <summary>Plays the stone, or previews it when it is a jump, when a card goes with it, or when a preview is open.</summary>
         public void Click(Spot spot)
@@ -108,6 +124,8 @@ namespace Caro5D.Play
         void Play(GameState after)
         {
             Message = NotALine.At(after, new Step(State, after).Stone) is NotALine line ? Texts.Of(line) : "";
+            if (taken.Count > 0 && taken.Peek().ToMove != State.ToMove) taken.Clear();
+            taken.Push(State);
             State = after;
             Pending = null;
             Wants = Card.None;

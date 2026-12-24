@@ -181,6 +181,44 @@ namespace Caro5D.Rules.Tests
             });
         }
 
+        /// <summary>After a jump the present is somewhere else, but what was nearly won stays nearly won.</summary>
+        [Test]
+        public void AFourOnAWaitingBoard_IsStillThere()
+        {
+            var state = TestGame.PlayWith("6,1,1", "6,1,1", "0 0 0 0, 0 1 -3 3, 0 2 1 0, 0 3 -2 3, 0 4 3 -3, 0 5 -1 3, 0 6 2 -3, 0 7 0 3");
+            Assert.That(NearWins.Of(state, Side.O).Select(n => Name(n.Missing[0])), Is.EqualTo(new[] { "0:8(1, 3)" }));
+            Assert.That(NearWins.Waiting(state, Side.O), Is.Empty);
+
+            var after = state.TryApply(Move.Parse("0 0 3 3")).State;
+            Assert.That(NearWins.Of(after, Side.O), Is.Empty);
+            var waiting = NearWins.Waiting(after, Side.O).Single();
+            Assert.That((Name(waiting.Missing.Single()), waiting.Due), Is.EqualTo(("0:8(1, 3)", 8)));
+        }
+
+        [Test]
+        public void WaitingLines_AreExactlyTheOnesThatAreNotNear()
+        {
+            var fours = 0;
+            Parallel.ForEach(Positions.Value, state =>
+            {
+                foreach (var side in new[] { Side.X, Side.O })
+                {
+                    var last = state.PresentNumber!.Value + (side == state.ToMove ? 0 : 1);
+                    var waiting = NearWins.Waiting(state, side);
+                    if (waiting.Any(n => n.Due <= last)) Assert.Fail($"not waiting\n{GameRecord.Write(state)}");
+                    foreach (var timeline in state.Timelines.Where(t => t.Latest.Number > last))
+                    {
+                        var expected = Windows.On(timeline.Latest.Radius).Where(w => w.Count(c => timeline.Latest[c]?.Side == side) == 4 && w.Any(c => timeline.Latest[c] == null))
+                            .Select(w => Name(new Spot(timeline.Id, timeline.Latest.Number, w.Single(c => timeline.Latest[c] == null))));
+                        var actual = waiting.Where(n => n.Cells.All(c => c.Timeline == timeline.Id)).Select(n => Name(n.Missing.Single()));
+                        if (!expected.OrderBy(n => n).SequenceEqual(actual.OrderBy(n => n))) Assert.Fail($"{side} on timeline {timeline.Id}\n{GameRecord.Write(state)}");
+                        Interlocked.Add(ref fours, actual.Count());
+                    }
+                }
+            });
+            Assert.That(fours, Is.GreaterThan(20));
+        }
+
         [Test]
         public void JumpCost_IsWhatAJumpCosts()
         {

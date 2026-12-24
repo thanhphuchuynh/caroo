@@ -70,9 +70,72 @@ namespace Caro5D.Rules.Tests
             Assert.That(Texts.Locked(session.State, session.Pending!), Is.EqualTo(new[] { "Expand, rotate, flip: No card left." }));
         }
 
-        [TestCase(NotALineTests.BlockedBelow, "This row does not count yet: O blocks it on timeline 0.")]
-        [TestCase(NotALineTests.WithInheritedStone, "This row does not count yet: there is an inherited stone on timeline +1.")]
-        [TestCase(NotALineTests.FourAndOne, "This row does not count yet: it must be 3 stones joined to 2.")]
+        [Test]
+        public void Tip_SaysWhatABoardIsFor()
+        {
+            var state = TestGame.Play("0 0 0 0, 0 1 0 1, 0 2 1 0, 0 3 1 1, 0 2 -2 0".Split(", "));
+            Assert.That(Texts.Tip(state, 1, 3), Is.Null, "to play now");
+            Assert.That(Texts.Tip(state, 0, 4), Is.EqualTo("waiting for NOW"));
+            Assert.That(Texts.Tip(state, 0, 1), Is.EqualTo("1 energy").Or.EqualTo("2 energy"));
+            Assert.That(Texts.Tip(state, 0, 2), Is.EqualTo("only X can go back here"));
+        }
+
+        [Test]
+        public void Danger_NamesTheThreatOfTheOpponent()
+        {
+            var state = TestGame.PlayWith("6,1,1", "6,1,1", "0 0 0 0, 0 1 -3 3, 0 2 1 0, 0 3 -2 3, 0 4 3 -3, 0 5 -1 3, 0 6 2 -3");
+            Assert.That(Texts.Danger(state), Is.Empty);
+            state = state.TryApply(Move.Parse("0 7 0 3")).State;
+            Assert.That(Texts.Danger(state), Is.EqualTo("O can win next turn"));
+            var away = TestGame.PlayWith("6,1,1", "6,1,1", "0 0 0 0, 0 1 -3 3, 0 2 1 0, 0 3 -2 3, 0 4 3 -3, 0 5 -1 3, 0 6 2 -3, 0 7 0 3, 0 0 3 3, 1 1 2 2");
+            Assert.That(away.ToMove, Is.EqualTo(Side.X));
+            Assert.That(Texts.Danger(away), Is.EqualTo("O needs 1 more stone on board 8, which is waiting"));
+        }
+
+        /// <summary>The win that the lesson teaches needs one stone on each board, so it has to be announced like any other.</summary>
+        [Test]
+        public void DangerAndChance_KnowTheWinWithOneStoneOnEachBoard()
+        {
+            var state = TestGame.Play("0 0 0 0, 0 1 0 1, 0 2 1 0, 0 3 1 1, 0 2 -2 0".Split(", "));
+            Assert.That(Texts.Danger(state), Is.EqualTo("X can win next turn, with a stone on each of two boards"));
+            Assert.That(Texts.Chance(state), Is.Empty);
+            state = state.TryApply(Move.Parse("1 3 3 3")).State;
+            Assert.That(Texts.Danger(state), Is.Empty);
+            Assert.That(Texts.Chance(state), Is.EqualTo("X can win now, with a stone on each of two boards"));
+            Assert.That(Texts.Chance(state.TryApply(Move.Parse("0 4 2 0")).State), Is.EqualTo("X can win now"));
+        }
+
+        /// <summary>Whatever the marks on the boards show, the strip says it, and nothing else.</summary>
+        [Test]
+        public void DangerAndChance_AgreeWithTheMarks()
+        {
+            foreach (var state in NearWinTests.Positions.Value)
+            {
+                var side = state.ToMove!.Value;
+                Assert.That(Texts.Chance(state) != "", Is.EqualTo(NearWins.Of(state, side).Count + NearWins.Waiting(state, side).Count > 0), GameRecord.Write(state));
+                Assert.That(Texts.Danger(state) != "", Is.EqualTo(NearWins.Of(state, side.Opponent()).Count + NearWins.Waiting(state, side.Opponent()).Count > 0), GameRecord.Write(state));
+                Assert.That(Texts.Chance(state).Contains("now"), Is.EqualTo(NearWins.Of(state, side).Count > 0), GameRecord.Write(state));
+            }
+        }
+
+        [Test]
+        public void How_SaysWhereTheRowIs()
+        {
+            Assert.That(Texts.How(TestGame.PlayWith("6,1,1", "6,1,1", TestGame.Missed + ", 0 8 3 0")), Is.EqualTo("5 in a row on timeline +1"));
+            Assert.That(Texts.How(TestGame.Play("0 0 0 0, 0 1 0 1, 0 2 1 0, 0 3 1 1, 0 2 -2 0, 1 3 3 3, 0 4 2 0, 1 4 -1 0".Split(", "))), Is.EqualTo("3 on timeline 0 + 2 on timeline +1"));
+            Assert.That(Texts.How(GameState.Start(GameSetup.Default)), Is.Empty);
+        }
+
+        [Test]
+        public void Preview_CountsWhatWaits()
+        {
+            var lines = Preview("0 0 0 0, 0 1 -3 3, 0 2 1 0, 0 3 -2 3, 0 4 3 -3, 0 5 -1 3, 0 6 2 -3, 0 7 0 3", "0 0 3 3");
+            Assert.That(lines[lines.Length - 1], Is.EqualTo("On waiting boards: X 0, O 1"));
+        }
+
+        [TestCase(NotALineTests.BlockedBelow, "The row over timelines 0 and +1 does not win: O blocks it on timeline 0.")]
+        [TestCase(NotALineTests.WithInheritedStone, "The row over timelines 0 and +1 does not win: there is an inherited stone on timeline +1.")]
+        [TestCase(NotALineTests.FourAndOne, "The row over timelines 0 and +1 does not win: it must be 3 stones side by side joined to 2.")]
         public void RowsThatDoNotCount_InEnglish(string moves, string text) =>
             Assert.That(Texts.Of(NotALineTests.AtLastStone(NotALineTests.Play(moves))!), Is.EqualTo(text));
     }

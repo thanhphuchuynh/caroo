@@ -223,6 +223,58 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test]
+        public void Undo_TakesTheLastStoneBack_UntilTheOpponentPlays()
+        {
+            var session = After("0 0 0 0, 0 1 1 1");
+            Assert.That(session.CanUndo, Is.False, "a game that was opened has nothing to take back");
+            var before = session.State;
+            session.Click(At(0, 2, 2, 0));
+            Assert.That(session.CanUndo);
+            session.Undo();
+            Assert.That(session.State, Is.SameAs(before));
+            Assert.That(session.CanUndo, Is.False);
+
+            session.Click(At(0, 2, 1, 0));
+            session.Click(At(0, 3, 3, 3));
+            session.Undo();
+            Assert.That(Last(session), Is.EqualTo("0 2 1 0"), "O takes the own stone back");
+            session.Undo();
+            Assert.That(Last(session), Is.EqualTo("0 2 1 0"), "but not the one of X");
+        }
+
+        [Test]
+        public void Undo_GoesThroughAllStonesOfATurn_AndGivesEnergyAndCardsBack()
+        {
+            var session = After("0 0 0 0, 0 1 0 1, 0 2 1 0, 0 3 1 1, 0 2 -2 0, 1 3 3 3");
+            var before = session.State;
+            session.Click(At(0, 4, 3, -3));
+            session.Want(Card.Expand);
+            session.Click(At(0, 2, -1, -1));
+            session.Confirm();
+            Assert.That((session.State.Energy(Side.X), session.State.ExpandCards(Side.X)), Is.Not.EqualTo((before.Energy(Side.X), before.ExpandCards(Side.X))));
+            session.Undo();
+            Assert.That(Last(session), Is.EqualTo("0 4 3 -3"));
+            session.Undo();
+            Assert.That(session.State, Is.SameAs(before));
+        }
+
+        [Test]
+        public void Undo_IsNotForPreviewsAndNotForTheEnd()
+        {
+            var session = After("0 0 0 0, 0 1 1 1");
+            session.Click(At(0, 2, 2, 0));
+            session.Click(At(0, 1, 3, 3));
+            Assert.That(session.Pending, Is.Not.Null);
+            Assert.That(session.CanUndo, Is.False, "Cancel closes a preview");
+
+            var won = After(TestGame.Missed);
+            won.Click(At(0, 8, 3, 0));
+            won.Confirm();
+            Assert.That(won.State.Result, Is.EqualTo(GameResult.XWins));
+            Assert.That(won.CanUndo, Is.False);
+        }
+
+        [Test]
         public void NothingToConfirm_ChangesNothing()
         {
             var session = After("0 0 0 0, 0 1 1 1");
@@ -241,7 +293,7 @@ namespace Caro5D.Rules.Tests
             var moves = NotALineTests.BlockedAbove;
             var session = After(moves.Substring(0, moves.LastIndexOf(',')));
             session.Click(At(0, 4, 2, 0));
-            Assert.That(session.Message, Is.EqualTo("This row does not count yet: O blocks it on timeline +1."));
+            Assert.That(session.Message, Is.EqualTo("The row over timelines 0 and +1 does not win: O blocks it on timeline +1."));
 
             session.Click(At(1, 5, -3, -3));
             Assert.That(session.Message, Is.Empty);

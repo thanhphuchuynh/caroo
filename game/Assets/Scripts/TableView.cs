@@ -24,6 +24,8 @@ namespace Caro5D.Game
         public static readonly Color32 AxisX = new Color32(255, 158, 66, 255), AxisY = new Color32(112, 222, 128, 255), AxisZ = new Color32(204, 150, 255, 255);
         public static readonly Color32 Margin = new Color32(236, 120, 120, 255), Hole = new Color32(52, 38, 30, 255), Ink = new Color32(52, 42, 34, 230);
         public static readonly Color32 Lamp = new Color32(255, 222, 140, 255);
+        /// <summary>On the light table: what lies on the lower sheet, and on the upper one.</summary>
+        public static readonly Color32 LowerSheet = new Color32(255, 214, 82, 255), UpperSheet = new Color32(126, 214, 168, 255);
         static readonly Color32 yellow = new Color32(255, 224, 84, 255), pink = new Color32(255, 126, 126, 255), sky = new Color32(104, 196, 255, 255);
         static readonly Color32 x = new Color32(212, 54, 42, 255), o = new Color32(26, 92, 196, 255);
         static readonly Color32 xOnDesk = new Color32(255, 158, 142, 255), oOnDesk = new Color32(150, 204, 255, 255);
@@ -97,6 +99,9 @@ namespace Caro5D.Game
         // On these, what is closer to the viewer hides the rest.
         Mesh boards = null!, frames = null!, newBoard = null!, returns = null!, marks = null!, pointer = null!;
         GameObject[] restingLayers = null!;
+        Mesh targets = null!;
+        IReadOnlyList<Spot> pointedAt = new Spot[0];
+        public IReadOnlyList<Spot> PointedAt => pointedAt;
 
         // Above everything else, while two boards lie over each other on the light table.
         Mesh lightTable = null!;
@@ -139,6 +144,7 @@ namespace Caro5D.Game
             marks = new Mesh();
             returns = new Mesh();
             restingLayers = new[] { Layer("Returns", returns, Solid), Layer("Hidden returns", returns, Behind), Layer("Marks", marks, Solid), Layer("Hidden marks", marks, Behind), Layer("Pointer", pointer, Solid) };
+            targets = Layer("Targets", Solid);
             lightTable = Layer("Light table", Above);
             tip = new Pin { Element = Text("", "tip") };
             tipText = tip.Element.Q<Label>();
@@ -246,7 +252,12 @@ namespace Caro5D.Game
                 returnNames.Add((jump, AddPin(Vector2.zero, Vector2.zero, Texts.Spent(jump.Cost), "returned", 80, Palette.Light(jump.Jumper!.Value))));
             DrawReturns();
             if (shown.ToMove is Side mover)
-                AddPin(null, new Vector2(Centre(0, shown.PresentNumber!.Value).x, max.Y + 5.2f), Texts.Present, "present", 0, Palette.Of(mover)).Behind = Table.BoardSize;
+            {
+                // Right above the highest board of the column, so that it is seen together with the boards to play.
+                var now = shown.PresentNumber!.Value;
+                var top = shown.Timelines.Where(t => t.BoardAt(now) != null).Max(t => t.Id);
+                AddPin(null, Centre(top, now) + new Vector2(0, Table.BoardSize / 2 + 1.9f), Texts.Present, "present", 0, Palette.Of(mover)).Behind = Table.BoardSize;
+            }
 
             DrawMarks(nearWins);
             Hover(null);
@@ -258,6 +269,9 @@ namespace Caro5D.Game
         bool IsNewest(Timeline timeline, Board board) => motion != null && motion.Stone.Timeline == timeline.Id && motion.Stone.Board == board.Number;
 
         public bool IsMoving => motion != null && clock < motion.Length;
+
+        /// <summary>How long the movement still takes, in seconds.</summary>
+        public float TimeLeft => IsMoving ? motion!.Length - clock : 0;
 
         /// <summary>Goes straight to the end of the movement, so that nobody has to wait for it.</summary>
         public void Finish()
@@ -286,8 +300,8 @@ namespace Caro5D.Game
         /// <summary>The corners of a place for a board, with its frame and its names.</summary>
         public IEnumerable<Vector3> CornersOf(int timeline, int board)
         {
-            var half = Table.BoardSize / 2 + 1.5f;
-            foreach (var corner in new[] { new Vector2(-half, -half), new Vector2(-half, half), new Vector2(half, -half), new Vector2(half, half) })
+            var half = Table.BoardSize / 2 + 1.4f;
+            foreach (var corner in new[] { new Vector2(-half, -half), new Vector2(-half, half + .4f), new Vector2(half, -half), new Vector2(half, half + .4f) })
                 yield return rig.OnBoard(Centre(timeline, board), corner);
         }
 
@@ -473,8 +487,8 @@ namespace Caro5D.Game
             foreach (var stone in board.Stones)
                 DrawStone(sketch, stone.Key, stone.Value.Side, stone.Value.Timeline == timeline.Id, paper, isBright ? 1 : .85f, stone.Key.Equals(played) ? stoneDrawn : 1);
 
-            // Without rotation cards all boards stay as they are.
-            if (shown.Setup.X.RotateCards + shown.Setup.O.RotateCards > 0)
+            // The others would only be more to look at.
+            if (!axes.Equals(Axes.Straight))
                 DrawAxes(sketch, half, axes, isLatest && IsPreviewed(timeline));
         }
 
@@ -504,21 +518,20 @@ namespace Caro5D.Game
 
         /// <summary>
         /// The axes start at the corner that was at the top left on the very first board, and turn with it: x and y along the
-        /// edges, z out of the front. After a flip z is behind the board. They are bright on boards that were turned.
+        /// edges, z out of the front. After a flip z is behind the board. Only boards that were turned have them.
         /// </summary>
         void DrawAxes(Sketch sketch, float half, Axes axes, bool hasFrame)
         {
             const float Length = 2.3f, Width = .2f;
-            var strength = axes.Equals(Axes.Straight) ? .5f : 1;
             Vector2 x = At(axes.X), y = At(axes.Y);
             var corner = -x * (half + (hasFrame ? 1.65f : 1.3f)) - y * (half + (hasFrame ? 2.4f : 1.95f));
 
             sketch.Sheet = Sheet.Pointer;
-            Axis(x, Palette.AxisX.Fade(strength), new Vector2(-1, 1), new Vector2(1, -1), new Vector2(1, 1), new Vector2(-1, -1));
-            Axis(y, Palette.AxisY.Fade(strength), new Vector2(-1, 1), new Vector2(0, 0), new Vector2(1, 1), new Vector2(-1, -1));
+            Axis(x, Palette.AxisX, new Vector2(-1, 1), new Vector2(1, -1), new Vector2(1, 1), new Vector2(-1, -1));
+            Axis(y, Palette.AxisY, new Vector2(-1, 1), new Vector2(0, 0), new Vector2(1, 1), new Vector2(-1, -1));
 
             // Seen from the front an arrow is a dot, and from behind it is a cross.
-            var z = Palette.AxisZ.Fade(strength);
+            var z = Palette.AxisZ;
             sketch.Spike(corner, axes.IsFlipped ? -Length : Length, Width, z);
             sketch.Ring(corner, .42f, .11f, z);
             if (axes.IsFlipped)
@@ -587,13 +600,23 @@ namespace Caro5D.Game
         {
             var sketch = new Sketch();
             if (nearWins)
-                foreach (var line in NearWins.Of(shown, Side.X).Concat(NearWins.Of(shown, Side.O)))
+            {
+                foreach (var (line, hasCurve) in Clearest(NearWins.Of(shown, Side.X)).Concat(Clearest(NearWins.Of(shown, Side.O))))
                 {
                     var color = Palette.Of(line.Side);
-                    DrawBand(sketch, line.Cells, color.Fade(.25f), color, .8f);
+                    if (hasCurve || line.Missing.Count == 1) DrawBand(sketch, line.Cells, color.Fade(.25f), color, .8f, hasCurve);
                     sketch.Sheet = Sheet.Ring;
-                    foreach (var missing in line.Missing) sketch.OnBoard(CentreOf(missing)).Ring(At(missing.Cell), .47f, .11f, color);
+                    foreach (var missing in line.Missing) sketch.OnBoard(CentreOf(missing)).Corners(At(missing.Cell), .42f, hasCurve || line.Missing.Count == 1 ? .13f : .07f, color);
                 }
+
+                // What waits is there too, but weaker: only the missing stone, and a thin line through the others.
+                foreach (var (line, _) in Clearest(NearWins.Waiting(shown, Side.X)).Concat(Clearest(NearWins.Waiting(shown, Side.O))).Where(n => n.Line.Missing.Count == 1))
+                {
+                    sketch.Sheet = Sheet.Ring;
+                    DrawBand(sketch, line.Cells, Palette.Of(line.Side), Palette.Of(line.Side), .07f);
+                    foreach (var missing in line.Missing) sketch.OnBoard(CentreOf(missing)).Corners(At(missing.Cell), .42f, .09f, Palette.Of(line.Side));
+                }
+            }
             if (shown.WinningLine is Line win)
             {
                 var cells = win.Cells.Select(c => new Spot(c.Timeline, LatestOf(c.Timeline).Number, c.Cell)).ToList();
@@ -605,8 +628,26 @@ namespace Caro5D.Game
             sketch.CopyTo(marks);
         }
 
+        /// <summary>
+        /// Of the lines over two boards that lie on the same row, only those that need the fewest stones, and only the first of
+        /// them with a curve. More would be hard to look at.
+        /// </summary>
+        static IEnumerable<(NearWin Line, bool HasCurve)> Clearest(IEnumerable<NearWin> lines) => lines.GroupBy(line =>
+        {
+            Cell a = line.Cells[0].Cell, b = line.Cells[1].Cell;
+            var (x, y) = (b.X - a.X, b.Y - a.Y);
+            var (first, last) = (line.Cells[0].Timeline, line.Cells[4].Timeline);
+
+            // Across, the same for all cells of one straight row. On one board every line is on its own.
+            return first != last ? (Math.Min(first, last), Math.Max(first, last), x, y, a.X * y - a.Y * x) : (first, line.Cells[0].Board, a.X, a.Y, 100 + 10 * x + y);
+        }).SelectMany(row =>
+        {
+            var fewest = row.Min(n => n.Missing.Count);
+            return row.Where(n => n.Missing.Count == fewest).Select((n, i) => (n, i == 0));
+        });
+
         /// <summary>A strip over the cells, and a thin curve from one board to the other when there are two.</summary>
-        void DrawBand(Sketch sketch, IReadOnlyList<Spot> cells, Color32 color, Color32 link, float width)
+        void DrawBand(Sketch sketch, IReadOnlyList<Spot> cells, Color32 color, Color32 link, float width, bool hasCurve = true)
         {
             var parts = cells.GroupBy(c => c.Timeline).Select(g => (Centre: CentreOf(g.First()), From: At(g.First().Cell), To: At(g.Last().Cell))).ToList();
             sketch.Sheet = Sheet.Band;
@@ -616,12 +657,12 @@ namespace Caro5D.Game
                 sketch.OnBoard(centre).Line(from - reach, to + reach, width, color);
             }
             sketch.Sheet = Sheet.Ring;
-            if (parts.Count != 2) return;
+            if (parts.Count != 2 || !hasCurve) return;
 
             // Leaves the first board in the direction of the row and arrives in the same direction, so it bends softly.
             const int Points = 28;
             var (a, b) = (parts[0], parts[1]);
-            var way = (At(cells[1].Cell) - At(cells[0].Cell)).normalized * Mathf.Min(11, .8f * (b.Centre - a.Centre).magnitude);
+            var way = (At(cells[1].Cell) - At(cells[0].Cell)).normalized * Mathf.Min(4.5f, .4f * (b.Centre - a.Centre).magnitude);
             sketch.Curve(Enumerable.Range(0, Points + 1).Select(i =>
             {
                 var t = (float)i / Points;
@@ -637,6 +678,7 @@ namespace Caro5D.Game
             DrawPresent();
             DrawFrames();
             foreach (var layer in restingLayers) layer.SetActive(!IsMoving);
+            if (IsMoving) targets.Clear();
             if (motion == null)
             {
                 newRibbon.Clear();
@@ -666,6 +708,7 @@ namespace Caro5D.Game
         }
 
         public bool IsLit => lit != null;
+        public Overlay? Lit => lit;
 
         /// <summary>Lays the latest boards of two timelines over each other, on a light. Null puts them back.</summary>
         public void Light(Overlay? overlay)
@@ -692,11 +735,16 @@ namespace Caro5D.Game
                 sketch.Glow(Vector2.zero, 3.6f * half, Palette.Lamp.Fade(.95f * part));
 
                 // The lower sheet first. The upper one slides over it, and the light shines through both.
+                var above = Vector2.Lerp(Centre(upper.Id, upper.Latest.Number), place, part);
                 Sheet(lower, place, 1);
-                if (part == 1) Rows(place);
-                Sheet(upper, Vector2.Lerp(Centre(upper.Id, upper.Latest.Number), place, part), Mathf.Lerp(1, .3f, part));
-                if (part == 1) Stones(lower, upper, place, new Vector2(-.2f, .2f));
-                Stones(upper, lower, Vector2.Lerp(Centre(upper.Id, upper.Latest.Number), place, part), new Vector2(.2f, -.2f));
+                Sheet(upper, above, Mathf.Lerp(1, .3f, part));
+                if (part == 1)
+                {
+                    Colours(place);
+                    Rows(place);
+                    Stones(lower, upper, place, new Vector2(-.2f, .2f));
+                }
+                Stones(upper, lower, above, new Vector2(.2f, -.2f));
             }
             sketch.CopyTo(lightTable);
 
@@ -713,6 +761,31 @@ namespace Caro5D.Game
                     sketch.Line(new Vector2(-half, i), new Vector2(half, i), .05f, Palette.Grid);
                 }
             }
+
+            // Every cell with a stone that counts has the colour of the sheet it lies on, so that three of one colour and two of
+            // the other can be seen. A cell with stones on both sheets has both colours.
+            void Colours(Vector2 at)
+            {
+                sketch.OnBoard(at);
+                foreach (var cell in LowerOf().Latest.Stones.Concat(UpperOf().Latest.Stones).Select(s => s.Key).Distinct())
+                    Colour(cell, Counts(LowerOf(), cell), Counts(UpperOf(), cell), 1);
+            }
+
+            bool Counts(Timeline timeline, Cell cell) => timeline.Latest[cell] is Stone stone && stone.Timeline == timeline.Id;
+
+            void Colour(Cell cell, bool isLower, bool isUpper, float strength)
+            {
+                const float Half = .47f;
+                var at = At(cell);
+                Vector2 a = at + new Vector2(-Half, -Half), b = at + new Vector2(Half, -Half), c = at + new Vector2(Half, Half), d = at + new Vector2(-Half, Half);
+                if (isLower) sketch.Triangle(a, c, d, Palette.LowerSheet.Fade(strength));
+                if (isLower && !isUpper) sketch.Triangle(a, b, c, Palette.LowerSheet.Fade(strength));
+                if (isUpper) sketch.Triangle(a, b, c, Palette.UpperSheet.Fade(strength));
+                if (isUpper && !isLower) sketch.Triangle(a, c, d, Palette.UpperSheet.Fade(strength));
+            }
+
+            Timeline LowerOf() => shown.Timelines.Single(t => t.Id == lit!.Lower);
+            Timeline UpperOf() => shown.Timelines.Single(t => t.Id == lit!.Upper);
 
             // Only stones that were played on their timeline count for a row over two boards, so the others are faint, and not
             // drawn at all over a stone of the other sheet. Stones of both sides in one cell share it.
@@ -732,19 +805,51 @@ namespace Caro5D.Game
             void Rows(Vector2 at)
             {
                 sketch.OnBoard(at);
-                if (lit!.Win is Line win) Band(win.Cells[0].Cell, win.Cells[win.Cells.Count - 1].Cell, Palette.Gold);
-                foreach (var row in lit.Rows)
+                if (lit!.Win is Line win) Frame(win.Cells[0].Cell, win.Cells[win.Cells.Count - 1].Cell, Palette.Of(win.Side), .16f);
+                else if (lit.Five is Five five) Frame(five.Cells[0], five.Cells[five.Cells.Count - 1], Palette.Grey, .08f);
+                foreach (var (row, isFirst) in Clearest(lit.Rows.Count > 0 ? lit.Rows : lit.Waiting))
                 {
-                    Band(row.Cells[0].Cell, row.Cells[row.Cells.Count - 1].Cell, Palette.Of(row.Side).Fade(.22f));
-                    foreach (var missing in row.Missing) sketch.Ring(At(missing.Cell), .44f, .09f, Palette.Of(row.Side));
+                    if (!isFirst && row.Missing.Count > 1) continue;
+                    Frame(row.Cells[0].Cell, row.Cells[row.Cells.Count - 1].Cell, Palette.Of(row.Side), .1f);
+
+                    // The missing stone has to be on this sheet.
+                    foreach (var missing in row.Missing)
+                    {
+                        var isLower = missing.Timeline == lit.Lower;
+                        var isTaken = Counts(isLower ? UpperOf() : LowerOf(), missing.Cell);
+                        Colour(missing.Cell, isLower || isTaken, !isLower || isTaken, isTaken ? 1 : .55f);
+                        sketch.Corners(At(missing.Cell), .36f, .09f, Palette.Of(row.Side));
+                    }
                 }
             }
 
-            void Band(Cell from, Cell to, Color32 color)
+            void Frame(Cell from, Cell to, Color32 color, float width)
             {
-                var reach = (At(to) - At(from)).normalized * .45f;
-                sketch.Line(At(from) - reach, At(to) + reach, .86f, color);
+                var way = (At(to) - At(from)).normalized;
+                var (reach, side) = (way * .5f, Vector2.Perpendicular(way) * .5f);
+                var corners = new[] { At(from) - reach - side, At(to) + reach - side, At(to) + reach + side, At(from) - reach + side };
+                for (var i = 0; i < 4; i++) sketch.Line(corners[i], corners[(i + 1) % 4] + (corners[(i + 1) % 4] - corners[i]).normalized * width / 2, width, color);
             }
+        }
+
+        /// <summary>Marks the cells that the lesson talks about.</summary>
+        public void Point(IReadOnlyList<Spot> spots)
+        {
+            pointedAt = spots;
+            DrawTargets();
+        }
+
+        void DrawTargets()
+        {
+            var sketch = new Sketch { Sheet = Sheet.Pointer };
+            var breath = App.IsStill ? 0 : .1f * Mathf.Sin(Time.unscaledTime * 5);
+            foreach (var spot in pointedAt)
+            {
+                sketch.OnBoard(CentreOf(spot)).Square(At(spot.Cell), 1, Palette.Gold.Fade(.45f));
+                sketch.Ring(At(spot.Cell), .72f + breath, .16f, Palette.Gold);
+                sketch.Ring(At(spot.Cell), .76f + breath, .05f, Palette.Ink);
+            }
+            sketch.CopyTo(targets);
         }
 
         /// <summary>The column that must be played now, in the colour of the side to move.</summary>
@@ -795,7 +900,7 @@ namespace Caro5D.Game
             var text = "";
             if (spot is Spot s)
             {
-                if (Texts.Price(before, s.Timeline, s.Board) is string price)
+                if (Texts.Tip(before, s.Timeline, s.Board) is string price)
                 {
                     text = price;
                     PlaceTip(s, new Vector2(0, Table.BoardSize / 2 + TextGap));
@@ -876,7 +981,11 @@ namespace Caro5D.Game
                 clock += Time.unscaledDeltaTime;
                 Animate();
             }
-            else DrawFrames();
+            else
+            {
+                DrawFrames();
+                if (pointedAt.Count > 0) DrawTargets();
+            }
         }
 
         void LateUpdate()

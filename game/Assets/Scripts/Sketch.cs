@@ -165,6 +165,19 @@ namespace Caro5D.Game
             }
         }
 
+        /// <summary>The four corners of a cell where a stone is missing. A ring would look like an O.</summary>
+        public void Corners(Vector2 centre, float half, float width, Color32 color)
+        {
+            var arm = half * .62f;
+            foreach (var x in new[] { -1, 1 })
+                foreach (var y in new[] { -1, 1 })
+                {
+                    var corner = centre + new Vector2(x, y) * half;
+                    Line(corner, corner - new Vector2(x * arm, 0), width, color);
+                    Line(corner + new Vector2(0, y * width / 2), corner - new Vector2(0, y * arm), width, color);
+                }
+        }
+
         public void Triangle(Vector2 a, Vector2 b, Vector2 c, Color32 color)
         {
             var first = vertices.Count;

@@ -28,6 +28,15 @@ namespace Caro5D.Game
         /// <summary>The boxes of the players and the buttons cover this much of the top and the bottom.</summary>
         const float TopInset = 150, BottomInset = 76;
 
+        /// <summary>The same between the two boxes, and how wide these are.</summary>
+        const float TurnInset = 104, PlayerInset = 312;
+
+        /// <summary>How far down the notes in the middle reach.</summary>
+        public float NoteInset { get; set; }
+
+        /// <summary>The widest cell that still lets a whole board take less than about half of the window.</summary>
+        public float WideCell => .45f * Mathf.Min(PanelSize.y, PanelSize.x) / boardSize;
+
         /// <summary>The camera is this far from the middle of the picture. Only the depth buffer cares.</summary>
         const float Far = 10000;
 
@@ -103,6 +112,11 @@ namespace Caro5D.Game
         public bool IsAcross => Mathf.RoundToInt(facing / 90) % 2 != 0;
 
         public bool IsGliding => glide < 1;
+
+        bool zoomedByHand;
+
+        /// <summary>True when the player chose this size, so nothing else should change it without need.</summary>
+        public bool IsZoomedByHand => zoomedByHand;
 
         public void Init(Camera camera, VisualElement surface)
         {
@@ -180,6 +194,7 @@ namespace Caro5D.Game
         {
             var wanted = zoomTo ?? now.Size;
             Stop();
+            zoomedByHand = true;
             zoomPoint = panelPoint;
             zoomTo = Mathf.Clamp(wanted / factor, SizeFor(Vector2.one * (boardSize + 1)), SizeFor((max - min) * 1.3f + Vector2.one * boardSize));
             if (App.IsStill) ZoomBy(1);
@@ -262,19 +277,26 @@ namespace Caro5D.Game
             remembered = null;
         }
 
-        /// <summary>
-        /// Shows these points in the free area, as large as possible, but a board never takes more than about half of the
-        /// height or the width.
-        /// </summary>
-        /// <param name="mayZoomIn">Whether the camera may get closer than it is.</param>
-        public void Frame(IReadOnlyCollection<Vector3> points, float rightInset, bool mayZoomIn)
+        /// <summary>Shows these points in a free area, as large as possible, but one cell never wider than this.</summary>
+        public void Frame(IReadOnlyCollection<Vector3> points, float rightInset, float widestCell)
         {
-            var area = FreeArea(rightInset);
+            zoomedByHand = false;
+            var area = BestArea(points, rightInset);
             var (low, high) = BoxOf(points);
-            var size = Mathf.Max((high.y - low.y) / area.height, (high.x - low.x) / area.width) * PanelSize.y / 2;
-            now.Size = Mathf.Max(size, mayZoomIn ? SizeFor(Vector2.one * boardSize / .45f) : now.Size);
+            now.Size = Mathf.Max(SizeIn(area, points), PanelSize.y / (2 * widestCell));
             now.Focus = OnDeskAt((low + high) / 2 - FromMiddle(area.center));
         }
+
+        /// <summary>How wide a cell would be if these points filled the free area.</summary>
+        public float CellFor(IReadOnlyCollection<Vector3> points, float rightInset) => PanelSize.y / (2 * SizeIn(BestArea(points, rightInset), points));
+
+        float SizeIn(Rect area, IReadOnlyCollection<Vector3> points)
+        {
+            var (low, high) = BoxOf(points);
+            return Mathf.Max((high.y - low.y) / area.height, (high.x - low.x) / area.width) * PanelSize.y / 2;
+        }
+
+        Rect BestArea(IReadOnlyCollection<Vector3> points, float rightInset) => FreeAreas(rightInset).OrderBy(area => SizeIn(area, points)).First();
 
         /// <summary>Keeps looking at the same board when the boards move apart.</summary>
         public void Stretch(Vector2 factor)
@@ -288,9 +310,18 @@ namespace Caro5D.Game
         /// <summary>The size of the picture when a flat area fills the panel.</summary>
         float SizeFor(Vector2 area) => Mathf.Max(area.y, area.x * PanelSize.y / PanelSize.x) / 2;
 
-        /// <summary>The panel without the boxes, the buttons and a strip on the right.</summary>
-        Rect FreeArea(float rightInset) => Rect.MinMaxRect(Margin, TopInset, Mathf.Max(Margin + 100, PanelSize.x - rightInset - Margin),
-            Mathf.Max(TopInset + 100, PanelSize.y - BottomInset));
+        /// <summary>
+        /// The parts of the panel that nothing covers: below everything at the top, or between the two players, where only the
+        /// strip with the turn is.
+        /// </summary>
+        IEnumerable<Rect> FreeAreas(float rightInset)
+        {
+            var bottom = PanelSize.y - BottomInset;
+            var (top, middle) = (Mathf.Max(TopInset, NoteInset), Mathf.Max(TurnInset, NoteInset));
+            yield return Rect.MinMaxRect(Margin, top, Mathf.Max(Margin + 100, PanelSize.x - rightInset - Margin), Mathf.Max(top + 100, bottom));
+            var right = PanelSize.x - Mathf.Max(PlayerInset, rightInset + Margin);
+            if (right - PlayerInset > 150) yield return Rect.MinMaxRect(PlayerInset, middle, right, Mathf.Max(middle + 100, bottom));
+        }
 
         (Vector2 Low, Vector2 High) BoxOf(IReadOnlyCollection<Vector3> points)
         {
@@ -302,8 +333,9 @@ namespace Caro5D.Game
         public bool Shows(IEnumerable<Vector3> points, float rightInset)
         {
             const float Slack = 4;
-            var area = FreeArea(rightInset);
-            return points.Select(ToPanel).All(p => p.x >= area.xMin - Slack && p.y >= area.yMin - Slack && p.x <= area.xMax + Slack && p.y <= area.yMax + Slack);
+            var places = points.Select(ToPanel).ToList();
+            return FreeAreas(rightInset).Any(area => places.All(p =>
+                p.x >= area.xMin - Slack && p.y >= area.yMin - Slack && p.x <= area.xMax + Slack && p.y <= area.yMax + Slack));
         }
 
         void Update()

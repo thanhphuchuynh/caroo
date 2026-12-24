@@ -21,7 +21,7 @@ namespace Caro5D.Rules.Tests
         [TestCase(MoveError.GameOver, "Ván đã kết thúc.")]
         [TestCase(MoveError.NoSuchTimeline, "Không có bàn này.")]
         [TestCase(MoveError.NoSuchBoard, "Không có bàn này.")]
-        [TestCase(MoveError.OpponentsBoard, "Bàn này là lượt của O.")]
+        [TestCase(MoveError.OpponentsBoard, "Bàn này là lượt của O. X chỉ về lại được bàn có viền đỏ.")]
         [TestCase(MoveError.BoardWaiting, "Bàn này đang chờ. Đánh ở bàn có viền màu trước.")]
         [TestCase(MoveError.CellOutside, "Ô nằm ngoài bàn.")]
         [TestCase(MoveError.CellOccupied, "Ô này đã có quân.")]
@@ -48,9 +48,9 @@ namespace Caro5D.Rules.Tests
                 { "Không thẻ", "Mở rộng", "Xoay 90°", "Xoay 180°", "Xoay 270°", "Lật ngang", "Lật dọc", "Lật chéo \\", "Lật chéo /" }));
         }
 
-        [TestCase(NotALineTests.BlockedBelow, "Hàng này chưa tính: O chặn ở timeline 0.")]
-        [TestCase(NotALineTests.WithInheritedStone, "Hàng này chưa tính: có quân thừa kế ở timeline +1.")]
-        [TestCase(NotALineTests.FourAndOne, "Hàng này chưa tính: phải là 3 quân nối 2 quân.")]
+        [TestCase(NotALineTests.BlockedBelow, "Hàng qua timeline 0 và +1 chưa thắng: O chặn ở timeline 0.")]
+        [TestCase(NotALineTests.WithInheritedStone, "Hàng qua timeline 0 và +1 chưa thắng: có quân thừa kế ở timeline +1.")]
+        [TestCase(NotALineTests.FourAndOne, "Hàng qua timeline 0 và +1 chưa thắng: phải là 3 quân liền nhau nối 2 quân.")]
         public void RowsThatDoNotCount(string moves, string text) =>
             Assert.That(Texts.Of(NotALineTests.AtLastStone(NotALineTests.Play(moves))!), Is.EqualTo(text));
 

@@ -284,9 +284,19 @@ Phần này là chuẩn để viết code. Nếu câu chữ ở trên gây hiể
   - Thanh công cụ là cây thước kẻ. Mỗi nút có hình vẽ tay và phím tắt. Cửa sổ hẹp thì bỏ phím tắt để thước luôn nằm một hàng.
   - Xem trước, luật và màn bắt đầu là trang vở. Mỗi lá xoay có hình lá cờ đã xoay đúng kiểu đó, nên nhìn hình là biết kết quả.
   - Chữ viết tay: font Mali, giấy phép SIL Open Font License 1.1, giấy phép đi kèm trong `game/Assets/Resources/Mali-OFL.txt`.
+- **Sửa sau lần review cảm nhận, ngày 2026-12-24** **[Bạn duyệt đợt 1]**:
+  - **Trợ giúp phải nói đủ.** Hàng 4 trên bàn đang chờ được khoanh nét đứt, khung xem trước có dòng "On waiting boards", bàn đèn và tờ giấy báo lượt cũng nói. Trước đó sau 43% số lần nhảy (269 lần, 150 ván máy tự đánh) có hàng 4 đang chờ mà trợ giúp không nhắc.
+  - **Ô cờ không bao giờ nhỏ hơn 18 điểm** khi người chơi chưa tự thu nhỏ. Trước đó ô còn 9 điểm. Đã thử 24 điểm, nhưng với ba timeline thì có bàn phải đánh nằm khuất. Bàn nào vẫn khuất thì mép màn hình có biển chỉ, bấm vào là tới. Lần mở đầu tiên cửa sổ chiếm 85% màn hình.
+  - **Mọi trợ giúp nói cùng một điều.** Tờ giấy báo lượt nói cả "thắng được ngay" lẫn "đối thủ có thể thắng", kể cả khi cần mỗi bàn một quân. Có kiểm thử so tờ giấy này với các dấu trên bàn ở mọi vị trí của 60 ván.
+  - Ô còn thiếu quân được đánh dấu bằng bốn góc vuông, vì vòng tròn trông như quân O.
+  - **Bài học 1 phút** (`Caro5D.Play/Lesson.cs`): bấm theo ô được đánh dấu, 5 quân là thắng xuyên hai timeline. Người chưa chơi lần nào thấy nút này nổi nhất, và ván mặc định là ván không thẻ.
+  - Trục x, y, z chỉ vẽ ở bàn đã xoay. Phím tắt của hai thẻ là E và R, vì số 1 và 2 trông như số thẻ còn lại.
 - **Đường nối** **[Bạn yêu cầu]**: hàng xuyên bàn nối bằng nét cong mềm, rời bàn này và vào bàn kia theo đúng hướng của hàng. Mỗi lần nhảy có thêm một vòng cung nét đứt, đi từ bàn mới nhất của timeline đó lúc nhảy về bàn quá khứ, ghi số năng lượng đã tốn. Bàn dựng đứng thì vòng cung vồng cao lên. Đây chỉ là nét vẽ: hàng thắng không bao giờ nối qua thời gian.
 - **Soi đèn** **[Bạn chọn]**: phím S. Hai tờ giấy mới nhất của hai timeline kề nhau áp lên đèn, quân của cả hai cùng hiện, nên hàng xuyên bàn thành một hàng thẳng.
   - Quân đánh trực tiếp hiện rõ, quân thừa kế hiện mờ, vì chỉ quân trực tiếp mới tính cho hàng xuyên bàn.
+  - Ô có quân trực tiếp tô màu theo tờ giấy: vàng là timeline dưới, xanh lá là timeline trên. Nhìn thấy ngay 3 ô màu này nối 2 ô màu kia hay chưa.
+  - Có 5 quân thẳng hàng mà không thắng thì nói lý do.
+  - Thắng xuyên bàn thì đèn tự bật sau khoảng một giây.
   - Bấm S tiếp thì sang cặp khác. Cặp đang có hàng thắng hoặc sắp thành được soi trước. Hết cặp thì tắt đèn, camera về chỗ cũ.
   - Lúc soi không đánh được: bấm chuột hay Esc chỉ tắt đèn. Đang xem trước một nước vẫn soi được.
 - Đã thử 11 cách trình bày khác bằng mockup chơi được (vở, lớp kính, quỹ đạo, tàu điện, đèn kéo quân, tháp kính 3D, cây, tivi, bàn DJ, đường hầm, truyện tranh). Bạn chọn giữ bố cục hiện tại.
@@ -306,9 +316,9 @@ Bắt buộc có, kể cả ở bản chơi thử **[Đề xuất]**:
 - **Xem trước** mọi nước nhảy và nước dùng thẻ, trước khi xác nhận: bàn mới trông ra sao, timeline mới nằm ở đâu và kề timeline nào, còn bao nhiêu năng lượng, ai đi tiếp, và các hàng sắp thành của cả hai bên. Cách xoay không hợp lệ thì khoá và ghi lý do.
 - **Vì sao hàng này chưa tính**: khi 5 quân nhìn như một hàng xuyên bàn mà không thắng, hiện lý do ngắn, ví dụ "có quân thừa kế" hoặc "O chặn ở timeline 0".
 - Bàn vừa bị xoay có ký hiệu cách xoay trên mũi tên, để đối thủ hiểu vì sao quân đổi chỗ.
-- **Trục x, y, z ở mỗi bàn** **[Bạn yêu cầu]**: gốc trục nằm ở góc vốn là góc trái trên của bàn đầu tiên, và xoay theo bàn. Xoay thì x và y đổi hướng. Lật thì z quay ra sau bàn, ký hiệu từ dấu chấm thành dấu chéo. Bàn đã xoay có trục sáng, bàn chưa xoay có trục mờ. Ván không có thẻ xoay thì không vẽ trục.
+- **Trục x, y, z ở mỗi bàn** **[Bạn yêu cầu]**: gốc trục nằm ở góc vốn là góc trái trên của bàn đầu tiên, và xoay theo bàn. Xoay thì x và y đổi hướng. Lật thì z quay ra sau bàn, ký hiệu từ dấu chấm thành dấu chéo. Chỉ bàn đã xoay mới có trục.
 - Khi thắng, camera đưa tới hàng thắng và tô sáng đủ 5 ô, kể cả khi nằm trên hai bàn.
-- Nhảy và dùng thẻ cần bấm xác nhận, vì không hồi lại được. Không có nút đi lại nước trước.
+- Nhảy và dùng thẻ cần bấm xác nhận, vì không hồi lại được. Đi lại được quân của mình tới khi đối thủ đánh quân đầu tiên **[Bạn chọn]**, vì một lượt thường chỉ có một quân và bấm nhầm rất dễ. Ván đã thắng thì không đi lại.
 
 ## 5. Các hướng công nghệ đã xem xét
 

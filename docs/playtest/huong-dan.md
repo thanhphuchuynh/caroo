@@ -13,12 +13,13 @@ Dành cho người tổ chức buổi chơi thử. Người chơi chỉ cần đ
 ## Cách làm
 
 1. **Ngôn ngữ:** app mở ra bằng tiếng Anh. Người chơi muốn tiếng Việt thì bấm "Tiếng Việt" ở cuối màn bắt đầu. App nhớ lựa chọn này cho lần sau.
-2. **Ván đầu:** bấm "First game (no cards)" ("Ván đầu (không thẻ)"), rồi "Play" ("Chơi").
-3. **Ván sau:** bấm "Full game" ("Đầy đủ"), rồi "Play" ("Chơi").
-4. Chỉ đưa trang "Rules" ("Luật") trong app. Không giải thích thêm.
-5. Người chơi hỏi luật thì ghi lại câu hỏi và lúc hỏi, rồi mới trả lời.
+2. **Bài học 1 phút:** bấm "Learn it" ("Học chơi"). Bài này dạy chiêu chính: về quá khứ để nối một hàng qua hai timeline. Ghi lại nếu người chơi vẫn không hiểu sau bài này.
+3. **Ván đầu:** bấm "First game (no cards)" ("Ván đầu (không thẻ)"), rồi "Play" ("Chơi").
+4. **Ván sau:** bấm "Full game" ("Đầy đủ"), rồi "Play" ("Chơi").
+5. Chỉ đưa trang "Rules" ("Luật") trong app. Không giải thích thêm.
+6. Người chơi hỏi luật thì ghi lại câu hỏi và lúc hỏi, rồi mới trả lời.
 
-Cách điều khiển: bấm để đánh, kéo để di chuyển, cuộn để phóng to thu nhỏ, bấm chuột phải để huỷ. Giữ chuột phải rồi kéo để xoay góc nhìn, phím T đổi giữa ba góc có sẵn. Chuột chỉ có một nút thì giữ Option hoặc Shift rồi kéo. Phím S soi đèn: áp hai bàn mới nhất của hai timeline kề nhau để thấy hàng xuyên bàn. Các phím khác ghi sẵn trên nút.
+Cách điều khiển: bấm để đánh, kéo để di chuyển, cuộn để phóng to thu nhỏ, bấm chuột phải để huỷ. Giữ chuột phải rồi kéo để xoay góc nhìn, phím T đổi giữa ba góc có sẵn. Chuột chỉ có một nút thì giữ Option hoặc Shift rồi kéo. Phím Z đi lại, tới khi đối thủ đánh quân đầu tiên. Phím S soi đèn: áp hai bàn mới nhất của hai timeline kề nhau để thấy hàng xuyên bàn. Các phím khác ghi sẵn trên nút.
 
 ## Hỏi sau mỗi ván
 

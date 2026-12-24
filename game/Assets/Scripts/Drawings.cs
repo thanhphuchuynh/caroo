@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 namespace Caro5D.Game
 {
     /// <summary>What the pictures on the buttons show.</summary>
-    public enum Icon { Pencil, Everything, Look, Lamp, Row, Book, Sheet }
+    public enum Icon { Pencil, Undo, Everything, Look, Lamp, Row, Book, Sheet }
 
     /// <summary>A picture that draws itself. It never gets the mouse.</summary>
     public sealed class Drawing : VisualElement
@@ -160,6 +160,13 @@ namespace Caro5D.Game
             }
         }
 
+        /// <summary>An arrow head that points this way on the panel.</summary>
+        public static Drawing Pointer(Vector2 way, string style) => new Drawing(style, (p, r) =>
+        {
+            var (reach, side) = (way * (.42f * r.height), Vector2.Perpendicular(way) * (.42f * r.height));
+            Fill(p, ink, r.center + reach, r.center - reach * .7f + side, r.center - reach * .7f - side);
+        });
+
         /// <summary>A little board with a flag on it, turned by the card, so that the button shows what will happen.</summary>
         public static Drawing Card(Card card, string style) => new Drawing(style, (p, r) =>
         {
@@ -194,6 +201,10 @@ namespace Caro5D.Game
                     Fill(p, Palette.Gold, At(6.5f, 14), At(15.5f, 4), At(20, 8), At(11, 18));
                     Pen(At(6.5f, 14), At(15.5f, 4), At(20, 8), At(11, 18), At(4.5f, 20.5f), At(6.5f, 14), At(11, 18));
                     break;
+                case Icon.Undo:
+                    Pen(At(8.5f, 4), At(4, 8.5f), At(8.5f, 13));
+                    Pen(At(4, 8.5f), At(14.5f, 8.5f), At(18.5f, 10.5f), At(20, 14), At(18.5f, 17.5f), At(14.5f, 19.5f), At(8, 19.5f));
+                    break;
                 case Icon.Everything:
                     foreach (var (x, y) in new[] { (3, 4), (14, 3), (4, 14), (14, 14) }) Pen(At(x, y), At(x + 7, y), At(x + 7, y + 7), At(x, y + 7), At(x, y));
                     break;
@@ -210,8 +221,8 @@ namespace Caro5D.Game
                     break;
                 case Icon.Row:
                     foreach (var i in new[] { 0, 1, 2 }) Dot(p, Palette.Of(Side.X), At(4 + 5.2f * i, 19 - 5 * i), 2.3f * unit);
-                    Circle(p, Palette.Of(Side.X), 1.8f * unit, At(19.6f, 4), 2.6f * unit);
-                    Pen(At(2, 23), At(3.5f, 22));
+                    foreach (var (x, y) in new[] { (-1, -1), (1, 1) })
+                        Stroke(p, Palette.Of(Side.X), 1.7f * unit, At(19.4f + 3.2f * x, 4.4f + .4f * y), At(19.4f + 3.2f * x, 4.4f + 3.2f * y), At(19.4f + .4f * x, 4.4f + 3.2f * y));
                     break;
                 case Icon.Book:
                     Pen(At(12, 6), At(8.5f, 4), At(3, 4), At(3, 18.5f), At(8.5f, 18.5f), At(12, 20.5f), At(15.5f, 18.5f), At(21, 18.5f), At(21, 4), At(15.5f, 4), At(12, 6), At(12, 20.5f));

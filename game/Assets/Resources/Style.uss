@@ -316,9 +316,85 @@ Button:disabled {
     color: rgb(26, 92, 196);
 }
 
+.cover .chance {
+    font-size: 13px;
+    color: rgb(30, 118, 70);
+    -unity-font-definition: resource("Mali-Bold");
+}
+
+/* Leads to a board that is outside the window. */
+#signs {
+    position: absolute;
+    right: 14px;
+    top: 160px;
+    bottom: 84px;
+    flex-direction: column;
+    flex-wrap: wrap-reverse;
+    justify-content: center;
+}
+
+.sign {
+    width: 76px;
+    height: 36px;
+    margin: 3px;
+    padding: 2px 6px;
+    background-color: rgb(255, 226, 92);
+    border-color: rgb(160, 116, 10);
+}
+
+.sign .icon {
+    width: 16px;
+    height: 16px;
+    margin-right: 6px;
+}
+
+.cover .sign .caption {
+    font-size: 16px;
+}
+
+.cover .danger {
+    font-size: 13px;
+    color: rgb(176, 62, 20);
+    -unity-font-definition: resource("Mali-Bold");
+}
+
+.cover .subtitle {
+    font-size: 15px;
+    color: rgb(110, 96, 82);
+    margin-bottom: 4px;
+}
+
+/* Somebody won: the strip is larger, and it falls onto the table. */
+#turn.won {
+    padding: 12px 46px 14px 46px;
+}
+
+.cover #turn.won .big {
+    font-size: 38px;
+}
+
+.cover #turn.won .small {
+    font-size: 15px;
+    margin-bottom: 4px;
+}
+
+/* What the two colours on the light table mean. */
+#legend {
+    margin-top: 12px;
+    justify-content: center;
+}
+
+.cover .sheet {
+    margin: 0 5px;
+    padding: 4px 12px;
+    font-size: 14px;
+    border-radius: 4px;
+}
+
 .cover .message {
     margin-top: 14px;
     padding: 9px 18px;
+    max-width: 560px;
     rotate: -1deg;
     font-size: 15px;
     background-color: rgb(255, 236, 130);

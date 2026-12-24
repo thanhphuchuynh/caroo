@@ -23,7 +23,8 @@ namespace Caro5D.Play
             MoveError.GameOver => Say("The game is over.", "Ván đã kết thúc."),
             MoveError.NoSuchTimeline => Say("There is no board here.", "Không có bàn này."),
             MoveError.NoSuchBoard => Say("There is no board here.", "Không có bàn này."),
-            MoveError.OpponentsBoard => Say($"This board is {GameState.MoverOf(move.Board)}'s turn.", $"Bàn này là lượt của {GameState.MoverOf(move.Board)}."),
+            MoveError.OpponentsBoard when IsWaiting(state, move.Timeline, move.Board) => Of(MoveError.BoardWaiting, state, move),
+            MoveError.OpponentsBoard => WrongPast(GameState.MoverOf(move.Board)),
             MoveError.BoardWaiting => Say("This board is waiting. Play the boards with a colored frame first.", "Bàn này đang chờ. Đánh ở bàn có viền màu trước."),
             MoveError.CellOutside => Say("This cell is outside the board.", "Ô nằm ngoài bàn."),
             MoveError.CellOccupied => Say("This cell is taken.", "Ô này đã có quân."),
@@ -35,16 +36,27 @@ namespace Caro5D.Play
             _ => throw new ArgumentOutOfRangeException(nameof(error), error, null),
         };
 
+        static bool IsWaiting(GameState state, int timeline, int board) =>
+            board > state.PresentNumber && state.Timelines.Any(t => t.Id == timeline && t.Latest.Number == board);
+
+        static string WrongPast(Side owner)
+        {
+            var side = owner.Opponent();
+            return Say($"This board was {owner}'s turn. {side} can only go back to boards with a {(side == Side.X ? "red" : "blue")} edge.",
+                $"Bàn này là lượt của {owner}. {side} chỉ về lại được bàn có viền {(side == Side.X ? "đỏ" : "xanh")}.");
+        }
+
         static string NotEnough(int? cost, int energy) => Say($"Costs {cost} energy, you have {energy}.", $"Cần {cost} năng lượng, còn {energy}.");
 
         public static string Of(NotALine line)
         {
             var (enemy, timeline) = (line.Side.Opponent(), Timeline(line.Timeline));
-            return Say("This row does not count yet: ", "Hàng này chưa tính: ") + line.Obstacle switch
+            var ids = line.Cells.Select(c => c.Timeline).Distinct().OrderBy(id => id).Select(Timeline).ToList();
+            return Say($"The row over timelines {ids[0]} and {ids[1]} does not win: ", $"Hàng qua timeline {ids[0]} và {ids[1]} chưa thắng: ") + line.Obstacle switch
             {
                 Obstacle.Blocked => Say($"{enemy} blocks it on timeline {timeline}.", $"{enemy} chặn ở timeline {timeline}."),
                 Obstacle.Inherited => Say($"there is an inherited stone on timeline {timeline}.", $"có quân thừa kế ở timeline {timeline}."),
-                _ => Say("it must be 3 stones joined to 2.", "phải là 3 quân nối 2 quân."),
+                _ => Say("it must be 3 stones side by side joined to 2.", "phải là 3 quân liền nhau nối 2 quân."),
             };
         }
 
@@ -87,13 +99,16 @@ namespace Caro5D.Play
             var energy = Say($"Energy of {step.Side}: {before.Energy(step.Side)}, then {after.Energy(step.Side)}",
                 $"Năng lượng {step.Side}: {before.Energy(step.Side)} còn {after.Energy(step.Side)}");
             if (after.Result == GameResult.Draw) return new[] { board, energy, Status(after) };
-            return new[]
+            var lines = new List<string>
             {
                 board,
                 energy,
                 Say($"Next to move: {after.ToMove}", $"Đi tiếp: {after.ToMove}"),
                 Say("Near wins", "Hàng sắp thành") + $": X {NearWins.Of(after, Side.X).Count}, O {NearWins.Of(after, Side.O).Count}",
             };
+            var (x, o) = (NearWins.Waiting(after, Side.X).Count, NearWins.Waiting(after, Side.O).Count);
+            if (x + o > 0) lines.Add(Say("On waiting boards", "Ở bàn đang chờ") + $": X {x}, O {o}");
+            return lines;
         }
 
         /// <summary>What a jump to this board costs, or null when it is not an old board of the side to move.</summary>
@@ -103,6 +118,14 @@ namespace Caro5D.Play
             if (!(state.JumpCost(timeline, board) is int cost) || cost == 0) return null;
             var energy = state.Energy(side);
             return cost <= energy ? Say($"{cost} energy", $"{cost} năng lượng") : Say($"costs {cost}, you have {energy}", $"cần {cost}, còn {energy}");
+        }
+
+        /// <summary>What there is to know about a board before clicking on it, or null for a board to play.</summary>
+        public static string? Tip(GameState state, int timeline, int board)
+        {
+            if (!(state.ToMove is Side side) || state.JumpCost(timeline, board) == null) return null;
+            if (IsWaiting(state, timeline, board)) return Say("waiting for NOW", "đang chờ");
+            return GameState.MoverOf(board) == side ? Price(state, timeline, board) : Say($"only {side.Opponent()} can go back here", $"chỉ {side.Opponent()} về lại được bàn này");
         }
 
         /// <summary>The cards that cannot be played in this preview, one line for each reason.</summary>
@@ -136,6 +159,35 @@ namespace Caro5D.Play
             _ => Say($"{state.ToMove} to move", $"{state.ToMove} tới lượt"),
         };
 
+        /// <summary>What the opponent of the side to move threatens, or nothing.</summary>
+        public static string Danger(GameState state) =>
+            state.ToMove is Side side ? Closest(state, side.Opponent(), Say($"{side.Opponent()} can win next turn", $"{side.Opponent()} có thể thắng ở lượt tới")) : "";
+
+        /// <summary>What the side to move could do, or nothing.</summary>
+        public static string Chance(GameState state) => state.ToMove is Side side ? Closest(state, side, Say($"{side} can win now", $"{side} thắng được ngay")) : "";
+
+        static string Closest(GameState state, Side side, string canWin)
+        {
+            var near = NearWins.Of(state, side);
+            if (near.Count > 0) return near.Any(n => n.Missing.Count == 1) ? canWin : canWin + Say(", with a stone on each of two boards", ", bằng hai quân ở hai bàn");
+            var waiting = NearWins.Waiting(state, side).OrderBy(n => n.Missing.Count).ThenBy(n => n.Due).FirstOrDefault();
+            return waiting == null ? "" : Needs(waiting);
+        }
+
+        /// <summary>What a line that waits still needs.</summary>
+        static string Needs(NearWin line) => line.Missing.Count == 1
+            ? Say($"{line.Side} needs 1 more stone on board {line.Due}, which is waiting", $"{line.Side} thiếu 1 quân ở bàn {line.Due}, bàn này đang chờ")
+            : Say($"{line.Side} needs 2 more stones, and board {line.Due} is waiting", $"{line.Side} thiếu 2 quân, và bàn {line.Due} đang chờ");
+
+        /// <summary>Where the row is that won, or nothing.</summary>
+        public static string How(GameState state)
+        {
+            if (!(state.WinningLine is Line win)) return "";
+            var parts = win.Cells.GroupBy(c => c.Timeline).OrderByDescending(g => g.Count()).Select(g => (Count: g.Count(), Timeline: Timeline(g.Key))).ToList();
+            return parts.Count == 1 ? Say($"5 in a row on timeline {parts[0].Timeline}", $"5 quân liền ở timeline {parts[0].Timeline}")
+                : string.Join(" + ", parts.Select(p => Say($"{p.Count} on timeline {p.Timeline}", $"{p.Count} quân ở timeline {p.Timeline}")));
+        }
+
         /// <summary>What there is to see when two boards lie over each other.</summary>
         public static string Of(Overlay overlay)
         {
@@ -143,13 +195,50 @@ namespace Caro5D.Play
                 : overlay.Rows.GroupBy(r => r.Side).OrderBy(g => g.Key).Select(g => g.Min(r => r.Missing.Count) == 1
                         ? Say($"{g.Key} needs 1 more stone", $"{g.Key} thiếu 1 quân")
                         : Say($"{g.Key} needs 2 more stones, one on each", $"{g.Key} thiếu 2 quân, mỗi bên một quân"))
-                    .DefaultIfEmpty(Say("no near win", "chưa có hàng nào sắp thành"));
+                    .Concat(overlay.Waiting.GroupBy(r => r.Side).OrderBy(g => g.Key).Select(g => Needs(g.OrderBy(r => r.Missing.Count).ThenBy(r => r.Due).First())))
+                    .DefaultIfEmpty(Say("no row between these two yet", "chưa có hàng nào nối hai bàn này"));
             var (lower, upper) = (Timeline(overlay.Lower), Timeline(overlay.Upper));
-            return $"{Say($"Timelines {lower} and {upper}", $"Soi timeline {lower} và {upper}")}: {string.Join("; ", found)}.";
+            var text = $"{Say($"Timelines {lower} and {upper}", $"Soi timeline {lower} và {upper}")}: {string.Join("; ", found)}.";
+            return overlay.Five is Five five ? $"{text} {Of(five)}" : text;
         }
+
+        static string Of(Five five)
+        {
+            var enemy = five.Side.Opponent();
+            return Say($"5 {five.Side} in a row, but ", $"Có 5 quân {five.Side} thẳng hàng, nhưng ") + five.Obstacle switch
+            {
+                Obstacle.Blocked => Say($"{enemy} has a stone in the same cells.", $"{enemy} có quân ở cùng các ô đó."),
+                Obstacle.Inherited => Say("thin stones do not count here.", "quân mảnh không được tính ở đây."),
+                _ => Say("not 3 side by side on one sheet and 2 on the other.", "không phải 3 quân liền nhau ở tờ này rồi 2 quân ở tờ kia."),
+            };
+        }
+
+        /// <summary>The name of a sheet on the light table.</summary>
+        public static string Sheet(int timeline) => Say($"stones of timeline {Timeline(timeline)}", $"quân của timeline {Timeline(timeline)}");
+
+        /// <summary>What to do in the lesson after this many stones.</summary>
+        public static string OfLesson(int played, bool isPreview) => played switch
+        {
+            0 => Say("You are X, and 5 in a row wins. Put a stone on the marked cell.", "Bạn là X, 5 quân liền một hàng là thắng. Đánh vào ô được đánh dấu."),
+            2 => Say("Every stone made a new board, and the old ones are all still there. Now the marked cell again.",
+                "Mỗi quân tạo ra một bàn mới, các bàn cũ vẫn còn đó. Đánh tiếp vào ô được đánh dấu."),
+            4 when isPreview => Say("Only a preview so far: your stone starts a new timeline, +1, for 1 energy. The thin stones are copies from the old one. Confirm it.",
+                "Đây mới là xem trước: quân này mở ra timeline mới, +1, tốn 1 năng lượng. Quân mảnh là bản chép từ timeline cũ. Bấm Xác nhận."),
+            4 => Say("Now the trick: go back in time. Click the marked cell on the old board 2.", "Giờ tới chiêu chính: về quá khứ. Bấm vào ô được đánh dấu trên bàn cũ số 2."),
+            6 => Say("Two boards are NOW, and you play both. 3 on one timeline and 2 more in the same row on the other make five. Fill both cells.",
+                "Có hai bàn ở cột Hiện tại, bạn đánh cả hai. 3 quân ở timeline này nối 2 quân cùng hàng ở timeline kia là đủ năm. Đánh vào cả hai ô."),
+            7 => Say("Now the other board. Look: the row goes on from one board to the other.", "Giờ tới bàn kia. Để ý: hàng này đi tiếp từ bàn này sang bàn kia."),
+            8 => Say("Five in a row over two timelines! That is why you go back: O had to watch both boards at once, and could not.",
+                "Năm quân liền qua hai timeline! Về quá khứ là để làm việc này: O phải canh hai bàn cùng lúc, và không canh nổi."),
+            _ => Say("O is playing.", "O đang đánh."),
+        };
 
         public static string Title => "Caro 5D";
         public static string Energy => Say("Energy", "Năng lượng");
+        public static string Subtitle => Say("Five in a row, across time and timelines", "Năm quân liền một hàng, xuyên thời gian và vũ trụ");
+        public static string Learn => Say("Learn it (1 minute)", "Học chơi (1 phút)");
+        public static string LessonHint => Say("Click the marked cell.", "Bấm vào ô được đánh dấu.");
+        public static string Undo => Say("Undo", "Đi lại");
         public static string FirstGame => Say("First game (no cards)", "Ván đầu (không thẻ)");
         public static string FullGame => Say("Full game", "Đầy đủ");
         public static string Play => Say("Play", "Chơi");
@@ -182,12 +271,13 @@ namespace Caro5D.Play
         public static string NotSaved => Say("This game could not be saved.", "Không lưu được ván này.");
 
         public static string Rules => Say(
-            "You win with 5 stones in a row on one board. Or with 3 stones on one timeline joined to 2 on the timeline next to it: " +
+            "You win with 5 stones in a row on one board. Or with 3 side by side on one timeline and the next 2 of the same row on the timeline beside it: " +
             "all 5 must be bold, and no enemy stone may be on those 5 cells of either board.\n\n" +
             "Every move makes a new board on the right. The boards along one line are a timeline.\n\n" +
             "On your turn, play every board with a frame in your color, in the NOW column. Gray boards are waiting.\n\n" +
             "Back in time: click an old board of your own turn. Each turn back costs 1 energy. " +
-            "The stone starts a new timeline, and the old one stays as it is. Energy does not come back.\n\n" +
+            "The stone starts a new timeline, and the old one stays as it is. Do it to start a row that ends on the other timeline. Threats do not go away, they only wait. " +
+            "Energy does not come back.\n\n" +
             "Cards: take a card, click a cell, look at the preview, then confirm. At most one card per move.\n\n" +
             "Expand: the new board gets one more ring of cells. Your opponent can play on the new ring first.\n\n" +
             "Rotate: after your stone, the new board is rotated or flipped. Rows on that board stay the same, rows to other timelines change. " +
@@ -195,15 +285,16 @@ namespace Caro5D.Play
             "Bold stones were played on their timeline. Thin ones were inherited from an older timeline: " +
             "they count for a row on one board, but not for a row over two timelines.\n\n" +
             "S opens the light table: the latest boards of two timelines over each other, to see the rows between them. " +
-            "Drag to move, scroll to zoom, right-click to cancel. " +
+            "Z takes your stone back until your opponent plays. Drag to move, scroll to zoom, right-click to cancel. " +
             "Hold the right button and drag to turn the view. T goes back to the fixed views.",
 
-            "Thắng khi có 5 quân liền một hàng trên một bàn. Hoặc 3 quân ở một timeline nối 2 quân ở timeline kề: " +
+            "Thắng khi có 5 quân liền một hàng trên một bàn. Hoặc 3 quân liền nhau ở một timeline nối 2 quân tiếp theo của hàng đó ở timeline kề: " +
             "cả 5 phải là quân đậm, và không có quân địch nào nằm ở 5 ô đó trên cả hai bàn.\n\n" +
             "Mỗi nước đi tạo ra một bàn mới ở bên phải. Các bàn trên cùng một dải là một timeline.\n\n" +
             "Tới lượt, đánh vào mọi bàn có viền màu của bạn, ở cột Hiện tại. Bàn xám đang chờ.\n\n" +
             "Nhảy về quá khứ: bấm vào một bàn cũ của lượt mình. Lùi 1 lượt tốn 1 năng lượng. " +
-            "Quân đó mở ra một timeline mới, timeline cũ giữ nguyên. Năng lượng không hồi.\n\n" +
+            "Quân đó mở ra một timeline mới, timeline cũ giữ nguyên. Làm vậy để mở một hàng nối sang timeline kia. Đòn của đối thủ không mất, chỉ phải chờ. " +
+            "Năng lượng không hồi.\n\n" +
             "Dùng thẻ: bấm thẻ, bấm ô, xem trước rồi xác nhận. Mỗi nước tối đa một thẻ.\n\n" +
             "Thẻ mở rộng: bàn mới rộng thêm một vòng ô. Đối thủ được đánh vào vòng mới trước.\n\n" +
             "Thẻ xoay: đánh xong thì xoay hoặc lật bàn mới. Hàng trên bàn đó không đổi, hàng nối sang timeline khác thì đổi. " +
@@ -211,7 +302,7 @@ namespace Caro5D.Play
             "Quân đậm được đánh ngay trên timeline đó. Quân mảnh là quân có sẵn từ timeline cũ: " +
             "tính cho hàng trên một bàn, không tính cho hàng nối hai timeline.\n\n" +
             "Phím S soi đèn: áp bàn mới nhất của hai timeline kề nhau để thấy hàng nối. " +
-            "Kéo để di chuyển, cuộn để phóng to thu nhỏ, bấm chuột phải để huỷ. " +
+            "Phím Z đi lại, tới khi đối thủ đánh. Kéo để di chuyển, cuộn để phóng to thu nhỏ, bấm chuột phải để huỷ. " +
             "Giữ chuột phải rồi kéo để xoay góc nhìn, phím T về góc có sẵn.");
     }
 }

@@ -5,7 +5,7 @@ using Caro5D.Rules;
 
 namespace Caro5D.Play
 {
-    /// <summary>A line that a side can finish in its next turn.</summary>
+    /// <summary>A line that needs one more stone, or one more on each of two boards.</summary>
     public sealed class NearWin
     {
         public Side Side { get; }
@@ -15,6 +15,9 @@ namespace Caro5D.Play
 
         /// <summary>One cell, or one on each of two boards.</summary>
         public IReadOnlyList<Spot> Missing { get; }
+
+        /// <summary>The number of the board that has to be played last.</summary>
+        public int Due => Missing.Max(m => m.Board);
 
         internal NearWin(Side side, IReadOnlyList<Spot> cells, IReadOnlyList<Spot> missing)
         {
@@ -29,17 +32,34 @@ namespace Caro5D.Play
         /// <summary>Every line the side can finish in its next turn if nobody stops it. Empty when the game is over.</summary>
         public static IReadOnlyList<NearWin> Of(GameState state, Side side)
         {
-            var found = new List<NearWin>();
-            if (!(state.PresentNumber is int present) || state.ToMove == null) return found;
+            return Reach(state, side) is int last ? Find(state, side, last, canJump: true) : new List<NearWin>();
+        }
+
+        /// <summary>
+        /// The lines on boards that the present has not reached yet. They cannot be finished next turn, but they do not go away
+        /// either.
+        /// </summary>
+        public static IReadOnlyList<NearWin> Waiting(GameState state, Side side) =>
+            Reach(state, side) is int last ? Find(state, side, int.MaxValue, canJump: false).Where(n => n.Due > last).ToList() : new List<NearWin>();
+
+        /// <summary>The highest number of a board that this side can play in its next turn, or null when the game is over.</summary>
+        static int? Reach(GameState state, Side side)
+        {
+            if (!(state.PresentNumber is int present) || state.ToMove == null) return null;
 
             // The other side plays after the boards that are due now have moved on, so it reaches one number further.
-            var last = side == state.ToMove ? present : present + 1;
+            return side == state.ToMove ? present : present + 1;
+        }
+
+        static List<NearWin> Find(GameState state, Side side, int last, bool canJump)
+        {
+            var found = new List<NearWin>();
 
             for (var i = 0; i < state.Timelines.Count; i++)
             {
                 var timeline = state.Timelines[i];
                 foreach (var board in timeline.Boards)
-                    if (board == timeline.Latest ? board.Number <= last : CanJumpTo(timeline.Id, board.Number))
+                    if (board == timeline.Latest ? board.Number <= last : canJump && CanJumpTo(timeline.Id, board.Number))
                         AddOnOneBoard(timeline.Id, board);
 
                 if (i + 1 == state.Timelines.Count) break;

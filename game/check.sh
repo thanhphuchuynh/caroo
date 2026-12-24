@@ -44,15 +44,23 @@ wait
 check drag -drag -saves "$out/drag" &
 check orbit -orbit &
 check start -start &
+check lesson -lesson &
+check undo -undo &
 check lights -open "$games/before-jump.txt" -lights &
 check hits -open "$games/cards.txt" -hits &
 check cancel -open "$games/cards.txt" -moves 10 -cancel "0 10 1 -1 expand" &
+wait
+
+# Nobody touches the camera, and still every move can be made.
+for game in cards cross long; do check camera-$game -follow "$games/$game.txt" & done
+check camera-small -size 900x640 -follow "$games/cards.txt" &
 wait
 
 # As in a real window, where boards and the camera take their time.
 replay animated before-jump -animate &
 replay animated-look before-jump -animate -look history &
 check double-click -double -animate &
+check lesson-animated -lesson -animate &
 wait
 
 [ ! -e "$out/failed" ]

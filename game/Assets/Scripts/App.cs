@@ -16,6 +16,9 @@ namespace Caro5D.Game
         /// <summary>The preview covers this much on the right.</summary>
         public const float PreviewInset = 330;
 
+        /// <summary>A cell narrower than this is hard to read, and easy to miss with the mouse.</summary>
+        public const float SmallestCell = 18;
+
         /// <summary>Moving the mouse this far with the button down is dragging, not clicking.</summary>
         const float DragFrom = 6;
 
@@ -40,6 +43,17 @@ namespace Caro5D.Game
         string? savesFolder;
         SavedGames? saves;
         string notice = "";
+
+        Lesson? lesson;
+
+        // What the signs at the edge were made for.
+        int hiddenVersion = -1;
+        GameState? hiddenState;
+        bool hiddenLit;
+
+        // Something that happens by itself a moment later.
+        Action? planned;
+        float plannedAt;
 
         /// <summary>Which pair of boards is on the light table.</summary>
         int light;
@@ -77,7 +91,13 @@ namespace Caro5D.Game
             // The size in the build settings and the size of the last time are in pixels. On a Retina screen, and after somebody
             // made the window tiny, the buttons would not fit.
             var scale = check != null ? check.Scale : ScreenScale();
-            if (check == null && Screen.width < 900 * scale) Screen.SetResolution((int)(1280 * scale), (int)(800 * scale), false);
+            // The first time it opens it takes most of the screen, because three boards above each other need the height.
+            if (check == null && (Screen.width < 900 * scale || !PlayerPrefs.HasKey(OpenedKey)))
+            {
+                var screen = Screen.currentResolution;
+                Screen.SetResolution((int)Mathf.Max(960 * scale, .85f * screen.width), (int)Mathf.Max(640 * scale, .85f * screen.height), false);
+                PlayerPrefs.SetInt(OpenedKey, 1);
+            }
 
             QualitySettings.antiAliasing = 4;
             var lens = new GameObject("Camera").AddComponent<Camera>();
@@ -125,7 +145,10 @@ namespace Caro5D.Game
         /// <summary>How many pixels one panel point has: 2 on a Retina screen. Those have 160 pixels per inch or more, others about 110.</summary>
         static float ScreenScale() => Screen.dpi >= 140 ? 2 : 1;
 
-        const string LanguageKey = "language";
+        const string LanguageKey = "language", OpenedKey = "opened", PlayedKey = "played";
+
+        /// <summary>True until the lesson or a game was started on this computer.</summary>
+        public static bool IsNew => Application.isBatchMode || !PlayerPrefs.HasKey(PlayedKey);
 
         /// <summary>What the player chose the last time, else English.</summary>
         static Language RememberedLanguage() => PlayerPrefs.GetInt(LanguageKey, 0) == (int)Language.Vietnamese ? Language.Vietnamese : Language.English;
@@ -145,11 +168,15 @@ namespace Caro5D.Game
 
         public void StartGame(GameSetup setup)
         {
+            if (!Application.isBatchMode) PlayerPrefs.SetInt(PlayedKey, 1);
+            lesson = null;
+            planned = null;
             Session = new Session(GameState.Start(setup));
             saves = savesFolder != null ? new SavedGames(savesFolder) : null;
             notice = "";
             looks = 0;
             Refresh(MotionStart.Skip);
+            MeasureNotes();
             LookAt(DueBoards(), 0, true);
         }
 
@@ -163,15 +190,75 @@ namespace Caro5D.Game
             notice = "";
             looks = 0;
             var isPlayed = Session.State != state;
+            MeasureNotes();
             if (isPlayed && saves?.Save(Session.State) == false) notice = Texts.NotSaved;
 
             if (isPlayed) Refresh(pending == null ? MotionStart.Move : MotionStart.Skip);
-            else if (Session.Pending == pending) Hud.Refresh(notice);
+            else if (Session.Pending == pending) Hud.Refresh(notice, lesson);
             else if (Session.Pending == null) Refresh(MotionStart.Skip);
             else Refresh(pending != null && SpotOf(pending) == SpotOf(Session.Pending) ? MotionStart.Card : MotionStart.Move);
 
             if (isPlayed) Rig.Glide(() => LookAfterMove(state, pending != null));
-            else if (Session.Pending != pending) Rig.Glide(Session.Pending != null ? (Action)LookAtPreview : LookAfterCancel);
+            if (isPlayed) PlanNext();
+            else if (Session.Pending != pending) Rig.Glide(Session.Pending != null ? (Action)LookAtPreview : LookAgain);
+        }
+
+        /// <summary>True while something moves, or is going to happen by itself.</summary>
+        public bool IsBusy => planned != null || (!IsStill && (View.IsMoving || Rig.IsGliding));
+
+        /// <summary>Takes the last stone back.</summary>
+        public void Undo()
+        {
+            if (lesson != null || !Session.CanUndo) return;
+            LightOff();
+            View.Finish();
+            Session.Undo();
+            notice = saves?.Save(Session.State) == false ? Texts.NotSaved : "";
+            looks = 0;
+            Refresh();
+            Rig.Glide(LookAgain);
+        }
+
+        /// <summary>Shows the first game for somebody who has never played.</summary>
+        public void StartLesson()
+        {
+            StartGame(Lesson.Setup);
+            saves = null;
+            lesson = new Lesson();
+            Session = lesson.Session;
+            MeasureNotes();
+            Refresh();
+            LookAtTargets();
+        }
+
+        /// <summary>
+        /// What happens by itself after a move: the opponent of the lesson plays, or a row over two timelines that won is laid on
+        /// the light table, because there it is one straight row.
+        /// </summary>
+        void PlanNext()
+        {
+            planned = lesson?.Reply != null ? (Action?)PlayReply : Session.State.WinningLine?.IsCross == true ? (Action)NextLight : null;
+            plannedAt = Time.unscaledTime + View.TimeLeft + (lesson?.Reply != null ? .7f : 1.1f);
+            if (planned == null) LookAtTargets();
+            else if (IsStill) DoPlanned();
+        }
+
+        void DoPlanned()
+        {
+            var action = planned;
+            planned = null;
+            action?.Invoke();
+        }
+
+        void PlayReply() => Act(lesson!.PlayReply);
+
+        void LookAtTargets()
+        {
+            if (lesson == null || Session.State.Result != GameResult.InProgress) return;
+            // For the last stones both timelines, because the row goes over both.
+            var boards = DueBoards().Concat(lesson.Targets.Select(t => (t.Timeline, t.Board)))
+                .Concat(Session.State.Timelines.Count > 1 ? Session.State.Timelines.Select(t => (t.Id, t.Latest.Number)) : new (int, int)[0]).Distinct().ToList();
+            if (boards.Count > 0) LookAt(boards, Session.Pending != null ? PreviewInset : 0, true);
         }
 
         static string SpotOf(Pending pending) => new Move(pending.Move.Timeline, pending.Move.Board, pending.Move.Cell).ToString();
@@ -179,9 +266,11 @@ namespace Caro5D.Game
         public void Refresh(MotionStart start = MotionStart.Skip)
         {
             var old = View.Table?.Centre(1, 1).ToUnity();
-            View.Show(Session.Shown, Session.State, ShowNearWins, start);
+            // The lesson marks one thing at a time.
+            View.Show(Session.Shown, Session.State, ShowNearWins && lesson == null, start);
+            View.Point(lesson != null && Session.Pending == null ? lesson.Targets : new Spot[0]);
             if (old is Vector2 step) Rig.Stretch(View.Table!.Centre(1, 1).ToUnity() / step);
-            Hud.Refresh(notice);
+            Hud.Refresh(notice, lesson);
         }
 
         /// <summary>Lays two boards over each other, then the next two. After the last pair everything is as it was.</summary>
@@ -196,27 +285,32 @@ namespace Caro5D.Game
                 LightOff();
                 return;
             }
-            notice = pairs.Count == 0 ? Texts.NothingToLayOver : Texts.Of(pairs[light]);
+            // The strip with the turn already says how somebody won.
+            notice = pairs.Count == 0 ? Texts.NothingToLayOver : pairs[light].Win != null ? "" : Texts.Of(pairs[light]);
             if (pairs.Count > 0)
             {
                 View.Light(pairs[light]);
+                MeasureNotes();
                 var lower = Session.Shown.Timelines.Single(t => t.Id == pairs[light].Lower);
                 LookAt(new[] { (lower.Id, lower.Latest.Number) }, Session.Pending != null ? PreviewInset : 0, true);
             }
-            Hud.Refresh(notice);
+            Hud.Refresh(notice, lesson);
         }
 
         public void LightOff()
         {
+            if (planned == (Action)NextLight) planned = null;
             if (!View.IsLit) return;
             View.Light(null);
+            MeasureNotes();
             Rig.Glide(Rig.GoBack);
             notice = "";
-            Hud.Refresh(notice);
+            Hud.Refresh(notice, lesson);
         }
 
         public void ToggleNearWins()
         {
+            LightOff();
             ShowNearWins = !ShowNearWins;
             Refresh();
         }
@@ -237,7 +331,7 @@ namespace Caro5D.Game
                 Frame(boards, Session.Pending != null ? PreviewInset : 0, true);
             });
             notice = Texts.TurnByHand;
-            Hud.Refresh(notice);
+            Hud.Refresh(notice, lesson);
         }
 
         /// <summary>All boards to play. Asked again, one after the other.</summary>
@@ -245,7 +339,8 @@ namespace Caro5D.Game
         {
             LightOff();
             var due = DueBoards();
-            var one = looks % (due.Count + 1);
+            var together = AsManyAsFit(due, due[0], 0);
+            var one = together.Count == due.Count ? looks % (due.Count + 1) : looks % due.Count + 1;
             looks = due.Count > 1 ? looks + 1 : 0;
             LookAt(one == 0 ? due : due.GetRange(one - 1, 1), 0, true);
         }
@@ -270,48 +365,105 @@ namespace Caro5D.Game
         }
 
         /// <summary>
-        /// Moves along with the time, so the column to play stays where it was in the window. Never gets closer by itself, and
-        /// only goes further away when a board to play would be hidden.
+        /// Moves along with the time, so the column to play stays where it was in the window. When a board to play would be hidden,
+        /// or too small to read and to click on, the camera goes to as many of them as can be large enough.
         /// </summary>
         void LookAfterMove(GameState before, bool wasPreviewed)
         {
             var state = Session.State;
-            var due = DueBoards();
             if (state.WinningLine != null)
             {
-                Frame(due, 0, true);
+                Frame(DueBoards(), 0, true);
                 return;
             }
             if (!(state.PresentNumber is int now)) return;
             if (!wasPreviewed) Rig.Shift(View.Table.Centre(0, now).ToUnity() - View.Table.Centre(0, before.PresentNumber!.Value).ToUnity());
-            if (!due.All(b => IsVisible(b, 0))) Frame(due, 0, false);
+            KeepDueBoardsInSight(new Step(before, state).Stone.Timeline);
         }
 
-        /// <summary>The boards may have moved, so the ones to play may be gone from the window.</summary>
-        void LookAfterCancel()
+        /// <summary>After something was taken back or cancelled, the boards to play may be gone from the window.</summary>
+        void LookAgain() => KeepDueBoardsInSight(0);
+
+        void KeepDueBoardsInSight(int nearTimeline)
         {
             var due = DueBoards();
-            if (!due.All(b => IsVisible(b, 0))) Frame(due, 0, false);
+            var isLarge = Rig.CellWidth >= SmallestCell || Rig.IsZoomedByHand;
+            if (isLarge && due.All(b => IsVisible(b, 0))) return;
+
+            // Several boards that do not fit are shown one after the other. The next one is the closest to where the player was.
+            var next = due.OrderBy(b => Math.Abs(b.Timeline - nearTimeline)).First();
+            var together = AsManyAsFit(due, next, 0);
+            if (isLarge && together.Count < due.Count && together.All(b => IsVisible(b, 0))) return;
+            Rig.Frame(Corners(together), 0, Rig.CellWidth >= SmallestCell ? Rig.CellWidth : 1.25f * SmallestCell);
         }
 
-        /// <summary>Makes sure the new board can be seen next to the preview, with the board it comes from and its neighbours.</summary>
+        /// <summary>This board, and the others from the closest one on, as long as the cells are large enough.</summary>
+        List<(int Timeline, int Board)> AsManyAsFit(IEnumerable<(int Timeline, int Board)> boards, (int Timeline, int Board) first, float rightInset)
+        {
+            var together = new List<(int, int)> { first };
+            foreach (var board in boards.Where(b => b != first).OrderBy(b => Math.Abs(b.Timeline - first.Timeline)))
+                if (Rig.CellFor(Corners(together.Append(board)), rightInset) >= SmallestCell) together.Add(board);
+            return together;
+        }
+
+        /// <summary>Makes sure the new board can be seen next to the preview, if possible with the board it comes from and its neighbours.</summary>
         void LookAtPreview()
         {
             var step = new Step(Session.State, Session.Shown);
             var made = (step.Stone.Timeline, step.Stone.Board);
-            if (IsVisible(made, PreviewInset) && IsVisible((step.Move.Timeline, step.Move.Board), PreviewInset)) return;
+            if (Rig.CellWidth >= SmallestCell && IsVisible(made, PreviewInset) && IsVisible((step.Move.Timeline, step.Move.Board), PreviewInset)) return;
             var around = Session.Shown.Timelines
                 .Where(t => Math.Abs(t.Id - made.Timeline) <= 1 && t.BoardAt(made.Board) != null).Select(t => (t.Id, made.Board))
-                .Append((step.Move.Timeline, step.Move.Board)).ToList();
-            Frame(around, PreviewInset, false);
+                .Prepend((step.Move.Timeline, step.Move.Board)).ToList();
+            Rig.Frame(Corners(AsManyAsFit(around, made, PreviewInset)), PreviewInset, Mathf.Max(Rig.CellWidth, 1.25f * SmallestCell));
+        }
+
+        void LateUpdate()
+        {
+            if (Hud == null || View.Table == null || (hiddenVersion == Rig.Version && hiddenState == Session.Shown && hiddenLit == View.IsLit)) return;
+            (hiddenVersion, hiddenState, hiddenLit) = (Rig.Version, Session.Shown, View.IsLit);
+            ShowHiddenBoards();
+        }
+
+        /// <summary>A sign at the edge of the window for every board to play that is outside, or behind something.</summary>
+        public void ShowHiddenBoards()
+        {
+            var hidden = View.IsLit || Session.Pending != null || Session.State.ToMove == null || !(Rig.PanelSize.x > 0) ? new List<(int Timeline, int Board)>()
+                : DueBoards().Where(b => !Rig.Shows(new[] { View.InSpace(new Spot(b.Timeline, b.Board, new Cell(0, 0))) }, 0)).ToList();
+            Hud.ShowHidden(hidden.Select(b => (b.Timeline, Rig.ToPanel(View.InSpace(new Spot(b.Timeline, b.Board, new Cell(0, 0)))),
+                (Action)(() => LookAt(new[] { b }, 0, false)))).ToList(), Rig.PanelSize);
         }
 
         bool IsVisible((int Timeline, int Board) board, float rightInset) => Rig.Shows(View.CornersOf(board.Timeline, board.Board), rightInset);
 
         void LookAt(IReadOnlyCollection<(int, int)> boards, float rightInset, bool mayZoomIn) => Rig.Glide(() => Frame(boards, rightInset, mayZoomIn));
 
+        /// <summary>Tells the camera how much of the top is covered now: by the strip with the turn, a note, and the names of two sheets.</summary>
+        void MeasureNotes()
+        {
+            var state = Session.State;
+            var isWon = state.WinningLine != null;
+            var isHelping = ShowNearWins && lesson == null && Session.Pending == null;
+            var lines = new[] { Texts.Todo(state), isHelping ? Texts.Chance(state) : "", isHelping ? Texts.Danger(state) : "" }.Count(t => t != "");
+            var hasNote = lesson != null || Session.Message != "" || (View.IsLit && !isWon);
+            Rig.NoteInset = (isWon ? 168 : 74 + 17 * lines) + (hasNote ? 84 : 0) + (View.IsLit ? 42 : 0);
+        }
+
         void Frame(IReadOnlyCollection<(int Timeline, int Board)> boards, float rightInset, bool mayZoomIn) =>
-            Rig.Frame(boards.SelectMany(b => View.CornersOf(b.Timeline, b.Board)).ToList(), rightInset, mayZoomIn);
+            Rig.Frame(Corners(boards), rightInset, mayZoomIn ? Rig.WideCell : Mathf.Min(Rig.WideCell, Rig.CellWidth));
+
+        List<Vector3> Corners(IEnumerable<(int Timeline, int Board)> boards) => boards.SelectMany(b => View.CornersOf(b.Timeline, b.Board)).ToList();
+
+        void Click(Spot spot)
+        {
+            if (lesson == null || lesson.Allows(spot) || Session.State.Result != GameResult.InProgress)
+            {
+                Act(() => Session.Click(spot));
+                return;
+            }
+            notice = lesson.Reply == null ? Texts.LessonHint : "";
+            Hud.Refresh(notice, lesson);
+        }
 
         void ListenTo(VisualElement root, VisualElement surface)
         {
@@ -354,7 +506,7 @@ namespace Caro5D.Game
                 if (!isClick) return;
                 if (View.IsLit) LightOff();
                 else if (button == 1) Act(Session.Cancel);
-                else if (button == 0 && View.SpotAt(e.position) is Spot spot) Act(() => Session.Click(spot));
+                else if (button == 0 && View.SpotAt(e.position) is Spot spot) Click(spot);
             });
             surface.RegisterCallback<PointerCaptureOutEvent>(_ => pressedAt = null);
             surface.RegisterCallback<PointerLeaveEvent>(_ => View.Hover(null));
@@ -363,7 +515,13 @@ namespace Caro5D.Game
 
         void Update()
         {
-            if (Hud == null || modifiers.Any(Input.GetKey)) return;
+            if (Hud == null) return;
+            if (planned != null && Time.unscaledTime >= plannedAt) DoPlanned();
+            if (modifiers.Any(Input.GetKey))
+            {
+                if (Input.GetKeyDown(KeyCode.Z)) Hud.Press(KeyCode.Z);
+                return;
+            }
             foreach (var key in Hud.Keys)
                 if (Input.GetKeyDown(key)) Hud.Press(key);
         }

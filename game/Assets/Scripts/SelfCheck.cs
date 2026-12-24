@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -71,6 +72,15 @@ namespace Caro5D.Game
             Game = game;
         }
 
+        /// <summary>No check takes this long. One that waits for something that never comes must not wait forever.</summary>
+        void Update()
+        {
+            const float LongestSeconds = 60;
+            if (Time.realtimeSinceStartup < LongestSeconds || failed) return;
+            Debug.LogError("this check does not come to an end");
+            Application.Quit(1);
+        }
+
         static void Say(string text) => Console.WriteLine(text);
 
         /// <summary>The camera draws into one texture, which lies behind the panel, and the panel draws into another one.</summary>
@@ -90,6 +100,9 @@ namespace Caro5D.Game
             if (Argument("-replay") is string record) yield return Replay(app, File.ReadAllText(record));
             if (Has("-drag")) yield return Drag(app);
             if (Has("-start")) yield return StartScreen(app);
+            if (Has("-lesson")) yield return Learn(app);
+            if (Has("-undo")) yield return Undo(app);
+            if (Argument("-follow") is string followed) Follow(app, GameRecord.Read(File.ReadAllText(followed)));
             if (Has("-orbit")) yield return Orbit(app);
             if (Has("-double")) yield return DoubleClick(app);
             if (Has("-hits")) Hits(app);
@@ -106,6 +119,13 @@ namespace Caro5D.Game
                 app.Session.Click(new Spot(move.Timeline, move.Board, move.Cell));
                 app.Session.ChooseCard(move.Card);
                 if (app.Session.Pending == null || app.Session.Message != "") Debug.LogError($"cannot preview {preview}: {app.Session.Message}");
+            }
+            if (Argument("-follow") != null || Has("-lesson"))
+            {
+                app.View.Finish();
+                if (Argument("-shot") is string picture) yield return Shoot(picture);
+                Application.Quit(failed ? 1 : 0);
+                yield break;
             }
             app.Refresh();
             if (Argument("-frame") is string corners) FrameBoards(app, corners.Split(' ').Select(int.Parse).ToArray());
@@ -142,7 +162,7 @@ namespace Caro5D.Game
             foreach (var move in game.History)
             {
                 var spot = new Spot(move.Timeline, move.Board, move.Cell);
-                app.Rig.Glide(() => app.Rig.Frame(app.View.CornersOf(spot.Timeline, spot.Board).ToList(), App.PreviewInset, true));
+                app.Rig.Glide(() => app.Rig.Frame(app.View.CornersOf(spot.Timeline, spot.Board).ToList(), App.PreviewInset, app.Rig.WideCell));
                 while (app.Rig.IsGliding) yield return null;
                 var side = GameState.MoverOf(move.Board);
                 if (move.Card != Card.None) yield return Click(app, $"{(move.Card.IsRotation() ? "rotate" : "expand")}-{side}");
@@ -158,6 +178,7 @@ namespace Caro5D.Game
             }
             if (notices != (Has("-expect-notice") ? 1 : 0)) Debug.LogError($"{notices} moves said that the game is not saved");
             if (GameRecord.Write(app.Session.State) != record) Debug.LogError("the game is different from the record");
+            if (app.View.IsLit != (app.Session.State.WinningLine?.IsCross == true) && !Moves) Debug.LogError("a row over two timelines that wins is shown on the light table, and nothing else");
         }
 
         /// <summary>Presses on a free cell, moves the mouse and lets go: the table moves, and no stone is played.</summary>
@@ -231,9 +252,79 @@ namespace Caro5D.Game
             if (turn != "X tới lượt") Debug.LogError($"it says {turn}");
         }
 
+        /// <summary>Clicks where the lesson points, and once somewhere else, until it is over.</summary>
+        IEnumerator Learn(App app)
+        {
+            yield return Click(app, "learn");
+            var limit = Argument("-steps") is string steps ? int.Parse(steps) : 20;
+            for (var step = 0; step < limit && app.Session.State.Result == GameResult.InProgress; step++)
+            {
+                while (app.IsBusy) yield return null;
+                if (app.Session.Pending != null)
+                {
+                    yield return Click(app, "confirm");
+                    continue;
+                }
+                var target = app.View.PointedAt[0];
+                var played = app.Session.State.History.Count;
+                yield return Click(app, app.Rig.ToPanel(app.View.InSpace(new Spot(target.Timeline, target.Board, new Cell(target.Cell.X, target.Cell.Y - 1)))));
+                if (app.Session.State.History.Count != played || app.Session.Pending != null) Debug.LogError("a wrong cell was played");
+                yield return Click(app, app.Rig.ToPanel(app.View.InSpace(target)));
+                if (app.Session.State.History.Count == played && app.Session.Pending == null) Debug.LogError($"{target} was not played. {app.Hud.Message}");
+            }
+            while (app.IsBusy) yield return null;
+            if (limit == 20 && (app.Session.State.WinningLine?.IsCross != true || !app.View.IsLit)) Debug.LogError("the lesson does not end on the light table");
+        }
+
+        /// <summary>A wrong stone is taken back with the button, and the right one can be played instead.</summary>
+        IEnumerator Undo(App app)
+        {
+            yield return Click(app, "play");
+            var (wrong, right) = (new Spot(0, 0, new Cell(2, 2)), new Spot(0, 0, new Cell(0, 0)));
+            yield return Click(app, app.Rig.ToPanel(app.View.InSpace(wrong)));
+            if (app.Session.State.History.Count != 1) Debug.LogError("nothing was played");
+            yield return Click(app, "undo");
+            if (app.Session.State.History.Count != 0) Debug.LogError("the stone is still there");
+            yield return Click(app, app.Rig.ToPanel(app.View.InSpace(right)));
+            var played = app.Session.State.History;
+            if (played.Count != 1 || played[0].ToString() != "0 0 0 0") Debug.LogError("the right stone is not there");
+        }
+
+        /// <summary>
+        /// Plays a game without touching the camera. After every move there must be a board to play that can be seen as a whole, with
+        /// cells that are large enough.
+        /// </summary>
+        void Follow(App app, GameState game)
+        {
+            app.StartGame(game.Setup);
+            app.Hud.ShowStart(false);
+            var stop = Argument("-until") is string until ? int.Parse(until) : int.MaxValue;
+            var cells = new List<float>();
+            foreach (var move in game.History.Take(stop))
+            {
+                if (move.Card != Card.None) app.Act(() => app.Session.Want(move.Card));
+                app.Act(() => app.Session.Click(new Spot(move.Timeline, move.Board, move.Cell)));
+                if (app.Session.Pending != null && move.Card != Card.None) app.Act(() => app.Session.ChooseCard(move.Card));
+                if (app.Session.Pending != null) app.Act(app.Session.Confirm);
+                var state = app.Session.State;
+                if (state.ToMove == null) break;
+                cells.Add(app.Rig.CellWidth);
+                var seen = state.PlayableTimelines.Count(id => app.Rig.Shows(app.View.CornersOf(id, state.PresentNumber!.Value), 0));
+                app.ShowHiddenBoards();
+                var root = app.Rig.Surface.panel.visualTree;
+                foreach (var id in state.PlayableTimelines)
+                    if (!app.Rig.Shows(new[] { app.View.InSpace(new Spot(id, state.PresentNumber!.Value, new Cell(0, 0))) }, 0) && root.Q($"hidden-{id}") == null)
+                        Debug.LogError($"nothing leads to the board to play on timeline {id}");
+                if (seen == 0 || app.Rig.CellWidth < App.SmallestCell - .1f)
+                    Debug.LogError(FormattableString.Invariant($"after move {state.History.Count}, {move}: {seen} of {state.PlayableTimelines.Count} boards to play are seen, cells are {app.Rig.CellWidth:F1} wide"));
+            }
+            Say(FormattableString.Invariant($"cells between {cells.Min():F0} and {cells.Max():F0} points, the middle one {cells.OrderBy(c => c).ElementAt(cells.Count / 2):F0}"));
+        }
+
         /// <summary>Drags with the right button: the boards stand up, nothing is played, and an open preview stays open.</summary>
         IEnumerator Orbit(App app)
         {
+            yield return Click(app, "full-game");
             yield return Click(app, "play");
             yield return Click(app, "expand-X");
             var start = app.Rig.PanelSize / 2;
@@ -358,7 +449,7 @@ namespace Caro5D.Game
 
         /// <summary>-frame "timeline board timeline board": two opposite corners.</summary>
         static void FrameBoards(App app, int[] corners) =>
-            app.Rig.Glide(() => app.Rig.Frame(app.View.CornersOf(corners[0], corners[1]).Concat(app.View.CornersOf(corners[2], corners[3])).ToList(), 0, true));
+            app.Rig.Glide(() => app.Rig.Frame(app.View.CornersOf(corners[0], corners[1]).Concat(app.View.CornersOf(corners[2], corners[3])).ToList(), 0, app.Rig.WideCell));
 
         /// <summary>The second drawing, because code is compiled during the first one, and the slowest cell to point at.</summary>
         static void Measure(App app)
