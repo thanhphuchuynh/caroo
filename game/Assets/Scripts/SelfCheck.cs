@@ -244,17 +244,38 @@ namespace Caro5D.Game
             yield return null;
             yield return null;
             var button = app.Rig.Surface.panel.visualTree.Q("play").worldBound.center;
-            yield return Press(app, button);
-            yield return new WaitForSecondsRealtime(.18f);
-            yield return Press(app, button);
-            if (app.Session.State.History.Count > 0) Debug.LogError("the second click on the button played a stone");
+            yield return PressTwice(app, () => button, () =>
+            {
+                if (app.Session.State.History.Count > 0) Debug.LogError("the second click on the button played a stone");
+            });
+            yield return PressTwice(app, () => app.Rig.ToPanel(app.View.InSpace(new Spot(0, 0, new Cell(0, 0)))), () =>
+            {
+                if (app.Session.State.History.Count != 1 || app.Hud.Message != "") Debug.LogError($"{app.Session.State.History.Count} stones were played. {app.Hud.Message}");
+            }, () => app.StartGame(GameSetup.Default));
+        }
 
-            yield return new WaitForSecondsRealtime(.5f);
-            var at = app.Rig.ToPanel(app.View.InSpace(new Spot(0, 0, new Cell(0, 0))));
-            yield return Press(app, at);
-            yield return new WaitForSecondsRealtime(.18f);
-            yield return Press(app, at);
-            if (app.Session.State.History.Count != 1 || app.Hud.Message != "") Debug.LogError($"{app.Session.State.History.Count} stones were played. {app.Hud.Message}");
+        /// <summary>
+        /// Presses again after 0.18 seconds. On a busy machine that can take longer than a double click may, and then it says
+        /// nothing about double clicks, so it is done once more.
+        /// </summary>
+        static IEnumerator PressTwice(App app, Func<Vector2> place, Action judge, Action? prepare = null)
+        {
+            for (var tries = 0; tries < 20; tries++)
+            {
+                if (prepare != null) prepare();
+                else app.Hud.ShowStart(true);
+                yield return new WaitForSecondsRealtime(App.DoubleClickSeconds + .1f);
+                var at = place();
+                var start = Time.unscaledTime;
+                yield return Press(app, at);
+                yield return new WaitForSecondsRealtime(.18f);
+                var isInTime = Time.unscaledTime - start < App.DoubleClickSeconds;
+                yield return Press(app, at);
+                if (!isInTime) continue;
+                judge();
+                yield break;
+            }
+            Debug.LogError("the machine is too busy to click twice in time");
         }
 
         /// <summary>Lays every pair of boards over each other. A click only turns the light off, and the camera goes back.</summary>
