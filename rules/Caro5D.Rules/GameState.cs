@@ -105,7 +105,7 @@ namespace Caro5D.Rules
 
             var isJump = move.Board < source.Latest.Number;
             if (MoverOf(move.Board) != side) return Fail(MoveError.OpponentsBoard);
-            if (!isJump && move.Board != PresentNumber) return Fail(MoveError.BoardWaiting);
+            if (!isJump && move.Board > PresentNumber) return Fail(MoveError.BoardWaiting);
 
             if (!board.Contains(move.Cell)) return Fail(MoveError.CellOutside);
             if (board[move.Cell] != null) return Fail(MoveError.CellOccupied);

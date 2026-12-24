@@ -11,6 +11,9 @@ namespace Caro5D.Rules
     public static class GameRecord
     {
         const string Header = "caro5d 1";
+
+        // Without a last line, a file cut short while saving could read as a different, shorter game.
+        const string Footer = "end";
         const int FirstMoveLine = 3;
 
         public static string Write(GameState state)
@@ -20,6 +23,7 @@ namespace Caro5D.Rules
             text.Append(PlayerLine(Side.X, state.Setup.X)).Append('\n');
             text.Append(PlayerLine(Side.O, state.Setup.O)).Append('\n');
             foreach (var move in state.History) text.Append(move).Append('\n');
+            text.Append(Footer).Append('\n');
             return text.ToString();
         }
 
@@ -32,11 +36,13 @@ namespace Caro5D.Rules
             var state = GameState.Start(new GameSetup(ReadPlayer(lines, 1, Side.X), ReadPlayer(lines, 2, Side.O)));
             for (var i = FirstMoveLine; i < lines.Length; i++)
             {
+                if (lines[i] == Footer)
+                    return i == lines.Length - 1 ? state : throw Bad(i + 1, $"unexpected text after \"{Footer}\".");
                 var result = state.TryApply(ReadMove(lines, i));
                 if (result.Error != MoveError.None) throw Bad(i, $"\"{lines[i]}\" is not allowed: {result.Error}.");
                 state = result.State;
             }
-            return state;
+            throw Bad(lines.Length, $"the file is cut short, \"{Footer}\" is missing.");
         }
 
         static string PlayerLine(Side side, PlayerSetup setup) => string.Format(CultureInfo.InvariantCulture,

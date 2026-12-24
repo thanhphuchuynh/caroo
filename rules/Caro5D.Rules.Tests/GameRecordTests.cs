@@ -6,7 +6,7 @@ namespace Caro5D.Rules.Tests
 {
     public class GameRecordTests
     {
-        const string TwoMoves = "caro5d 1\nX 6 1 1\nO 6 1 1\n0 0 1 0 rot90\n0 1 3 3\n";
+        const string TwoMoves = "caro5d 1\nX 6 1 1\nO 6 1 1\n0 0 1 0 rot90\n0 1 3 3\nend\n";
 
         [Test]
         public void Write_ProducesExactText() =>
@@ -55,6 +55,27 @@ namespace Caro5D.Rules.Tests
         {
             var error = Assert.Throws<FormatException>(() => GameRecord.Read(text));
             Assert.That(error!.Message, Does.StartWith($"Line {line}: "));
+        }
+
+        [Test]
+        public void Read_RejectsAFileThatWasCutShortAnywhere()
+        {
+            var text = GameRecord.Write(TestGame.Play("0 0 0 0", "0 1 0 1", "0 2 1 0", "0 3 1 1", "0 4 -1 1 rot90", "0 5 3 3"));
+            Assert.That(() => GameRecord.Read(text.TrimEnd()), Throws.Nothing, "only the last line break is missing");
+
+            for (var length = 0; length < text.TrimEnd().Length; length++)
+            {
+                var cut = text.Substring(0, length);
+                Assert.That(() => GameRecord.Read(cut),
+                    Throws.TypeOf<FormatException>().With.Message.StartsWith("Line "), $"cut after \"{cut}\"");
+            }
+        }
+
+        [Test]
+        public void Read_RejectsTextAfterTheEnd()
+        {
+            var error = Assert.Throws<FormatException>(() => GameRecord.Read(TwoMoves + "0 2 0 0\n"));
+            Assert.That(error!.Message, Does.StartWith("Line 7: "));
         }
 
         [Test]

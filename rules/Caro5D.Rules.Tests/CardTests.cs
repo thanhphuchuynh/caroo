@@ -78,6 +78,15 @@ namespace Caro5D.Rules.Tests
             Assert.That(state.Energy(Side.X), Is.EqualTo(2));
         }
 
+        [Test]
+        public void FullBoardLeftBehind_IsReportedAsOccupiedNotWaiting()
+        {
+            var state = TestGame.Play(TestGame.Play(WinTests.FullBoardMoves().Take(48).ToArray()),
+                "0 46 1 3 expand", "1 47 4 4", "0 48 3 3", "1 48 -4 4", "1 49 4 -4", "1 50 -4 -4");
+            Assert.That(state.ToMove, Is.EqualTo(Side.O));
+            Assert.That(TestGame.Try(state, "0 49 0 0"), Is.EqualTo(MoveError.CellOccupied));
+        }
+
         // Rotate
 
         [Test]

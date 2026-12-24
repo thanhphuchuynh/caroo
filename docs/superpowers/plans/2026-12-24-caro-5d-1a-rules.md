@@ -468,14 +468,17 @@ X 6 1 1
 O 6 1 1
 0 0 1 0 rot90
 0 1 3 3
+end
 ```
+
+Dòng cuối `end` được thêm sau lần đọc lại code: thiếu nó, file bị cắt cụt có thể đọc thành một ván khác.
 
 Dòng `X` và `O` là năng lượng, số thẻ mở rộng, số thẻ xoay lúc bắt đầu.
 
 - [ ] **Step 1: Viết kiểm thử chưa qua**
 
 ```csharp
-[Test] public void Write_ProducesExactText()     // Play("0 0 1 0 rot90", "0 1 3 3") -> the five lines above, each ending in "\n"
+[Test] public void Write_ProducesExactText()     // Play("0 0 1 0 rot90", "0 1 3 3") -> the six lines above, each ending in "\n"
 [Test] public void ReadOfWrite_GivesSameGame()
 // for: Start with setup X(3,0,1) O(9,1,0); Ten + jump; the expand-on-jump win of Task 4; a rotate-on-jump game: Dump equal
 [Test] public void Read_AcceptsWindowsLineEndingsAndTrailingBlankLines()
