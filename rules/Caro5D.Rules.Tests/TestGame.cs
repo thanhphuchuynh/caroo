@@ -20,6 +20,12 @@ namespace Caro5D.Rules.Tests
         /// <summary>X had four in a row on board 8 and played elsewhere, then O closed the row.</summary>
         public const string Missed = "0 0 -1 0, 0 1 -3 -3, 0 2 0 0, 0 3 -3 -2, 0 4 1 0, 0 5 -3 -1, 0 6 2 0, 0 7 -2 0, 0 8 0 3, 0 9 3 0";
 
+        /// <summary>X has three in a row with both ends free, and X moves next.</summary>
+        public const string OpenThree = "0 0 0 0, 0 1 -3 -3, 0 2 1 0, 0 3 3 -3, 0 4 -1 0, 0 5 -3 3";
+
+        /// <summary>X at (0, 0) next would make two open threes at once.</summary>
+        public const string Fork = "0 0 -1 0, 0 1 -3 -3, 0 2 1 0, 0 3 3 3, 0 4 0 -1, 0 5 -3 3, 0 6 0 1, 0 7 3 -3";
+
         /// <summary>Plays comma-separated moves. Each hand is "energy,expandCards,rotateCards".</summary>
         public static GameState PlayWith(string x, string o, string moves) =>
             Play(GameState.Start(new GameSetup(Hand(x), Hand(o))), moves.Split(','));

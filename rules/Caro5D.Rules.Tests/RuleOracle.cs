@@ -15,6 +15,17 @@ namespace Caro5D.Rules.Tests
             || state.Timelines.Any(t => t.Boards.Take(t.Boards.Count - 1)
                 .Any(b => Placings(state, t, b).Any(next => next.WinningLine != null)));
 
+        /// <summary>
+        /// Can the side to move win on its second turn, whatever ordinary move the opponent answers? Only for one timeline.
+        /// </summary>
+        public static bool WinsInTwo(GameState state)
+        {
+            var side = state.ToMove!.Value;
+            return CanWinThisTurn(state)
+                || state.LegalMoves().Any(move => FirstBoard(state.TryApply(move).State)
+                    .All(reply => reply.ToMove == side && CanWinThisTurn(reply)));
+        }
+
         // Every playable board is played before the turn ends, so their order does not matter.
         static bool WinsByPlacing(GameState state, Side side) =>
             FirstBoard(state).Any(next => next.WinningLine != null || (next.ToMove == side && WinsByPlacing(next, side)));

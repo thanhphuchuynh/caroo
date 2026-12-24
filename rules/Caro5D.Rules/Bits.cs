@@ -24,11 +24,8 @@ namespace Caro5D.Rules
         public static int Index(Cell cell) => (cell.Y + MaxRadius) * Width + cell.X + MaxRadius;
         public static Cell CellAt(int index) => new Cell(index % Width - MaxRadius, index / Width - MaxRadius);
 
-        public static Bits Of(Cell cell)
-        {
-            var index = Index(cell);
-            return index < 64 ? new Bits(1UL << index, 0) : new Bits(0, 1UL << (index - 64));
-        }
+        public static Bits At(int index) => index < 64 ? new Bits(1UL << index, 0) : new Bits(0, 1UL << (index - 64));
+        public static Bits Of(Cell cell) => At(Index(cell));
 
         public bool Any => (Lo | Hi) != 0;
         public bool AtMostOne => Lo == 0 ? (Hi & (Hi - 1)) == 0 : Hi == 0 && (Lo & (Lo - 1)) == 0;
