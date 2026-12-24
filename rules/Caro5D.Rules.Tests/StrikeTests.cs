@@ -7,6 +7,7 @@ using NUnit.Framework;
 
 namespace Caro5D.Rules.Tests
 {
+    [Parallelizable(ParallelScope.All)]
     public class StrikeTests
     {
         const long Plenty = 10_000_000;
