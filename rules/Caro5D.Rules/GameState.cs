@@ -53,23 +53,33 @@ namespace Caro5D.Rules
         public Side? ToMove { get; }
         public IReadOnlyList<int> PlayableTimelines { get; }
         public GameResult Result { get; }
+
+        /// <summary>The line that ended the game, or null.</summary>
+        public Line? WinningLine { get; }
+
         public IReadOnlyList<Move> History { get; }
 
-        GameState(GameSetup setup, PlayerSetup x, PlayerSetup o, IReadOnlyList<Timeline> timelines, IReadOnlyList<Move> history)
+        GameState(GameSetup setup, PlayerSetup x, PlayerSetup o, IReadOnlyList<Timeline> timelines, IReadOnlyList<Move> history, Line? winningLine)
         {
             Setup = setup;
             this.x = x;
             this.o = o;
             Timelines = timelines;
             History = history;
+            WinningLine = winningLine;
             PresentNumber = timelines.Where(t => t.IsOpen).Min(t => (int?)t.Latest.Number);
-            Result = GameResult.InProgress;
-            ToMove = PresentNumber is int present ? MoverOf(present) : (Side?)null;
-            PlayableTimelines = timelines.Where(t => t.IsOpen && t.Latest.Number == PresentNumber).Select(t => t.Id).ToArray();
+            Result = winningLine != null ? (winningLine.Side == Side.X ? GameResult.XWins : GameResult.OWins)
+                : PresentNumber == null ? GameResult.Draw
+                : GameResult.InProgress;
+            var isOver = Result != GameResult.InProgress;
+            ToMove = isOver ? (Side?)null : MoverOf(PresentNumber!.Value);
+            PlayableTimelines = isOver
+                ? new int[0]
+                : timelines.Where(t => t.IsOpen && t.Latest.Number == PresentNumber).Select(t => t.Id).ToArray();
         }
 
         public static GameState Start(GameSetup setup) =>
-            new GameState(setup, setup.X, setup.O, new[] { new Timeline(0, Board.Empty(StartRadius)) }, new Move[0]);
+            new GameState(setup, setup.X, setup.O, new[] { new Timeline(0, Board.Empty(StartRadius)) }, new Move[0], null);
 
         public int Energy(Side side) => HandOf(side).Energy;
         public int ExpandCards(Side side) => HandOf(side).ExpandCards;
@@ -79,12 +89,12 @@ namespace Caro5D.Rules
         {
             MoveResult Fail(MoveError error) => new MoveResult(error, this);
 
+            if (!(ToMove is Side side)) return Fail(MoveError.GameOver);
             var source = Timelines.FirstOrDefault(t => t.Id == move.Timeline);
             if (source == null) return Fail(MoveError.NoSuchTimeline);
             var board = source.BoardAt(move.Board);
             if (board == null) return Fail(MoveError.NoSuchBoard);
 
-            var side = ToMove!.Value;
             var isJump = move.Board < source.Latest.Number;
             if (MoverOf(move.Board) != side) return Fail(MoveError.OpponentsBoard);
             if (!isJump && move.Board != PresentNumber) return Fail(MoveError.BoardWaiting);
@@ -108,7 +118,8 @@ namespace Caro5D.Rules
 
             var spent = new PlayerSetup(hand.Energy - cost, hand.ExpandCards, hand.RotateCards);
             return new MoveResult(MoveError.None, new GameState(Setup,
-                side == Side.X ? spent : x, side == Side.O ? spent : o, timelines, History.Append(move).ToArray()));
+                side == Side.X ? spent : x, side == Side.O ? spent : o, timelines, History.Append(move).ToArray(),
+                LineFinder.Find(timelines, side)));
         }
 
         PlayerSetup HandOf(Side side) => side == Side.X ? x : o;
