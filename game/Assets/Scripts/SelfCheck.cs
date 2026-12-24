@@ -24,6 +24,10 @@ namespace Caro5D.Game
         bool failed;
         Vector2 lastClick;
 
+        /// <summary>One check breaks the computer. The errors with this text are the ones it wants.</summary>
+        const string OnPurpose = "broken on purpose";
+        int brokenOnPurpose;
+
         /// <summary>-open game.txt, cut after -moves. Without it the app begins with the start screen.</summary>
         public GameState? Game { get; private set; }
 
@@ -53,6 +57,11 @@ namespace Caro5D.Game
             Application.logMessageReceived += (text, trace, type) =>
             {
                 if (type == LogType.Log || type == LogType.Warning) return;
+                if (text.Contains(OnPurpose))
+                {
+                    brokenOnPurpose++;
+                    return;
+                }
                 failed = true;
                 Say($"{type}: {text}\n{trace}");
 
@@ -109,6 +118,8 @@ namespace Caro5D.Game
             if (Has("-hits")) Hits(app);
             if (Has("-lights")) yield return Lights(app);
             if (Has("-near-wins")) yield return NearWinsInTheStrip(app);
+            if (Has("-signs")) yield return SignsWhileMoving(app);
+            if (Has("-broken-computer")) yield return BrokenComputer(app);
             if (Argument("-cancel") is string cancelled) yield return CancelPreview(app, Move.Parse(cancelled));
 
             if (Has("-plain")) app.ToggleNearWins();
@@ -258,9 +269,42 @@ namespace Caro5D.Game
             if (Argument("-shot") != null) yield break;
             yield return Click(app, "undo");
             var now = app.Session.State;
+            var old = now.Timelines.Sum(t => t.Boards.Count - 1);
+            if (app.View.KeptBoards > old) Debug.LogError($"{app.View.KeptBoards} old boards are kept, but there are only {old}");
             if (now.ToMove != player || now.History.Count >= end.History.Count) Debug.LogError($"after taking a stone back it is the turn of {now.ToMove}");
             foreach (var file in SavesFolder != null ? Directory.GetFiles(SavesFolder) : new string[0])
                 if (File.ReadAllText(file) != GameRecord.Write(now)) Debug.LogError("the saved game is a different one");
+        }
+
+        /// <summary>The computer cannot choose a move. It is reported, and the game goes on all the same.</summary>
+        IEnumerator BrokenComputer(App app)
+        {
+            app.Think = (seed, level, state) => throw new InvalidOperationException(OnPurpose);
+            yield return Click(app, "play");
+            for (var turn = 1; turn <= 3; turn++)
+            {
+                yield return Click(app, app.Rig.ToPanel(app.View.InSpace(new Spot(0, app.Session.State.PresentNumber!.Value, new Cell(turn, turn)))));
+                if (app.Session.IsComputersTurn || app.Session.State.History.Count != 2 * turn) Debug.LogError($"the game does not go on after {app.Session.State.History.Count} moves");
+            }
+            if (brokenOnPurpose != 3) Debug.LogError($"{brokenOnPurpose} errors were reported");
+        }
+
+        /// <summary>Presses on a sign at the edge and lets go while the camera moves, as right after a move.</summary>
+        IEnumerator SignsWhileMoving(App app)
+        {
+            FrameBoards(app, new[] { 0, 0, 0, 0 });
+            for (var i = 0; i < 4; i++) yield return null;
+            var (id, number) = (app.Session.State.PlayableTimelines.Max(), app.Session.State.PresentNumber!.Value);
+            var corners = app.View.CornersOf(id, number).ToList();
+            if (app.Rig.Shows(corners, 0)) Debug.LogError($"timeline {id} is seen before the click");
+            var at = app.Rig.Surface.panel.visualTree.Q($"hidden-{id}").worldBound.center;
+            Send(app, EventType.MouseMove, at);
+            Send(app, EventType.MouseDown, at);
+            app.Rig.Pan(at, at + new Vector2(0, 5));
+            for (var i = 0; i < 3; i++) yield return null;
+            Send(app, EventType.MouseUp, at);
+            yield return null;
+            if (!app.Rig.Shows(corners, 0)) Debug.LogError($"the click on the sign to timeline {id} was lost");
         }
 
         /// <summary>Presses on a free cell, moves the mouse and lets go: the table moves, and no stone is played.</summary>

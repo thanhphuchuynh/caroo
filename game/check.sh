@@ -54,6 +54,8 @@ check computer-full -computer X -full -level Normal -saves "$out/computer-full" 
 check lights -open "$games/before-jump.txt" -lights &
 check near-wins -open "$games/five-timelines.txt" -near-wins &
 check near-wins-small -open "$games/five-timelines.txt" -near-wins -size 900x640 &
+check signs -open "$games/five-timelines.txt" -signs &
+check broken-computer -broken-computer &
 check hits -open "$games/cards.txt" -hits &
 check cancel -open "$games/cards.txt" -moves 10 -cancel "0 10 1 -1 expand" &
 wait

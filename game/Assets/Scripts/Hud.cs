@@ -444,15 +444,24 @@ namespace Caro5D.Game
         /// Signs that lead to boards which are not seen. They stand in a column at the right edge, in the order of the timelines,
         /// where they do not cover the boards to play.
         /// </summary>
-        /// <param name="boards">The timeline, where the middle of the board would be on the panel, and what a click does.</param>
-        public void ShowHidden(IReadOnlyList<(int Timeline, Vector2 At, Action GoThere)> boards, Vector2 size)
+        /// <param name="boards">The timeline, and where the middle of the board would be on the panel.</param>
+        public void ShowHidden(IReadOnlyList<(int Timeline, Vector2 At)> boards, Vector2 size)
         {
-            signs.Clear();
-            foreach (var (timeline, at, goThere) in boards.OrderByDescending(b => b.Timeline))
+            // While the camera moves this happens in every frame. A sign that is still needed stays the same button, or a click on
+            // it would be lost, because it was pressed on one button and let go on another. Only its arrow is new.
+            var needed = boards.OrderByDescending(b => b.Timeline).Select(b => (Name: $"hidden-{b.Timeline}", b.Timeline, b.At)).ToList();
+            foreach (var old in signs.Children().Where(s => needed.All(n => n.Name != s.name)).ToList()) old.RemoveFromHierarchy();
+            for (var i = 0; i < needed.Count; i++)
             {
-                var sign = Button(signs, $"hidden-{timeline}", "", goThere, "sign");
-                sign.Add(Drawings.Pointer((at - size / 2).normalized, "icon"));
-                Text(sign, Texts.Timeline(timeline), "caption");
+                var (name, timeline, at) = needed[i];
+                var sign = signs.Q<Button>(name);
+                if (sign == null)
+                {
+                    sign = Button(signs, name, Texts.Timeline(timeline), () => app.LookAtDueBoard(timeline), "sign");
+                    signs.Insert(i, sign);
+                }
+                sign.Q<Drawing>()?.RemoveFromHierarchy();
+                sign.Insert(0, Drawings.Pointer((at - size / 2).normalized, "icon"));
             }
         }
 

@@ -59,6 +59,9 @@ namespace Caro5D.Game
         /// <summary>The next move of the computer. It is worked out next to the drawing, so that nothing stutters.</summary>
         Task<Move>? thinking;
 
+        /// <summary>How the computer chooses, from a seed, the level and the game. A check breaks it on purpose.</summary>
+        public Func<int, Level, GameState, Move> Think { get; set; } = (seed, level, state) => new Bot(seed, level).Choose(state);
+
         /// <summary>How well the computer plays, if it does.</summary>
         public Level Level { get; private set; }
 
@@ -106,7 +109,7 @@ namespace Caro5D.Game
             {
                 var screen = Screen.currentResolution;
                 Screen.SetResolution((int)Mathf.Max(960 * scale, .85f * screen.width), (int)Mathf.Max(640 * scale, .85f * screen.height), false);
-                PlayerPrefs.SetInt(OpenedKey, 1);
+                Remember(OpenedKey, 1);
             }
 
             QualitySettings.antiAliasing = 4;
@@ -158,6 +161,14 @@ namespace Caro5D.Game
 
         const string LanguageKey = "language", OpenedKey = "opened", PlayedKey = "played", LevelKey = "level";
 
+        /// <summary>For the next time the app opens. Written at once, because by itself Unity only does so when the app is closed properly.</summary>
+        static void Remember(string key, int value)
+        {
+            if (Application.isBatchMode) return;
+            PlayerPrefs.SetInt(key, value);
+            PlayerPrefs.Save();
+        }
+
         /// <summary>True until the lesson or a game was started on this computer.</summary>
         public static bool IsNew => Application.isBatchMode || !PlayerPrefs.HasKey(PlayedKey);
 
@@ -171,7 +182,7 @@ namespace Caro5D.Game
         public void Speak(Language language)
         {
             Texts.Language = language;
-            if (!Application.isBatchMode) PlayerPrefs.SetInt(LanguageKey, (int)language);
+            Remember(LanguageKey, (int)language);
             var (chosen, computer, level) = (Hud.Chosen, Hud.Computer, Hud.Level);
             around.Clear();
             Hud = new Hud(around, this);
@@ -185,8 +196,8 @@ namespace Caro5D.Game
         /// <param name="computer">The side that the computer plays, or null for two people.</param>
         public void StartGame(GameSetup setup, Side? computer = null, Level level = Level.Normal)
         {
-            if (!Application.isBatchMode) PlayerPrefs.SetInt(PlayedKey, 1);
-            if (!Application.isBatchMode && computer != null) PlayerPrefs.SetInt(LevelKey, (int)level);
+            Remember(PlayedKey, 1);
+            if (computer != null) Remember(LevelKey, (int)level);
             Level = level;
             lesson = null;
             Session = new Session(GameState.Start(setup), computer);
@@ -265,8 +276,8 @@ namespace Caro5D.Game
             {
                 // In a check the same game has to come out every time.
                 var (state, seed) = (Session.State, Application.isBatchMode ? Session.State.History.Count : UnityEngine.Random.Range(0, int.MaxValue));
-                var level = Level;
-                thinking = Task.Run(() => new Bot(seed, level).Choose(state));
+                var (think, level) = (Think, Level);
+                thinking = Task.Run(() => think(seed, level, state));
             }
 
             // Time to see what was played before.
@@ -286,7 +297,17 @@ namespace Caro5D.Game
 
         void PlayForComputer()
         {
-            var move = thinking!.Result;
+            Move move;
+            try
+            {
+                move = thinking!.Result;
+            }
+            catch (AggregateException error)
+            {
+                // Any move is better than a game that waits forever.
+                Debug.LogException(error.InnerException);
+                move = Session.State.LegalMoves().First();
+            }
             Act(() => Session.PlayForComputer(move));
         }
 
@@ -498,8 +519,14 @@ namespace Caro5D.Game
         {
             var hidden = View.IsLit || Session.Pending != null || Session.State.ToMove == null || !(Rig.PanelSize.x > 0) ? new List<(int Timeline, int Board)>()
                 : DueBoards().Where(b => !Rig.Shows(new[] { View.InSpace(new Spot(b.Timeline, b.Board, new Cell(0, 0))) }, 0)).ToList();
-            Hud.ShowHidden(hidden.Select(b => (b.Timeline, Rig.ToPanel(View.InSpace(new Spot(b.Timeline, b.Board, new Cell(0, 0)))),
-                (Action)(() => LookAt(new[] { b }, 0, false)))).ToList(), Rig.PanelSize);
+            Hud.ShowHidden(hidden.Select(b => (b.Timeline, Rig.ToPanel(View.InSpace(new Spot(b.Timeline, b.Board, new Cell(0, 0)))))).ToList(), Rig.PanelSize);
+        }
+
+        /// <summary>From a sign at the edge.</summary>
+        public void LookAtDueBoard(int timeline)
+        {
+            var board = DueBoards().Where(b => b.Timeline == timeline).ToList();
+            if (board.Count > 0) LookAt(board, 0, false);
         }
 
         bool IsVisible((int Timeline, int Board) board, float rightInset) => Rig.Shows(View.CornersOf(board.Timeline, board.Board), rightInset);
