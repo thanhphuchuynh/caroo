@@ -50,6 +50,18 @@ namespace Caro5D.Play
 
         public static string Timeline(int id) => id > 0 ? $"+{id}" : $"{id}";
 
+        /// <summary>The name of a flip where the word "Lật" is above it already.</summary>
+        public static string Short(Card card) => card switch
+        {
+            Card.FlipHorizontal => "ngang",
+            Card.FlipVertical => "dọc",
+            Card.FlipMainDiagonal => "chéo \\",
+            Card.FlipAntiDiagonal => "chéo /",
+            _ => Of(card).Replace("Xoay ", ""),
+        };
+
+        public const string Flip = "Lật";
+
         /// <summary>What the pending move leads to, line by line.</summary>
         public static IReadOnlyList<string> Preview(GameState before, Pending pending)
         {
@@ -119,37 +131,35 @@ namespace Caro5D.Play
             return $"Soi timeline {Timeline(overlay.Lower)} và {Timeline(overlay.Upper)}: {string.Join("; ", found)}.";
         }
 
-        public const string LightTable = "Soi đèn (S)";
+        public const string LightTable = "Soi đèn";
         public const string NothingToLayOver = "Cần ít nhất hai timeline để soi.";
         public const string Title = "Caro 5D";
         public const string Energy = "Năng lượng";
-        public const string ExpandCard = "Thẻ mở rộng";
-        public const string RotateCard = "Thẻ xoay";
         public const string FirstGame = "Ván đầu (không thẻ)";
         public const string FullGame = "Đầy đủ";
         public const string Play = "Chơi";
 
-        public const string Expand = "Mở rộng (1)";
-        public const string Rotate = "Xoay (2)";
+        public const string Expand = "Mở rộng";
+        public const string Rotate = "Xoay";
         public const string ClickACell = "Bấm một ô để xem trước nước đi với thẻ này.";
         public const string TurnByHand = "Giữ chuột phải rồi kéo để xoay tự do.";
         public const string OnlyPreviewed = "Bàn này chỉ là xem trước. Xác nhận, huỷ, hoặc chọn ô khác trên bàn cũ.";
         public const string Present = "HIỆN TẠI";
-        public const string BoardsToPlay = "Bàn cần đánh (Space)";
-        public const string Everything = "Toàn cảnh (F)";
-        public const string NextLook = "Góc nhìn (T)";
-        public const string MarkNearWins = "Hàng sắp thành (H)";
-        public const string ShowRules = "Luật (L)";
+        public const string BoardsToPlay = "Cần đánh";
+        public const string Everything = "Toàn cảnh";
+        public const string NextLook = "Góc nhìn";
+        public const string MarkNearWins = "Sắp thành";
+        public const string ShowRules = "Luật";
         public const string NewGame = "Ván mới";
 
         public const string PreviewTitle = "Xem trước";
-        public const string Confirm = "Xác nhận (Enter)";
-        public const string Cancel = "Huỷ (Esc)";
+        public const string Confirm = "Xác nhận";
+        public const string Cancel = "Huỷ";
 
         public const string RulesTitle = "Luật";
-        public const string Close = "Đóng (Esc)";
+        public const string Close = "Đóng";
         public const string LeaveGame = "Bỏ ván đang chơi?";
-        public const string KeepPlaying = "Chơi tiếp (Esc)";
+        public const string KeepPlaying = "Chơi tiếp";
         public const string NotSaved = "Không lưu được ván này.";
 
         public const string Rules =

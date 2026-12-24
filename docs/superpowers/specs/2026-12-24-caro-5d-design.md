@@ -278,6 +278,11 @@ Phần này là chuẩn để viết code. Nếu câu chữ ở trên gây hiể
   - Quân là nét bút tay, hơi lệch nhau, không quân nào giống hệt quân nào.
   - Dải thời gian là nét bút dạ quang, không có đầu mũi tên. Chiều thời gian là dấu `>` viết tay giữa hai bàn.
   - Mặt bàn gỗ thay cho nền ô vuông. Cột "Hiện tại" là hai đường gạch đứt và một tờ giấy nhớ.
+- **Phần xung quanh bàn cờ** **[Bạn yêu cầu]** cùng một bộ với vở ô ly:
+  - Hai người chơi là hai nhãn vở, khung màu của mỗi bên. Tới lượt ai thì nhãn đó sáng và thẳng lại, nhãn kia mờ và nằm nghiêng. Năng lượng là các vòng tròn tô bút, dùng rồi thì gạch chéo, sắp dùng thì tô vàng.
+  - Thanh công cụ là cây thước kẻ. Mỗi nút có hình vẽ tay và phím tắt. Cửa sổ hẹp thì bỏ phím tắt để thước luôn nằm một hàng.
+  - Xem trước, luật và màn bắt đầu là trang vở. Mỗi lá xoay có hình lá cờ đã xoay đúng kiểu đó, nên nhìn hình là biết kết quả.
+  - Chữ viết tay: font Mali, giấy phép SIL Open Font License 1.1, giấy phép đi kèm trong `game/Assets/Resources/Mali-OFL.txt`.
 - **Đường nối** **[Bạn yêu cầu]**: hàng xuyên bàn nối bằng nét cong mềm, rời bàn này và vào bàn kia theo đúng hướng của hàng. Mỗi lần nhảy có thêm một vòng cung nét đứt, đi từ bàn mới nhất của timeline đó lúc nhảy về bàn quá khứ, ghi số năng lượng đã tốn. Bàn dựng đứng thì vòng cung vồng cao lên. Đây chỉ là nét vẽ: hàng thắng không bao giờ nối qua thời gian.
 - **Soi đèn** **[Bạn chọn]**: phím S. Hai tờ giấy mới nhất của hai timeline kề nhau áp lên đèn, quân của cả hai cùng hiện, nên hàng xuyên bàn thành một hàng thẳng.
   - Quân đánh trực tiếp hiện rõ, quân thừa kế hiện mờ, vì chỉ quân trực tiếp mới tính cho hàng xuyên bàn.

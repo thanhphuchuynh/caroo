@@ -204,6 +204,27 @@ namespace Caro5D.Game
             colors.Add(color);
         }
 
+        /// <summary>Shapes on one board, kept to be drawn again at another place.</summary>
+        public sealed class Part
+        {
+            internal Vector4[] Places = null!;
+            internal Color32[] Colors = null!;
+            internal int[] Triangles = null!;
+        }
+
+        /// <summary>Everything in this sketch, which must all be on one board.</summary>
+        public Part ToPart() => new Part { Places = places.ToArray(), Colors = colors.ToArray(), Triangles = triangles.ToArray() };
+
+        public void Add(Part part, Vector2 centre)
+        {
+            var first = vertices.Count;
+            var at = new Vector3(centre.x, 0, centre.y);
+            for (var i = 0; i < part.Places.Length; i++) vertices.Add(at);
+            places.AddRange(part.Places);
+            colors.AddRange(part.Colors);
+            foreach (var corner in part.Triangles) triangles.Add(first + corner);
+        }
+
         public void CopyTo(Mesh mesh)
         {
             mesh.Clear();

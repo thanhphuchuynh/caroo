@@ -104,6 +104,9 @@ namespace Caro5D.Game
         float lightClock;
         Material deskMaterial = null!;
         readonly List<Pin> pins = new List<Pin>();
+
+        /// <summary>A board that is not the latest one any more always looks the same, so it is drawn only once in a game.</summary>
+        readonly Dictionary<Board, (Sketch.Part Board, Sketch.Part Shadow)> oldBoards = new Dictionary<Board, (Sketch.Part, Sketch.Part)>();
         readonly List<(Arrow Jump, Pin Name)> returnNames = new List<(Arrow, Pin)>();
         float returnsStanding;
         Label tipText = null!;
@@ -209,6 +212,7 @@ namespace Caro5D.Game
             DrawDesk();
             DrawRibbons();
 
+            if (shown.History.Count == 0) oldBoards.Clear();
             var (sketch, dark) = (new Sketch(), new Sketch());
             var played = Table.Arrows.ToDictionary(a => (a.Stone.Timeline, a.Stone.Board), a => a.Stone.Cell);
             foreach (var timeline in shown.Timelines)
@@ -221,9 +225,16 @@ namespace Caro5D.Game
                     var centre = Centre(timeline.Id, board.Number);
                     AddPin(centre, new Vector2(0, -Half(board) - TextGap), board.Number.ToString(), "number", NumbersFrom);
                     if (IsNewest(timeline, board)) continue;
-                    sketch.OnBoard(centre);
-                    DrawBoard(sketch, Half(board), timeline, board, played.TryGetValue((timeline.Id, board.Number), out var cell) ? cell : (Cell?)null, 1);
-                    DrawPaper(dark.OnBoard(centre), Half(board), Table.AxesOf(timeline.Id, board.Number), 0, .12f, Palette.Shadow);
+                    if (board == timeline.Latest || !oldBoards.TryGetValue(board, out var parts))
+                    {
+                        var (one, itsShadow) = (new Sketch().OnBoard(Vector2.zero), new Sketch().OnBoard(Vector2.zero));
+                        DrawBoard(one, Half(board), timeline, board, played.TryGetValue((timeline.Id, board.Number), out var cell) ? cell : (Cell?)null, 1);
+                        DrawPaper(itsShadow, Half(board), Table.AxesOf(timeline.Id, board.Number), 0, .12f, Palette.Shadow);
+                        parts = (one.ToPart(), itsShadow.ToPart());
+                        if (board != timeline.Latest) oldBoards[board] = parts;
+                    }
+                    sketch.Add(parts.Board, centre);
+                    dark.Add(parts.Shadow, centre);
                 }
             }
             sketch.CopyTo(boards);

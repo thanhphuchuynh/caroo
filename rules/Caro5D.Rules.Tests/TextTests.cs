@@ -160,6 +160,10 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test]
+        public void Flips_HaveShortNames() => Assert.That(new[] { Card.FlipHorizontal, Card.FlipVertical, Card.FlipMainDiagonal, Card.FlipAntiDiagonal, Card.Rotate90 }
+            .Select(Texts.Short), Is.EqualTo(new[] { "ngang", "dọc", "chéo \\", "chéo /", "90°" }));
+
+        [Test]
         public void Jumps_SayWhatTheyCost() => Assert.That(Texts.Spent(3), Is.EqualTo("về lại, tốn 3"));
 
         [Test]

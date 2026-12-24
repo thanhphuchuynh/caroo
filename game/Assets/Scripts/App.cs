@@ -87,6 +87,7 @@ namespace Caro5D.Game
             var document = new GameObject("Panel").AddComponent<UIDocument>();
             document.panelSettings = settings;
             var root = document.rootVisualElement;
+            root.AddToClassList("all");
             root.EnableInClassList("still", IsStill);
             root.styleSheets.Add(Resources.Load<StyleSheet>("Style"));
 

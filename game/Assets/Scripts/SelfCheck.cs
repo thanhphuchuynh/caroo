@@ -86,6 +86,7 @@ namespace Caro5D.Game
             if (Argument("-turn") is string turned) TurnTo(app, turned.Split(' ').Select(int.Parse).ToArray());
             if (Argument("-replay") is string record) yield return Replay(app, File.ReadAllText(record));
             if (Has("-drag")) yield return Drag(app);
+            if (Has("-start")) yield return StartScreen(app);
             if (Has("-orbit")) yield return Orbit(app);
             if (Has("-double")) yield return DoubleClick(app);
             if (Has("-hits")) Hits(app);
@@ -214,6 +215,15 @@ namespace Caro5D.Game
             app.LookFrom(Look.Straight);
             app.Rig.Orbit(new Vector2(0, -1e6f));
             app.Rig.Orbit(new Vector2(angles[1], angles[0] - CameraRig.LowestPitch) / CameraRig.DegreesPerPoint);
+        }
+
+        /// <summary>The game gets the energy and the cards that were chosen on the start screen.</summary>
+        IEnumerator StartScreen(App app)
+        {
+            foreach (var button in new[] { "first-game", "less-X", "less-X", "more-O", "start-rotate-O", "play" }) yield return Click(app, button);
+            var setup = app.Session.State.Setup;
+            var got = string.Join(" ", new[] { setup.X, setup.O }.Select(p => $"{p.Energy},{p.ExpandCards},{p.RotateCards}"));
+            if (got != "4,0,0 7,0,1") Debug.LogError($"the game starts with {got}");
         }
 
         /// <summary>Drags with the right button: the boards stand up, nothing is played, and an open preview stays open.</summary>

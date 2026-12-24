@@ -14,57 +14,79 @@ namespace Caro5D.Game
         /// <summary>What one player starts with, on the start screen.</summary>
         sealed class HandChoice
         {
-            readonly SliderInt energy = new SliderInt(Texts.Energy, 0, 12) { showInputField = false, focusable = false };
-            readonly Toggle expand = new Toggle(Texts.ExpandCard) { focusable = false };
-            readonly Toggle rotate = new Toggle(Texts.RotateCard) { focusable = false };
+            const int MostEnergy = 12;
+
+            readonly Side side;
+            readonly Label number;
+            readonly Drawing dots;
+            readonly Button less, more, expand, rotate;
+            int energy;
+            bool hasExpand, hasRotate;
 
             public VisualElement Element { get; } = new VisualElement();
 
             public HandChoice(Side side)
             {
+                this.side = side;
                 Element.AddToClassList("choice");
-                Text(Element, $"{side}", "big").AddToClassList(ClassOf(side));
-                energy.RegisterValueChangedCallback(_ => energy.label = $"{Texts.Energy}: {energy.value}");
-                Element.Add(energy);
-                Element.Add(expand);
-                Element.Add(rotate);
+                Drawings.NameLabel(Element, side);
+                Element.Add(Drawings.Glyph(side, "large-glyph"));
+                Text(Element, Texts.Energy, "small");
+                var row = Box(Element, "energy", "row");
+                less = Button(row, $"less-{side}", "−", () => Set(energy - 1, hasExpand, hasRotate), "round");
+                number = Text(row, "", "number-of-energy");
+                more = Button(row, $"more-{side}", "+", () => Set(energy + 1, hasExpand, hasRotate), "round");
+                dots = new Drawing("all-energy", (p, r) => Drawings.Energy(p, r, side, energy, energy, energy));
+                Element.Add(dots);
+                var cards = Box(Element, "cards", "row");
+                expand = CardButton(cards, $"start-expand-{side}", Card.Expand, Texts.Expand, "", () => Set(energy, !hasExpand, hasRotate));
+                rotate = CardButton(cards, $"start-rotate-{side}", Card.Rotate90, Texts.Rotate, "", () => Set(energy, hasExpand, !hasRotate));
+            }
+
+            void Set(int energy, bool hasExpand, bool hasRotate)
+            {
+                (this.energy, this.hasExpand, this.hasRotate) = (Mathf.Clamp(energy, 0, MostEnergy), hasExpand, hasRotate);
+                number.text = $"{this.energy}";
+                less.SetEnabled(this.energy > 0);
+                more.SetEnabled(this.energy < MostEnergy);
+                dots.MarkDirtyRepaint();
+                expand.EnableInClassList("on", hasExpand);
+                rotate.EnableInClassList("on", hasRotate);
             }
 
             public PlayerSetup Value
             {
-                get => new PlayerSetup(energy.value, expand.value ? 1 : 0, rotate.value ? 1 : 0);
-                set
-                {
-                    energy.value = value.Energy;
-                    expand.value = value.ExpandCards > 0;
-                    rotate.value = value.RotateCards > 0;
-                }
+                get => new PlayerSetup(energy, hasExpand ? 1 : 0, hasRotate ? 1 : 0);
+                set => Set(value.Energy, value.ExpandCards > 0, value.RotateCards > 0);
             }
 
-            public void TakeCards() => expand.value = rotate.value = false;
+            public void TakeCards() => Set(energy, false, false);
         }
 
-        /// <summary>What one player has left: a dot for each energy, and the two cards, which are buttons.</summary>
+        /// <summary>What one player has left: a circle for each energy, and the two cards, which are buttons.</summary>
         sealed class Hand
         {
             readonly Side side;
-            readonly VisualElement box, dots;
+            readonly VisualElement box;
+            readonly Drawing dots;
             readonly Label energy;
             readonly Button expand, rotate;
+            int atStart, left, after;
 
             public Hand(VisualElement parent, Side side, App app)
             {
                 this.side = side;
-                box = Box(parent, $"hand-{side}", "box");
-                box.AddToClassList("hand");
+                box = Box(parent, $"hand-{side}", "hand");
+                Drawings.NameLabel(box, side);
                 var top = Box(box, "top", "row");
-                Text(top, $"{side}", "glyph").AddToClassList(ClassOf(side));
+                top.Add(Drawings.Glyph(side, "glyph"));
                 var right = Box(top, "energy", "energy");
                 energy = Text(right, "", "small");
-                dots = Box(right, "dots", "row");
+                dots = new Drawing("dots", (p, r) => Drawings.Energy(p, r, side, atStart, left, after));
+                right.Add(dots);
                 var cards = Box(box, "cards", "row");
-                expand = Button(cards, $"expand-{side}", Texts.Expand, () => app.Act(() => app.Session.Want(Card.Expand)), "card");
-                rotate = Button(cards, $"rotate-{side}", Texts.Rotate, () => app.Act(() => app.Session.Want(Card.Rotate90)), "card");
+                expand = CardButton(cards, $"expand-{side}", Card.Expand, Texts.Expand, "1", () => app.Act(() => app.Session.Want(Card.Expand)));
+                rotate = CardButton(cards, $"rotate-{side}", Card.Rotate90, Texts.Rotate, "2", () => app.Act(() => app.Session.Want(Card.Rotate90)));
             }
 
             public void Refresh(Session session)
@@ -75,11 +97,10 @@ namespace Caro5D.Game
                 box.EnableInClassList("moving", isMoving);
 
                 energy.text = $"{Texts.Energy} {state.Energy(side)}/{setup.Energy}";
-                var left = state.Energy(side);
-                var after = session.Pending != null && isMoving ? session.Shown.Energy(side) : left;
-                dots.Clear();
-                for (var i = 0; i < setup.Energy; i++)
-                    Box(dots, "", "dot").AddToClassList(i < after ? ClassOf(side) + "-dot" : i < left ? "spent" : "none");
+                (atStart, left) = (setup.Energy, state.Energy(side));
+                after = session.Pending != null && isMoving ? session.Shown.Energy(side) : left;
+                dots.EnableInClassList("two-rows", atStart > 6);
+                dots.MarkDirtyRepaint();
 
                 var card = isMoving ? session.Pending?.Move.Card ?? session.Wants : Card.None;
                 Refresh(expand, setup.ExpandCards, isMoving, state.ExpandCards(side), card == Card.Expand);
@@ -109,29 +130,40 @@ namespace Caro5D.Game
 
             game = Box(root, "game", "cover");
             game.pickingMode = PickingMode.Ignore;
+
+            // The ruler stays one row, and the preview ends above it.
+            root.RegisterCallback<GeometryChangedEvent>(e =>
+            {
+                game.EnableInClassList("narrow", e.newRect.width < 1080);
+                game.EnableInClassList("low", e.newRect.height < 720);
+            });
             hands = new[] { new Hand(game, Side.X, app), new Hand(game, Side.O, app) };
 
             var middle = Box(game, "middle", "column");
             middle.pickingMode = PickingMode.Ignore;
             turn = Box(middle, "turn", "column");
+            Drawings.TapedStrip(turn);
             status = Text(turn, "", "big");
             todo = Text(turn, "", "small");
-            again = Button(turn, "again", Texts.NewGame, () => ShowStart(true));
+            again = Button(turn, "again", Texts.NewGame, () => ShowStart(true), "main");
             message = Text(middle, "", "message");
 
             var tools = Box(game, "tools", "row");
             tools.pickingMode = PickingMode.Ignore;
-            Button(tools, "due", Texts.BoardsToPlay, app.LookAtDueBoards);
-            Button(tools, "everything", Texts.Everything, app.LookAtEverything);
-            look = Button(tools, "look", Texts.NextLook, app.NextLook);
-            light = Button(tools, "light", Texts.LightTable, app.NextLight);
-            nearWins = Button(tools, "near-wins", Texts.MarkNearWins, app.ToggleNearWins);
-            Button(tools, "show-rules", Texts.ShowRules, ShowRules);
-            Button(tools, "new-game", Texts.NewGame, AskNewGame);
+            var ruler = Box(tools, "ruler", "row");
+            Drawings.Ruler(ruler);
+            Tool(ruler, "due", Icon.Pencil, Texts.BoardsToPlay, "Space", app.LookAtDueBoards);
+            Tool(ruler, "everything", Icon.Everything, Texts.Everything, "F", app.LookAtEverything);
+            look = Tool(ruler, "look", Icon.Look, Texts.NextLook, "T", app.NextLook);
+            light = Tool(ruler, "light", Icon.Lamp, Texts.LightTable, "S", app.NextLight);
+            nearWins = Tool(ruler, "near-wins", Icon.Row, Texts.MarkNearWins, "H", app.ToggleNearWins);
+            Tool(ruler, "show-rules", Icon.Book, Texts.ShowRules, "L", ShowRules);
+            Tool(ruler, "new-game", Icon.Sheet, Texts.NewGame, "", AskNewGame);
 
-            preview = Box(game, "preview", "box");
+            preview = Box(game, "preview", "page");
+            Drawings.Page(preview, false);
 
-            start = Overlay(root, "start");
+            start = Overlay(root, "start", true);
             var card = start.Q("card");
             Text(card, Texts.Title, "title");
             var choices = Box(card, "choices", "row");
@@ -149,7 +181,7 @@ namespace Caro5D.Game
             Button(go, "start-rules", Texts.ShowRules, ShowRules);
             Choose(GameSetup.Default);
 
-            leave = Overlay(root, "leave");
+            leave = Overlay(root, "leave", true);
             Text(leave.Q("card"), Texts.LeaveGame, "big");
             var answers = Box(leave.Q("card"), "answers", "row");
             Button(answers, "leave-game", Texts.NewGame, () =>
@@ -157,14 +189,14 @@ namespace Caro5D.Game
                 Show(leave!, false);
                 ShowStart(true);
             }, "main");
-            Button(answers, "keep-playing", Texts.KeepPlaying, () => Show(leave!, false));
+            Key(Button(answers, "keep-playing", Texts.KeepPlaying, () => Show(leave!, false)), "Esc");
 
-            rules = Overlay(root, "rules");
+            rules = Overlay(root, "rules", false);
             Text(rules.Q("card"), Texts.RulesTitle, "big");
             var scroll = new ScrollView { focusable = false };
             rules.Q("card").Add(scroll);
             Text(scroll, Texts.Rules, "rules-text");
-            Button(rules.Q("card"), "close-rules", Texts.Close, () => Show(rules!, false), "main");
+            Key(Button(rules.Q("card"), "close-rules", Texts.Close, () => Show(rules!, false), "main"), "Esc");
 
             Show(rules, false);
             Show(leave, false);
@@ -212,18 +244,42 @@ namespace Caro5D.Game
         /// <summary>Buttons never get the focus. Otherwise Enter would confirm a move and press a button too.</summary>
         static Button Button(VisualElement parent, string name, string text, Action action, string? style = null)
         {
-            var button = new Button(action) { name = name, text = text, focusable = false };
+            var button = new Button(action) { name = name, focusable = false };
             if (style != null) button.AddToClassList(style);
+            if (text != "") Text(button, text, "caption");
             parent.Add(button);
             return button;
         }
 
+        /// <summary>Shows the key that does the same as the button.</summary>
+        static Button Key(Button button, string key)
+        {
+            if (key != "") Text(button, key, "key");
+            return button;
+        }
+
+        static Button Tool(VisualElement parent, string name, Icon icon, string text, string key, Action action)
+        {
+            var button = Button(parent, name, "", action, "tool");
+            button.Add(Drawings.Of(icon, "icon"));
+            Text(button, text, "caption");
+            return Key(button, key);
+        }
+
+        static Button CardButton(VisualElement parent, string name, Card card, string text, string key, Action action)
+        {
+            var button = Button(parent, name, "", action, "card");
+            button.Add(Drawings.Card(card, "picture"));
+            Text(button, text, "caption");
+            return Key(button, key);
+        }
+
         /// <summary>A card in the middle. The rest of the window is covered, so nothing behind it can be clicked.</summary>
-        static VisualElement Overlay(VisualElement root, string name)
+        static VisualElement Overlay(VisualElement root, string name, bool hasLines)
         {
             var overlay = Box(root, name, "cover");
             overlay.AddToClassList("overlay");
-            Box(overlay, "card", "box");
+            Drawings.Page(Box(overlay, "card", "page"), hasLines);
             return overlay;
         }
 
@@ -315,19 +371,22 @@ namespace Caro5D.Game
             Text(preview, Texts.PreviewTitle, "big");
             foreach (var line in Texts.Preview(state, pending)) Text(preview, line, "line");
 
-            var cards = Box(preview, "choices", "row");
+            var plain = Box(preview, "plain", "row");
+            var turns = Box(preview, "turns", "row");
+            Text(preview, Texts.Flip, "small");
+            var flips = Box(preview, "flips", "row");
             foreach (var (card, error) in pending.Choices)
             {
-                var button = Button(cards, $"card-{card}", Texts.Of(card), () => app.Act(() => app.Session.ChooseCard(card)),
-                    card >= Card.Rotate90 && card <= Card.Rotate270 ? "third" : "option");
+                var row = !card.IsRotation() ? plain : card <= Card.Rotate270 ? turns : flips;
+                var button = CardButton(row, $"card-{card}", card, row == flips ? Texts.Short(card) : Texts.Of(card), "", () => app.Act(() => app.Session.ChooseCard(card)));
                 button.SetEnabled(error == MoveError.None);
                 button.EnableInClassList("on", card == pending.Move.Card);
             }
             foreach (var line in Texts.Locked(state, pending)) Text(preview, line, "small");
 
             var answers = Box(preview, "answers", "row");
-            Button(answers, "confirm", Texts.Confirm, () => app.Act(app.Session.Confirm), "main");
-            Button(answers, "cancel", Texts.Cancel, () => app.Act(app.Session.Cancel));
+            Key(Button(answers, "confirm", Texts.Confirm, () => app.Act(app.Session.Confirm), "main"), "Enter");
+            Key(Button(answers, "cancel", Texts.Cancel, () => app.Act(app.Session.Cancel)), "Esc");
         }
     }
 }
