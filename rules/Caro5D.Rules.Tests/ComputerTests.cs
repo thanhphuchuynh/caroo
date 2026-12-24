@@ -39,13 +39,13 @@ namespace Caro5D.Rules.Tests
             Assert.Throws<InvalidOperationException>(() => session.PlayForComputer(Move.Parse("0 1 0 0")), "this cell is taken");
             session.PlayForComputer(Move.Parse("0 1 1 1"));
             Assert.Throws<InvalidOperationException>(() => session.PlayForComputer(Move.Parse("0 2 1 0")), "the player is to move");
-            Assert.Throws<InvalidOperationException>(() => new Session(GameState.Start(GameSetup.Default)).PlayForComputer(Move.Parse("0 0 0 0")), "nobody is a computer");
+            Assert.Throws<InvalidOperationException>(() => new Session(GameState.Start(TestGame.OneTimeline)).PlayForComputer(Move.Parse("0 0 0 0")), "nobody is a computer");
         }
 
         [Test]
         public void WithoutAComputer_ItIsNeverTheComputersTurn()
         {
-            Assert.That(new Session(GameState.Start(GameSetup.Default)).IsComputersTurn, Is.False);
+            Assert.That(new Session(GameState.Start(TestGame.OneTimeline)).IsComputersTurn, Is.False);
             var over = new Session(TestGame.PlayWith("6,1,1", "6,1,1", TestGame.Missed + ", 0 8 3 0"));
             Assert.That(over.State.ToMove, Is.Null);
             Assert.That(over.IsComputersTurn, Is.False);
@@ -54,7 +54,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void Undo_AlsoTakesBackWhatTheComputerPlayedSince_StepByStep()
         {
-            var session = new Session(GameState.Start(GameSetup.Default), Side.O);
+            var session = new Session(GameState.Start(TestGame.OneTimeline), Side.O);
             var start = session.State;
             session.Click(At(0, 0, 0, 0));
             session.PlayForComputer(Move.Parse("0 1 1 1"));
@@ -72,7 +72,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void Undo_WhileTheComputerThinks_TakesOnlyTheOwnStoneBack()
         {
-            var session = new Session(GameState.Start(GameSetup.Default), Side.O);
+            var session = new Session(GameState.Start(TestGame.OneTimeline), Side.O);
             var start = session.State;
             session.Click(At(0, 0, 0, 0));
             Assert.That(session.CanUndo);
@@ -83,7 +83,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void Undo_WhenOnlyTheComputerPlayed_IsNotPossible()
         {
-            var session = new Session(GameState.Start(GameSetup.Default), Side.X);
+            var session = new Session(GameState.Start(TestGame.OneTimeline), Side.X);
             session.PlayForComputer(Move.Parse("0 0 0 0"));
             Assert.That(session.CanUndo, Is.False);
         }
@@ -133,7 +133,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void TheStrip_SpeaksToThePlayer()
         {
-            var start = GameState.Start(GameSetup.Default);
+            var start = GameState.Start(TestGame.OneTimeline);
             Assert.That(Texts.Status(start, Side.O), Is.EqualTo("Your turn"));
             Assert.That(Texts.Status(start, Side.X), Is.EqualTo("The computer is thinking"));
             var won = TestGame.PlayWith("6,1,1", "6,1,1", TestGame.Missed + ", 0 8 3 0");

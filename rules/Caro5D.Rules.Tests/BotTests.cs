@@ -11,7 +11,7 @@ namespace Caro5D.Rules.Tests
         static GameState PlayGame(int seed)
         {
             var bot = new Bot(seed);
-            var state = GameState.Start(GameSetup.Default);
+            var state = GameState.Start(TestGame.OneTimeline);
             while (state.Result == GameResult.InProgress) state = TestGame.Play(state, bot.Choose(state).ToString());
             return state;
         }
@@ -52,7 +52,7 @@ namespace Caro5D.Rules.Tests
                 var bot = new Bot(seed);
                 var botSide = seed % 2 == 0 ? Side.X : Side.O;
                 var random = new Random(seed);
-                var state = GameState.Start(GameSetup.Default);
+                var state = GameState.Start(TestGame.OneTimeline);
                 while (state.Result == GameResult.InProgress)
                     state = state.TryApply(state.ToMove == botSide ? bot.Choose(state) : RandomPlayTests.Pick(state, random)).State;
                 if (state.WinningLine?.Side != botSide) Assert.Fail($"{botSide} did not win\n{GameRecord.Write(state)}");

@@ -298,7 +298,7 @@ namespace Caro5D.Play
             "You win with 5 stones in a row on one board. Or with 3 side by side on one timeline and the next 2 of the same row on the timeline beside it: " +
             "all 5 must be bold, and no enemy stone may be on those 5 cells of either board.\n\n" +
             "Every move makes a new board on the right. The boards along one line are a timeline. " +
-            "A game begins with one timeline, or with two when you choose that: then you play two boards from the first turn on.\n\n" +
+            "The full game begins with two timelines, so you play two boards from the first turn on. The first game has only one.\n\n" +
             "On your turn, play every board with a frame in your color, in the NOW column. Gray boards are waiting.\n\n" +
             "Back in time: click an old board of your own turn. Each turn back costs 1 energy. " +
             "The stone starts a new timeline, and the old one stays as it is. Do it to start a row that ends on the other timeline. Threats do not go away, they only wait. " +
@@ -316,7 +316,7 @@ namespace Caro5D.Play
             "Thắng khi có 5 quân liền một hàng trên một bàn. Hoặc 3 quân liền nhau ở một timeline nối 2 quân tiếp theo của hàng đó ở timeline kề: " +
             "cả 5 phải là quân đậm, và không có quân địch nào nằm ở 5 ô đó trên cả hai bàn.\n\n" +
             "Mỗi nước đi tạo ra một bàn mới ở bên phải. Các bàn trên cùng một dải là một timeline. " +
-            "Ván mở đầu bằng một timeline, hoặc hai nếu bạn chọn vậy: khi đó lượt đầu tiên đã đánh hai bàn.\n\n" +
+            "Ván đầy đủ mở đầu bằng hai timeline, nên lượt đầu tiên đã đánh hai bàn. Ván đầu chỉ có một.\n\n" +
             "Tới lượt, đánh vào mọi bàn có viền màu của bạn, ở cột Hiện tại. Bàn xám đang chờ.\n\n" +
             "Nhảy về quá khứ: bấm vào một bàn cũ của lượt mình. Lùi 1 lượt tốn 1 năng lượng. " +
             "Quân đó mở ra một timeline mới, timeline cũ giữ nguyên. Làm vậy để mở một hàng nối sang timeline kia. Đòn của đối thủ không mất, chỉ phải chờ. " +

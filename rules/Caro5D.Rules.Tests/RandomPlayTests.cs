@@ -11,7 +11,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void LegalMoves_AtStart()
         {
-            var moves = GameState.Start(GameSetup.Default).LegalMoves().ToList();
+            var moves = GameState.Start(TestGame.OneTimeline).LegalMoves().ToList();
             Assert.That(moves, Has.Count.EqualTo(49 * 9), "49 cells, each with no card, expand, or one of 7 rotations");
             Assert.That(moves.Select(m => m.ToString()).Distinct().Count(), Is.EqualTo(moves.Count));
         }
@@ -41,7 +41,7 @@ namespace Caro5D.Rules.Tests
         public void RandomGames_KeepTheRulesSound([Range(0, 7)] int seed, [Values(1, 2)] int timelines)
         {
             var random = new Random(seed);
-            var setup = new GameSetup(GameSetup.Default.X, GameSetup.Default.O, timelines);
+            var setup = new GameSetup(TestGame.OneTimeline.X, TestGame.OneTimeline.O, timelines);
             var most = timelines + 12;
             int jumps = 0, expansions = 0, rotations = 0, crossWins = 0, singleWins = 0;
 

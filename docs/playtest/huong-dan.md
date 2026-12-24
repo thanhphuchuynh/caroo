@@ -15,8 +15,8 @@ Dành cho người tổ chức buổi chơi thử. Người chơi chỉ cần đ
 1. **Ngôn ngữ:** app mở ra bằng tiếng Anh. Người chơi muốn tiếng Việt thì bấm "Tiếng Việt" ở cuối màn bắt đầu. App nhớ lựa chọn này cho lần sau.
 2. **Bài học 1 phút:** bấm "Learn it" ("Học chơi"). Bài này dạy chiêu chính: về quá khứ để nối một hàng qua hai timeline. Ghi lại nếu người chơi vẫn không hiểu sau bài này.
 3. **Ván đầu:** bấm "Two players" ("2 người"), vì app chọn sẵn đấu với máy. Rồi bấm "First game (no cards)" ("Ván đầu (không thẻ)") và "Play" ("Chơi").
-4. **Ván sau:** bấm "Full game" ("Đầy đủ"), rồi "Play" ("Chơi").
-5. **So hai cách mở đầu:** chơi một ván thường, rồi một ván có bật "Start with two timelines" ("Mở đầu bằng 2 timeline"), đều chọn "Full game" ("Đầy đủ"). Hỏi ván nào vui hơn và ván nào rối hơn.
+4. **Ván sau:** bấm "Full game" ("Đầy đủ"), rồi "Play" ("Chơi"). Ván này có đủ thẻ và mở đầu bằng hai timeline.
+5. **So hai cách mở đầu:** sau ván "Full game" ("Đầy đủ"), chơi thêm một ván đủ thẻ nhưng tắt "Start with two timelines" ("Mở đầu bằng 2 timeline"). Hỏi ván nào vui hơn và ván nào rối hơn.
 6. Chỉ đưa trang "Rules" ("Luật") trong app. Không giải thích thêm.
 7. Người chơi hỏi luật thì ghi lại câu hỏi và lúc hỏi, rồi mới trả lời.
 

@@ -55,7 +55,7 @@ namespace Caro5D.Rules.Tests
             var random = new Random(1);
             for (var game = 0; game < 40; game++)
             {
-                var state = GameState.Start(GameSetup.Default);
+                var state = GameState.Start(TestGame.OneTimeline);
                 while (state.Result == GameResult.InProgress)
                 {
                     state = state.TryApply(RandomPlayTests.Pick(state, random)).State;

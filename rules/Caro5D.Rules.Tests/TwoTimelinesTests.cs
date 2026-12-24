@@ -5,10 +5,10 @@ using NUnit.Framework;
 
 namespace Caro5D.Rules.Tests
 {
-    /// <summary>Games that begin with two timelines instead of one.</summary>
+    /// <summary>Games that begin with two timelines, as the full game does.</summary>
     public class TwoTimelinesTests
     {
-        static readonly GameSetup Two = new GameSetup(new PlayerSetup(6, 1, 1), new PlayerSetup(6, 1, 1), 2);
+        static readonly GameSetup Two = GameSetup.Default;
 
         static GameState Play(string moves) => TestGame.Play(GameState.Start(Two), moves.Split(','));
 
@@ -26,8 +26,8 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test]
-        public void TheUsualGame_StillHasOne() =>
-            Assert.That((GameSetup.Default.Timelines, GameState.Start(GameSetup.Default).Timelines.Count), Is.EqualTo((1, 1)));
+        public void TheFullGame_HasTwo_AndTheLessonHasOne() =>
+            Assert.That((GameSetup.Default.Timelines, Lesson.Setup.Timelines), Is.EqualTo((2, 1)));
 
         [Test]
         public void StonesOnBothFirstTimelines_CountForARowOverThem()

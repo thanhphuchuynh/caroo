@@ -15,7 +15,7 @@ namespace Caro5D.Rules.Tests
         static readonly Lazy<GameState[]> Games = new Lazy<GameState[]>(() => ParallelEnumerable.Range(0, 40).SelectMany(seed =>
         {
             var random = new Random(seed);
-            var states = new List<GameState> { GameState.Start(GameSetup.Default) };
+            var states = new List<GameState> { GameState.Start(TestGame.OneTimeline) };
             while (states[states.Count - 1].Result == GameResult.InProgress)
             {
                 var state = states[states.Count - 1];

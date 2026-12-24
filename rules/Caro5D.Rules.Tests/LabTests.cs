@@ -39,7 +39,7 @@ namespace Caro5D.Rules.Tests
         public void Play_DoesNotDependOnThreads()
         {
             string[] Histories(int threads) =>
-                Match.Play(GameSetup.Default, 8, threads).Select(g => string.Join(", ", g.History)).ToArray();
+                Match.Play(TestGame.OneTimeline, 8, threads).Select(g => string.Join(", ", g.History)).ToArray();
 
             var one = Histories(1);
             Assert.That(Histories(4), Is.EqualTo(one));

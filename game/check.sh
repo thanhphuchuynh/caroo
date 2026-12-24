@@ -49,7 +49,7 @@ check lesson -lesson &
 check undo -undo &
 check computer -computer X -saves "$out/computer" &
 check computer-first -computer O &
-check computer-two -computer X -two &
+check computer-full -computer X -full -saves "$out/computer-full" &
 check lights -open "$games/before-jump.txt" -lights &
 check hits -open "$games/cards.txt" -hits &
 check cancel -open "$games/cards.txt" -moves 10 -cancel "0 10 1 -1 expand" &

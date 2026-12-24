@@ -9,6 +9,9 @@ namespace Caro5D.Rules.Tests
 {
     static class TestGame
     {
+        /// <summary>All cards, but only one timeline at the start: enough for most rules, and easier to follow.</summary>
+        public static GameSetup OneTimeline { get; } = new GameSetup(new PlayerSetup(6, 1, 1), new PlayerSetup(6, 1, 1));
+
         /// <summary>Ten ordinary moves on the first timeline. Nobody is close to winning and X moves next.</summary>
         public static readonly string[] Ten =
         {
@@ -41,7 +44,7 @@ namespace Caro5D.Rules.Tests
             return new PlayerSetup(parts[0], parts[1], parts[2]);
         }
 
-        public static GameState Play(params string[] moves) => Play(GameState.Start(GameSetup.Default), moves);
+        public static GameState Play(params string[] moves) => Play(GameState.Start(TestGame.OneTimeline), moves);
 
         public static GameState Play(GameState from, params string[] moves)
         {

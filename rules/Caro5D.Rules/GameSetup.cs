@@ -29,7 +29,8 @@ namespace Caro5D.Rules
 
     public sealed class GameSetup
     {
-        public static GameSetup Default { get; } = new GameSetup(new PlayerSetup(6, 1, 1), new PlayerSetup(6, 1, 1));
+        /// <summary>The full game: all cards, and two timelines from the start, so that rows over both come early.</summary>
+        public static GameSetup Default { get; } = new GameSetup(new PlayerSetup(6, 1, 1), new PlayerSetup(6, 1, 1), 2);
 
         public PlayerSetup X { get; }
         public PlayerSetup O { get; }

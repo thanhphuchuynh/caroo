@@ -8,7 +8,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void Start_IsOneEmptySevenBySevenBoardWithXToMove()
         {
-            var state = GameState.Start(GameSetup.Default);
+            var state = GameState.Start(TestGame.OneTimeline);
 
             Assert.That(TestGame.Ids(state), Is.EqualTo(new[] { 0 }));
             Assert.That(state.Timelines[0].Latest.Radius, Is.EqualTo(3));
@@ -58,7 +58,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void ExtremeNumbers_ReturnErrorsInsteadOfThrowing()
         {
-            var state = GameState.Start(GameSetup.Default);
+            var state = GameState.Start(TestGame.OneTimeline);
             MoveError Try(int timeline, int board, int x, int y) =>
                 state.TryApply(new Move(timeline, board, new Cell(x, y))).Error;
 

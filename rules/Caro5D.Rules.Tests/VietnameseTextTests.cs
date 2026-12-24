@@ -16,7 +16,7 @@ namespace Caro5D.Rules.Tests
         [OneTimeTearDown]
         public void SpeakEnglishAgain() => Texts.Language = Language.English;
 
-        static readonly GameState Start = GameState.Start(GameSetup.Default);
+        static readonly GameState Start = GameState.Start(TestGame.OneTimeline);
 
         [TestCase(MoveError.GameOver, "Ván đã kết thúc.")]
         [TestCase(MoveError.NoSuchTimeline, "Không có bàn này.")]
@@ -145,7 +145,7 @@ namespace Caro5D.Rules.Tests
             {
                 var random = new Random(seed);
                 var found = new List<(Session Session, string[] Lines)>();
-                var state = GameState.Start(GameSetup.Default);
+                var state = GameState.Start(TestGame.OneTimeline);
                 while (state.Result == GameResult.InProgress && found.Count == 0)
                 {
                     var move = RandomPlayTests.Pick(state, random);

@@ -491,10 +491,10 @@ Người dùng hỏi và duyệt sau đợt sửa đầu tiên. Chi tiết ở m
 Người dùng duyệt đợt 2. Thử sáu cách mở đầu bằng máy trước, số liệu ở mục 3.10 của thiết kế.
 
 - [x] `GameSetup.Timelines` là 1 hoặc 2. File ván có thêm dòng `timelines 2`, file cũ vẫn đọc được.
-- [x] Nút "Start with two timelines" ở màn bắt đầu. Mặc định vẫn là một timeline.
+- [x] Nút "Start with two timelines" ở màn bắt đầu.
 - [x] Hai timeline có sẵn cùng màu vàng, vì không bên nào tạo ra chúng.
 - [x] Chừa chỗ cho nhãn NOW dưới tờ giấy báo lượt khi chỉ có một hoặc hai bàn phải đánh.
-- [ ] Chọn cách mở đầu nào làm mặc định, sau khi người thật chơi thử cả hai.
+- [x] Người dùng chọn hai timeline làm mặc định cho ván đầy đủ. Bài học và ván đầu giữ một timeline.
 
 ---
 

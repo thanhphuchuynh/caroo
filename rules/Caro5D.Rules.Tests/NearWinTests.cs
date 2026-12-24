@@ -72,7 +72,7 @@ namespace Caro5D.Rules.Tests
         {
             var bot = new Bot(seed);
             var random = new Random(seed);
-            for (var state = GameState.Start(GameSetup.Default); state.Result == GameResult.InProgress;
+            for (var state = GameState.Start(TestGame.OneTimeline); state.Result == GameResult.InProgress;
                 state = state.TryApply(seed % 2 == 0 ? bot.Choose(state) : RandomPlayTests.Pick(state, random)).State)
                 yield return state;
         }

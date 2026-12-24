@@ -46,6 +46,7 @@ shot lesson-back - -lesson -steps 2 &
 shot lesson-end - -lesson &
 shot waiting-threats before-jump -preview "0 0 1 1" &
 shot computer-jumped - -computer O -steps 7 &
+shot full-game - -follow "$games/two-timelines.txt" -until 5 &
 shot two-timelines two-timelines -moves 8 -frame "0 2 1 4" &
 wait
 shot light-table trick -light 1 &

@@ -10,7 +10,7 @@ namespace Caro5D.Rules.Tests
     public class TextTests
     {
         [Test]
-        public void English_IsTheDefault() => Assert.That((Texts.Language, Texts.Play, Texts.Status(GameState.Start(GameSetup.Default))), Is.EqualTo((Language.English, "Play", "X to move")));
+        public void English_IsTheDefault() => Assert.That((Texts.Language, Texts.Play, Texts.Status(GameState.Start(TestGame.OneTimeline))), Is.EqualTo((Language.English, "Play", "X to move")));
 
         [Test]
         public void EveryErrorAndCard_HasAnEnglishText()
@@ -123,7 +123,7 @@ namespace Caro5D.Rules.Tests
         {
             Assert.That(Texts.How(TestGame.PlayWith("6,1,1", "6,1,1", TestGame.Missed + ", 0 8 3 0")), Is.EqualTo("5 in a row on timeline +1"));
             Assert.That(Texts.How(TestGame.Play("0 0 0 0, 0 1 0 1, 0 2 1 0, 0 3 1 1, 0 2 -2 0, 1 3 3 3, 0 4 2 0, 1 4 -1 0".Split(", "))), Is.EqualTo("3 on timeline 0 + 2 on timeline +1"));
-            Assert.That(Texts.How(GameState.Start(GameSetup.Default)), Is.Empty);
+            Assert.That(Texts.How(GameState.Start(TestGame.OneTimeline)), Is.Empty);
         }
 
         [Test]

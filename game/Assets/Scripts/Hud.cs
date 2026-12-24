@@ -207,12 +207,9 @@ namespace Caro5D.Game
             {
                 x.TakeCards();
                 o.TakeCards();
+                StartWith(1);
             });
-            fullGame = Button(sets, "full-game", Texts.FullGame, () =>
-            {
-                x.Value = GameSetup.Default.X;
-                o.Value = GameSetup.Default.O;
-            });
+            fullGame = Button(sets, "full-game", Texts.FullGame, () => Choose(GameSetup.Default));
             twoTimelines = Button(sets, "two-timelines", Texts.TwoTimelines, () => StartWith(hasTwoTimelines ? 1 : 2));
             x.Changed = o.Changed = MarkChosen;
             var go = Box(card, "go", "row");
@@ -349,14 +346,15 @@ namespace Caro5D.Game
         {
             hasTwoTimelines = timelines == 2;
             twoTimelines.EnableInClassList("on", hasTwoTimelines);
+            MarkChosen();
         }
 
         /// <summary>Shows which of the two usual games is chosen, if it is one of them.</summary>
         void MarkChosen()
         {
             bool Is(PlayerSetup player, int cards) => player.Energy == 6 && player.ExpandCards == cards && player.RotateCards == cards;
-            firstGame.EnableInClassList("on", Is(x.Value, 0) && Is(o.Value, 0));
-            fullGame.EnableInClassList("on", Is(x.Value, 1) && Is(o.Value, 1));
+            firstGame.EnableInClassList("on", Is(x.Value, 0) && Is(o.Value, 0) && !hasTwoTimelines);
+            fullGame.EnableInClassList("on", Is(x.Value, 1) && Is(o.Value, 1) && hasTwoTimelines);
         }
 
         /// <summary>The side that the computer is going to play, or null for two people.</summary>

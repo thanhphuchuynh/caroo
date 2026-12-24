@@ -52,7 +52,7 @@ namespace Caro5D.Rules.Tests
             Parallel.For(0, 200, seed =>
             {
                 var random = new Random(seed);
-                var state = GameState.Start(GameSetup.Default);
+                var state = GameState.Start(TestGame.OneTimeline);
                 while (state.Result == GameResult.InProgress)
                 {
                     if (state.PlayableTimelines.Count <= 2)

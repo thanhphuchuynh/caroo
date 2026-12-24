@@ -201,9 +201,9 @@ namespace Caro5D.Game
         IEnumerator AgainstComputer(App app, Side player)
         {
             yield return Click(app, $"play-{player}");
-            if (Has("-two")) yield return Click(app, "two-timelines");
+            if (Has("-full")) yield return Click(app, "full-game");
             yield return Click(app, "play");
-            if (app.Session.State.Setup.Timelines != (Has("-two") ? 2 : 1)) Debug.LogError($"the game began with {app.Session.State.Setup.Timelines} timelines");
+            if (app.Session.State.Setup.Timelines != (Has("-full") ? 2 : 1)) Debug.LogError($"the game began with {app.Session.State.Setup.Timelines} timelines");
             if (app.Session.Computer != player.Opponent()) Debug.LogError($"the computer plays {app.Session.Computer}");
             var limit = Argument("-steps") is string steps ? int.Parse(steps) : int.MaxValue;
             var longest = 0.0;
@@ -315,7 +315,14 @@ namespace Caro5D.Game
         /// <summary>The game gets what was chosen on the start screen, also when the language changes in between.</summary>
         IEnumerator StartScreen(App app)
         {
-            foreach (var button in new[] { "first-game", "less-X", "play-O", "two-timelines", "language-Vietnamese", "less-X", "more-O", "start-rotate-O", "play" }) yield return Click(app, button);
+            foreach (var (button, timelines, cards) in new[] { ("full-game", 2, 1), ("first-game", 1, 0) })
+            {
+                yield return Click(app, button);
+                var chosen = app.Hud.Chosen;
+                if ((chosen.Timelines, chosen.X.ExpandCards, chosen.O.RotateCards) != (timelines, cards, cards))
+                    Debug.LogError($"{button} has {chosen.Timelines} timelines and {chosen.X.ExpandCards} cards");
+            }
+            foreach (var button in new[] { "less-X", "play-O", "two-timelines", "language-Vietnamese", "less-X", "more-O", "start-rotate-O", "play" }) yield return Click(app, button);
             var setup = app.Session.State.Setup;
             var got = string.Join(" ", new[] { setup.X, setup.O }.Select(p => $"{p.Energy},{p.ExpandCards},{p.RotateCards}"));
             if (got != "4,0,0 7,0,1" || setup.Timelines != 2) Debug.LogError($"the game starts with {got} and {setup.Timelines} timelines");

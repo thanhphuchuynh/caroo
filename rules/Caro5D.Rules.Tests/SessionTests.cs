@@ -18,7 +18,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void ClickOnABoardToPlay_PlaysAtOnce()
         {
-            var session = new Session(GameState.Start(GameSetup.Default));
+            var session = new Session(GameState.Start(TestGame.OneTimeline));
             session.Click(At(0, 0, 1, 2));
             Assert.That(session.State.History, Has.Count.EqualTo(1));
             Assert.That(Last(session), Is.EqualTo("0 0 1 2"));
@@ -30,7 +30,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void SecondClickOnTheSameCell_DoesNothing()
         {
-            var session = new Session(GameState.Start(GameSetup.Default));
+            var session = new Session(GameState.Start(TestGame.OneTimeline));
             session.Click(At(0, 0, 1, 2));
             var state = session.State;
             session.Click(At(0, 0, 1, 2));
@@ -97,7 +97,7 @@ namespace Caro5D.Rules.Tests
         static GameState? RandomPositionWhereRotate90IsLocked(int seed)
         {
             var random = new Random(seed);
-            var state = GameState.Start(GameSetup.Default);
+            var state = GameState.Start(TestGame.OneTimeline);
             while (state.Result == GameResult.InProgress)
             {
                 if (state.LegalMoves().Any(m => m.Card.IsRotation() && state.TryApply(new Move(m.Timeline, m.Board, m.Cell, Card.Rotate90)).Error == MoveError.RotationMakesLine))
@@ -342,7 +342,7 @@ namespace Caro5D.Rules.Tests
             Parallel.For(0, 40, seed =>
             {
                 var random = new Random(seed);
-                var state = GameState.Start(GameSetup.Default);
+                var state = GameState.Start(TestGame.OneTimeline);
                 while (state.Result == GameResult.InProgress)
                 {
                     var move = RandomPlayTests.Pick(state, random);

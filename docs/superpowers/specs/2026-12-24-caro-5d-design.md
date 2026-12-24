@@ -42,8 +42,8 @@ Game caro có du hành thời gian và nhiều timeline, lấy cảm hứng từ
 
 ### 3.2. Bắt đầu ván
 
-- Một timeline, bàn 7x7 trống. **[Bạn chọn]**
-- Hoặc hai timeline 0 và +1, mỗi timeline một bàn 7x7 trống. Khi đó mỗi lượt đánh hai bàn ngay từ đầu, và quân trên cả hai đều là quân đánh trực tiếp. Chọn ở màn bắt đầu, chưa phải mặc định. **[Đề xuất, số liệu ở mục 3.10]**
+- Hai timeline 0 và +1, mỗi timeline một bàn 7x7 trống. Mỗi lượt đánh hai bàn ngay từ đầu, và quân trên cả hai đều là quân đánh trực tiếp. **[Bạn chọn, ngày 2026-12-24, số liệu ở mục 3.10]**
+- Bài học và "Ván đầu (không thẻ)" chỉ có một timeline, để người mới đỡ rối. Màn bắt đầu có nút đổi giữa một và hai.
 - Mỗi người có 6 năng lượng, không hồi. **[Bạn chọn]**
 - Mỗi người có 1 thẻ mở rộng. **[Bạn chọn]**
 - Mỗi người có 1 thẻ xoay. **[Bạn chọn có thẻ, số lượng là đề xuất]**
@@ -186,6 +186,7 @@ Giới hạn của kiểm tra này:
 - Không nhảy và không thẻ, 299 trên 300 ván máy tự đánh là hoà.
 
 Rút ra:
+- Các số liệu ở trên và ở phần kiểm tra lại bên dưới là của ván mở đầu bằng **một** timeline.
 - Bàn 7x7 thường là hoà, khớp với kết quả đã chứng minh: caro 5 quân trên bàn 7x7 và 8x8 hoà nếu hai bên đánh đúng ([m,n,k-game](https://en.wikipedia.org/wiki/M,n,k-game)). Nhảy và thẻ là thứ làm ván có thắng thua.
 - **Rủi ro 1**: X đi trước có lợi thế. Với đủ thẻ thì nhỏ, 52% so với 48%. Bỏ thẻ xoay hoặc bỏ hết thẻ thì lệch trên 10 điểm. Bản chơi thử vẫn cần cho chỉnh năng lượng và số thẻ từng bên.
 - **Rủi ro 2**: hàng xuyên bàn vẫn có thể hiếm, 18% ván thắng khi đủ thẻ. Cần để ý khi chơi thử.
