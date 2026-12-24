@@ -35,6 +35,7 @@ shot not-a-line not-a-line -hover "0 5 2 0" &
 wait
 shot start - &
 shot rules - -rules &
+shot vietnamese before-jump -vietnamese -preview "0 4 0 2 rot90" &
 shot price before-jump -hover "0 2 1 -2" &
 wait
 shot rotation-locked before-jump -moves 8 -preview "0 5 2 2 expand" &

@@ -34,6 +34,9 @@ namespace Caro5D.Game
         /// <summary>True when nothing moves by itself, so that every frame of a check looks the same.</summary>
         public static bool IsStill { get; private set; }
 
+        /// <summary>Holds what is around the table, which is made again in another language.</summary>
+        VisualElement around = null!;
+
         string? savesFolder;
         SavedGames? saves;
         string notice = "";
@@ -68,6 +71,7 @@ namespace Caro5D.Game
         {
             var check = Application.isBatchMode ? gameObject.AddComponent<SelfCheck>() : null;
             IsStill = check != null && !check.Moves;
+            Texts.Language = check != null ? check.Language : RememberedLanguage();
             savesFolder = check != null ? check.SavesFolder : Path.Combine(Application.persistentDataPath, "games");
 
             // The size in the build settings and the size of the last time are in pixels. On a Retina screen, and after somebody
@@ -105,7 +109,10 @@ namespace Caro5D.Game
             View = gameObject.AddComponent<TableView>();
             View.Init(Rig, names);
             Session = new Session(check?.Game ?? GameState.Start(GameSetup.Default));
-            Hud = new Hud(root, this);
+            around = new VisualElement { name = "around", pickingMode = PickingMode.Ignore };
+            around.StretchToParentSize();
+            root.Add(around);
+            Hud = new Hud(around, this);
             Hud.ShowStart(check?.Game == null);
 
             while (!(Rig.PanelSize.x > 0)) yield return null;
@@ -117,6 +124,24 @@ namespace Caro5D.Game
 
         /// <summary>How many pixels one panel point has: 2 on a Retina screen. Those have 160 pixels per inch or more, others about 110.</summary>
         static float ScreenScale() => Screen.dpi >= 140 ? 2 : 1;
+
+        const string LanguageKey = "language";
+
+        /// <summary>What the player chose the last time, else English.</summary>
+        static Language RememberedLanguage() => PlayerPrefs.GetInt(LanguageKey, 0) == (int)Language.Vietnamese ? Language.Vietnamese : Language.English;
+
+        /// <summary>From the start screen: says everything in this language, now and the next time.</summary>
+        public void Speak(Language language)
+        {
+            Texts.Language = language;
+            if (!Application.isBatchMode) PlayerPrefs.SetInt(LanguageKey, (int)language);
+            var chosen = Hud.Chosen;
+            around.Clear();
+            Hud = new Hud(around, this);
+            Hud.Choose(chosen);
+            Hud.ShowStart(true);
+            Refresh();
+        }
 
         public void StartGame(GameSetup setup)
         {

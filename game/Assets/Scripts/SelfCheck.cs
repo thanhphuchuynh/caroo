@@ -32,6 +32,9 @@ namespace Caro5D.Game
         /// <summary>-scale: pixels per panel point.</summary>
         public float Scale { get; private set; } = 1;
 
+        /// <summary>-vietnamese, else English.</summary>
+        public Language Language => Has("-vietnamese") ? Language.Vietnamese : Language.English;
+
         /// <summary>-animate: the boards slide and turn as in the real game, and nothing waits for them.</summary>
         public bool Moves => Has("-animate");
 
@@ -217,13 +220,15 @@ namespace Caro5D.Game
             app.Rig.Orbit(new Vector2(angles[1], angles[0] - CameraRig.LowestPitch) / CameraRig.DegreesPerPoint);
         }
 
-        /// <summary>The game gets the energy and the cards that were chosen on the start screen.</summary>
+        /// <summary>The game gets the energy and the cards that were chosen on the start screen, also when the language changes in between.</summary>
         IEnumerator StartScreen(App app)
         {
-            foreach (var button in new[] { "first-game", "less-X", "less-X", "more-O", "start-rotate-O", "play" }) yield return Click(app, button);
+            foreach (var button in new[] { "first-game", "less-X", "language-Vietnamese", "less-X", "more-O", "start-rotate-O", "play" }) yield return Click(app, button);
             var setup = app.Session.State.Setup;
             var got = string.Join(" ", new[] { setup.X, setup.O }.Select(p => $"{p.Energy},{p.ExpandCards},{p.RotateCards}"));
             if (got != "4,0,0 7,0,1") Debug.LogError($"the game starts with {got}");
+            var turn = app.Rig.Surface.panel.visualTree.Q("turn").Q<Label>().text;
+            if (turn != "X tới lượt") Debug.LogError($"it says {turn}");
         }
 
         /// <summary>Drags with the right button: the boards stand up, nothing is played, and an open preview stays open.</summary>

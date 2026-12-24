@@ -57,7 +57,7 @@ Bốn điều rút ra, phải theo:
 - `Caro5D.Rules` và `Caro5D.Play`: C# 9, netstandard2.1, không UnityEngine, không package, không `record`, không `init`. `Caro5D.Play` chỉ dùng API công khai của `Caro5D.Rules`.
 - Không chép điều kiện hợp lệ của luật vào giao diện. Muốn biết một nước có được không thì gọi `GameState.TryApply`.
 - Code Unity không giữ trạng thái ván. Nó vẽ `Session.Shown` và gọi `Session`.
-- Mọi câu chữ người chơi thấy nằm trong `Texts.cs`, tiếng Việt.
+- Mọi câu chữ người chơi thấy nằm trong `Texts.cs`. Lúc đầu chỉ có tiếng Việt. Từ 2026-12-24 có thêm tiếng Anh, và tiếng Anh là mặc định.
 - X và O phân biệt bằng hình, không chỉ bằng màu. Quân trực tiếp và quân thừa kế phân biệt bằng nét dày và nét mảnh.
 - Không giả định chỉ có 13 timeline.
 - Lệnh kiểm thử, trừ khi ghi khác: `rules/dotnet.sh test -c Release rules/Caro5D.Rules.Tests`.

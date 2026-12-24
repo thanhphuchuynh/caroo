@@ -180,6 +180,10 @@ namespace Caro5D.Game
             Button(go, "play", Texts.Play, Play, "main");
             Button(go, "start-rules", Texts.ShowRules, ShowRules);
             Choose(GameSetup.Default);
+            var languages = Box(card, "languages", "row");
+            foreach (Language language in Enum.GetValues(typeof(Language)))
+                Button(languages, $"language-{language}", Texts.NameOf(language), () => app.Speak(language), "language")
+                    .EnableInClassList("on", language == Texts.Language);
 
             leave = Overlay(root, "leave", true);
             Text(leave.Q("card"), Texts.LeaveGame, "big");
@@ -301,10 +305,12 @@ namespace Caro5D.Game
             o.Value = setup.O;
         }
 
+        public GameSetup Chosen => new GameSetup(x.Value, o.Value);
+
         void Play()
         {
             ShowStart(false);
-            app.StartGame(new GameSetup(x.Value, o.Value));
+            app.StartGame(Chosen);
         }
 
         void AskNewGame()

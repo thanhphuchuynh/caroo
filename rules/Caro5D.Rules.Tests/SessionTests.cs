@@ -116,7 +116,7 @@ namespace Caro5D.Rules.Tests
             session.Want(Card.Rotate90);
             session.Click(At(0, 5, 2, 2));
             Assert.That(session.Pending, Is.Null);
-            Assert.That(session.Message, Is.EqualTo("Còn bàn khác phải đánh."));
+            Assert.That(session.Message, Is.EqualTo("Play the other boards first."));
             Assert.That(session.Wants, Is.EqualTo(Card.Rotate90));
         }
 
@@ -151,7 +151,7 @@ namespace Caro5D.Rules.Tests
             var pending = session.Pending;
             session.Click(At(0, 2, 0, 0));
             Assert.That(session.Pending, Is.SameAs(pending));
-            Assert.That(session.Message, Is.EqualTo("Ô này đã có quân."));
+            Assert.That(session.Message, Is.EqualTo("This cell is taken."));
         }
 
         [Test]
@@ -162,7 +162,7 @@ namespace Caro5D.Rules.Tests
             var pending = session.Pending;
             session.Click(At(1, 1, 3, 3));
             Assert.That(session.Pending, Is.SameAs(pending));
-            Assert.That(session.Message, Is.EqualTo("Bàn này chỉ là xem trước. Xác nhận, huỷ, hoặc chọn ô khác trên bàn cũ."));
+            Assert.That(session.Message, Is.EqualTo(Texts.OnlyPreviewed));
         }
 
         [Test]
@@ -186,7 +186,7 @@ namespace Caro5D.Rules.Tests
             var pending = session.Pending;
             session.ChooseCard(Card.Expand);
             Assert.That(session.Pending, Is.SameAs(pending));
-            Assert.That(session.Message, Is.EqualTo("Hết thẻ này."));
+            Assert.That(session.Message, Is.EqualTo("No card left."));
         }
 
         [Test]
@@ -241,7 +241,7 @@ namespace Caro5D.Rules.Tests
             var moves = NotALineTests.BlockedAbove;
             var session = After(moves.Substring(0, moves.LastIndexOf(',')));
             session.Click(At(0, 4, 2, 0));
-            Assert.That(session.Message, Is.EqualTo("Hàng này chưa tính: O chặn ở timeline +1."));
+            Assert.That(session.Message, Is.EqualTo("This row does not count yet: O blocks it on timeline +1."));
 
             session.Click(At(1, 5, -3, -3));
             Assert.That(session.Message, Is.Empty);
@@ -280,7 +280,7 @@ namespace Caro5D.Rules.Tests
             var state = session.State;
             session.Click(At(0, 10, 0, 1));
             Assert.That(session.State, Is.SameAs(state));
-            Assert.That(session.Message, Is.EqualTo("Ván đã kết thúc."));
+            Assert.That(session.Message, Is.EqualTo("The game is over."));
         }
 
         [Test]

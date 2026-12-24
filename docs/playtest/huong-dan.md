@@ -1,6 +1,6 @@
 # Hướng dẫn chơi thử Caro 5D
 
-Dành cho người tổ chức buổi chơi thử. Người chơi chỉ cần đọc trang "Luật" trong app.
+Dành cho người tổ chức buổi chơi thử. Người chơi chỉ cần đọc trang "Rules" ("Luật") trong app.
 
 ## Chuẩn bị
 
@@ -12,10 +12,11 @@ Dành cho người tổ chức buổi chơi thử. Người chơi chỉ cần đ
 
 ## Cách làm
 
-1. **Ván đầu:** bấm "Ván đầu (không thẻ)", rồi "Chơi".
-2. **Ván sau:** bấm "Đầy đủ", rồi "Chơi".
-3. Chỉ đưa trang "Luật" trong app. Không giải thích thêm.
-4. Người chơi hỏi luật thì ghi lại câu hỏi và lúc hỏi, rồi mới trả lời.
+1. **Ngôn ngữ:** app mở ra bằng tiếng Anh. Người chơi muốn tiếng Việt thì bấm "Tiếng Việt" ở cuối màn bắt đầu. App nhớ lựa chọn này cho lần sau.
+2. **Ván đầu:** bấm "First game (no cards)" ("Ván đầu (không thẻ)"), rồi "Play" ("Chơi").
+3. **Ván sau:** bấm "Full game" ("Đầy đủ"), rồi "Play" ("Chơi").
+4. Chỉ đưa trang "Rules" ("Luật") trong app. Không giải thích thêm.
+5. Người chơi hỏi luật thì ghi lại câu hỏi và lúc hỏi, rồi mới trả lời.
 
 Cách điều khiển: bấm để đánh, kéo để di chuyển, cuộn để phóng to thu nhỏ, bấm chuột phải để huỷ. Giữ chuột phải rồi kéo để xoay góc nhìn, phím T đổi giữa ba góc có sẵn. Chuột chỉ có một nút thì giữ Option hoặc Shift rồi kéo. Phím S soi đèn: áp hai bàn mới nhất của hai timeline kề nhau để thấy hàng xuyên bàn. Các phím khác ghi sẵn trên nút.
 

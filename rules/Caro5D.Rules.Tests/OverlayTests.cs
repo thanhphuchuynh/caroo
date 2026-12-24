@@ -45,12 +45,12 @@ namespace Caro5D.Rules.Tests
         {
             var state = Play(ThreeTimelines);
             var pairs = Overlay.Of(state);
-            Assert.That(Texts.Of(pairs[0]), Is.EqualTo("Soi timeline 0 và +1: X thiếu 1 quân."));
-            Assert.That(Texts.Of(pairs[1]), Is.EqualTo("Soi timeline -1 và 0: O thiếu 2 quân, mỗi bên một quân."));
-            Assert.That(Texts.Of(Overlay.Of(Play("0 0 0 0, 0 1 3 3, 0 0 1 1"))[0]), Is.EqualTo("Soi timeline 0 và +1: chưa có hàng nào sắp thành."));
+            Assert.That(Texts.Of(pairs[0]), Is.EqualTo("Timelines 0 and +1: X needs 1 more stone."));
+            Assert.That(Texts.Of(pairs[1]), Is.EqualTo("Timelines -1 and 0: O needs 2 more stones, one on each."));
+            Assert.That(Texts.Of(Overlay.Of(Play("0 0 0 0, 0 1 3 3, 0 0 1 1"))[0]), Is.EqualTo("Timelines 0 and +1: no near win."));
 
             var trick = Play(TestGame.Trick.TrimEnd(' ', ','));
-            Assert.That(Texts.Of(Overlay.Of(trick)[0]), Is.EqualTo("Soi timeline 0 và +1: X thiếu 2 quân, mỗi bên một quân."));
+            Assert.That(Texts.Of(Overlay.Of(trick)[0]), Is.EqualTo("Timelines 0 and +1: X needs 2 more stones, one on each."));
         }
 
         [Test]
@@ -60,8 +60,8 @@ namespace Caro5D.Rules.Tests
             Assert.That(state.Result, Is.EqualTo(GameResult.XWins));
             var first = Overlay.Of(state)[0];
             Assert.That((first.Lower, first.Rows.Count), Is.EqualTo((0, 0)));
-            Assert.That(Texts.Of(first), Is.EqualTo("Soi timeline 0 và +1: X thắng, 3 quân nối 2 quân."));
-            Assert.That(Texts.Of(Overlay.Of(state)[1]), Is.EqualTo("Soi timeline -1 và 0: chưa có hàng nào sắp thành."));
+            Assert.That(Texts.Of(first), Is.EqualTo("Timelines 0 and +1: X wins, 3 stones joined to 2."));
+            Assert.That(Texts.Of(Overlay.Of(state)[1]), Is.EqualTo("Timelines -1 and 0: no near win."));
         }
     }
 }

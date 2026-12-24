@@ -278,6 +278,7 @@ Phần này là chuẩn để viết code. Nếu câu chữ ở trên gây hiể
   - Quân là nét bút tay, hơi lệch nhau, không quân nào giống hệt quân nào.
   - Dải thời gian là nét bút dạ quang, không có đầu mũi tên. Chiều thời gian là dấu `>` viết tay giữa hai bàn.
   - Mặt bàn gỗ thay cho nền ô vuông. Cột "Hiện tại" là hai đường gạch đứt và một tờ giấy nhớ.
+- **Ngôn ngữ** **[Bạn chọn]**: tiếng Anh là mặc định. Màn bắt đầu có nút chọn tiếng Việt, và app nhớ lựa chọn cho lần sau. Mọi câu chữ có hai thứ tiếng đặt cạnh nhau trong `rules/Caro5D.Play/Texts.cs`.
 - **Phần xung quanh bàn cờ** **[Bạn yêu cầu]** cùng một bộ với vở ô ly:
   - Hai người chơi là hai nhãn vở, khung màu của mỗi bên. Tới lượt ai thì nhãn đó sáng và thẳng lại, nhãn kia mờ và nằm nghiêng. Năng lượng là các vòng tròn tô bút, dùng rồi thì gạch chéo, sắp dùng thì tô vàng.
   - Thanh công cụ là cây thước kẻ. Mỗi nút có hình vẽ tay và phím tắt. Cửa sổ hẹp thì bỏ phím tắt để thước luôn nằm một hàng.
