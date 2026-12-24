@@ -11,6 +11,7 @@ namespace Caro5D.Lab
 
         const string Usage =
             "play <games> <X hand> <O hand>             the bot plays itself\n" +
+            "record <seed> <X hand> <O hand>            prints one game of the bot against itself, as a saved game\n" +
             "openings <quiet> <turns> <X hand> <O hand>  looks for forced wins from the first move:\n" +
             "                                            up to <quiet> quiet moves, then a strike of up to <turns> turns\n" +
             "A hand is energy,expandCards,rotateCards, for example 6,1,1.";
@@ -31,6 +32,11 @@ namespace Caro5D.Lab
             if (args.Length == 4 && args[0] == "play" && Number(args[1], 1) is int games && Setup(args[2], args[3]) is GameSetup match)
             {
                 Console.WriteLine(Match.Summary(Match.Play(match, games, Threads)));
+                return 0;
+            }
+            if (args.Length == 4 && args[0] == "record" && Number(args[1], 0) is int seed && Setup(args[2], args[3]) is GameSetup hands)
+            {
+                Console.Write(GameRecord.Write(Match.Play(hands, seed)));
                 return 0;
             }
             if (args.Length == 5 && args[0] == "openings" && Number(args[1], 0) is int quiet && Number(args[2], 1) is int turns

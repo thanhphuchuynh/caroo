@@ -1,3 +1,5 @@
+using System;
+using System.IO;
 using System.Linq;
 using Caro5D.Lab;
 using NUnit.Framework;
@@ -58,12 +60,37 @@ namespace Caro5D.Rules.Tests
             Assert.That(Match.Summary(new[] { games[2] }), Does.Contain("cross 0% of wins"), "no win at all");
         }
 
+        [Test, NonParallelizable]
+        public void Record_PrintsAWholeGame()
+        {
+            var console = Console.Out;
+            var printed = new StringWriter();
+            Console.SetOut(printed);
+            try
+            {
+                Assert.That(Lab.Program.Main(new[] { "record", "3", "6,1,1", "5,0,1" }), Is.EqualTo(0));
+            }
+            finally
+            {
+                Console.SetOut(console);
+            }
+
+            var game = GameRecord.Read(printed.ToString());
+            Assert.That(game.Result, Is.Not.EqualTo(GameResult.InProgress));
+            Assert.That((game.Setup.O.Energy, game.Setup.O.ExpandCards, game.Setup.O.RotateCards), Is.EqualTo((5, 0, 1)));
+            Assert.That(GameRecord.Write(game), Is.EqualTo(printed.ToString()));
+        }
+
         [TestCase("")]
         [TestCase("dance")]
         [TestCase("play x")]
         [TestCase("play 0 6,1,1 6,1,1")]
         [TestCase("play 5 9,9,9 6,1,1")]
         [TestCase("play 5 6,1 6,1,1")]
+        [TestCase("record")]
+        [TestCase("record x 6,1,1 6,1,1")]
+        [TestCase("record -1 6,1,1 6,1,1")]
+        [TestCase("record 3 6,1,1 6,1")]
         [TestCase("openings 1")]
         [TestCase("openings -1 2 6,1,1 6,1,1")]
         [TestCase("openings 1 two 6,1,1 6,1,1")]

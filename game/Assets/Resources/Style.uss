@@ -1,0 +1,58 @@
+.pin {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+}
+
+.pin > Label {
+    position: absolute;
+    left: 0;
+    top: 0;
+    margin: 0;
+    padding: 0;
+    white-space: nowrap;
+}
+
+/* Above its point, starting there. */
+.timeline {
+    -unity-font-style: bold;
+    translate: 0 -100%;
+}
+
+/* Below its point, centred. */
+.number {
+    font-size: 12px;
+    color: rgb(110, 103, 92);
+    translate: -50% 0;
+}
+
+.turn, .turn-above, .turn-below {
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: rgb(60, 56, 50);
+    background-color: rgba(230, 225, 212, 0.85);
+}
+
+.turn {
+    translate: -50% -50%;
+}
+
+/* Ends at its point, so it is never over the board on the right. */
+.turn-above {
+    translate: -100% -100%;
+}
+
+.turn-below {
+    translate: -100% 0;
+}
+
+.pin > .tip {
+    font-size: 13px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    color: rgb(253, 251, 245);
+    background-color: rgba(60, 56, 50, 0.92);
+    translate: -50% -100%;
+}

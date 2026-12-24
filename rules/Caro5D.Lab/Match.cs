@@ -9,17 +9,20 @@ namespace Caro5D.Lab
     /// <summary>Lets the bot play against itself.</summary>
     static class Match
     {
+        /// <summary>The same seed plays the same game.</summary>
+        public static GameState Play(GameSetup setup, int seed)
+        {
+            var bot = new Bot(seed);
+            var state = GameState.Start(setup);
+            while (state.Result == GameResult.InProgress) state = state.TryApply(bot.Choose(state)).State;
+            return state;
+        }
+
         /// <summary>Game i uses seed i, so the result does not depend on the number of threads.</summary>
         public static GameState[] Play(GameSetup setup, int games, int threads)
         {
             var results = new GameState[games];
-            Parallel.For(0, games, new ParallelOptions { MaxDegreeOfParallelism = threads }, i =>
-            {
-                var bot = new Bot(i);
-                var state = GameState.Start(setup);
-                while (state.Result == GameResult.InProgress) state = state.TryApply(bot.Choose(state)).State;
-                results[i] = state;
-            });
+            Parallel.For(0, games, new ParallelOptions { MaxDegreeOfParallelism = threads }, i => results[i] = Play(setup, i));
             return results;
         }
 
