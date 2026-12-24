@@ -14,10 +14,16 @@ namespace Caro5D.Game
     public sealed class App : MonoBehaviour
     {
         /// <summary>The preview covers this much on the right.</summary>
-        public const float PreviewInset = 340;
+        public const float PreviewInset = 330;
 
         /// <summary>Moving the mouse this far with the button down is dragging, not clicking.</summary>
         const float DragFrom = 6;
+
+        /// <summary>
+        /// A second press at the same place within this time belongs to the first one. By then another board or the table may
+        /// be there, and a stone cannot be taken back.
+        /// </summary>
+        public const float DoubleClickSeconds = .4f;
 
         public CameraRig Rig { get; private set; } = null!;
         public TableView View { get; private set; } = null!;
@@ -25,12 +31,27 @@ namespace Caro5D.Game
         public Session Session { get; private set; } = null!;
         public bool ShowNearWins { get; private set; } = true;
 
+        /// <summary>True when nothing moves by itself, so that every frame of a check looks the same.</summary>
+        public static bool IsStill { get; private set; }
+
         string? savesFolder;
         SavedGames? saves;
         string notice = "";
 
+        /// <summary>How often in a row the player asked for the boards to play.</summary>
+        int looks;
+
+        /// <summary>With one of these down, a key belongs to the system: Cmd+H hides the app.</summary>
+        static readonly KeyCode[] modifiers =
+        {
+            KeyCode.LeftCommand, KeyCode.RightCommand, KeyCode.LeftControl, KeyCode.RightControl, KeyCode.LeftAlt, KeyCode.RightAlt,
+        };
+
         // While a mouse button is down: where it went down, and where the mouse was last.
         Vector2? pressedAt;
+        int button;
+        (float Time, Vector2 At) lastPress = (float.MinValue, default);
+        bool isSecondPress;
         Vector2 draggedTo;
         bool isDragging;
 
@@ -40,6 +61,7 @@ namespace Caro5D.Game
         IEnumerator Start()
         {
             var check = Application.isBatchMode ? gameObject.AddComponent<SelfCheck>() : null;
+            IsStill = check != null && !check.Moves;
             savesFolder = check != null ? check.SavesFolder : Path.Combine(Application.persistentDataPath, "games");
 
             // The size in the build settings and the size of the last time are in pixels. On a Retina screen, and after somebody
@@ -50,7 +72,7 @@ namespace Caro5D.Game
             QualitySettings.antiAliasing = 4;
             var lens = new GameObject("Camera").AddComponent<Camera>();
             lens.clearFlags = CameraClearFlags.SolidColor;
-            lens.backgroundColor = Palette.Background;
+            lens.backgroundColor = Palette.Desk;
 
             var settings = ScriptableObject.CreateInstance<PanelSettings>();
             settings.themeStyleSheet = Resources.Load<ThemeStyleSheet>("Theme");
@@ -59,6 +81,7 @@ namespace Caro5D.Game
             var document = new GameObject("Panel").AddComponent<UIDocument>();
             document.panelSettings = settings;
             var root = document.rootVisualElement;
+            root.EnableInClassList("still", IsStill);
             root.styleSheets.Add(Resources.Load<StyleSheet>("Style"));
 
             // The root element does not get mouse events, so one child covers all of it.
@@ -79,43 +102,52 @@ namespace Caro5D.Game
             Hud.ShowStart(check?.Game == null);
 
             while (!(Rig.PanelSize.x > 0)) yield return null;
-            ListenTo(surface);
-            Refresh();
+            ListenTo(root, surface);
+            Refresh(MotionStart.Skip);
             LookAt(DueBoards(), 0, true);
             if (check != null) yield return check.Run(this);
         }
 
-        /// <summary>How many pixels one panel point has: 2 on a Retina screen. Those have about 220 pixels per inch, others about 110.</summary>
-        static float ScreenScale() => Mathf.Max(1, Mathf.Round(Screen.dpi / 110));
+        /// <summary>How many pixels one panel point has: 2 on a Retina screen. Those have 160 pixels per inch or more, others about 110.</summary>
+        static float ScreenScale() => Screen.dpi >= 140 ? 2 : 1;
 
         public void StartGame(GameSetup setup)
         {
             Session = new Session(GameState.Start(setup));
             saves = savesFolder != null ? new SavedGames(savesFolder) : null;
             notice = "";
-            Refresh();
+            looks = 0;
+            Refresh(MotionStart.Skip);
             LookAt(DueBoards(), 0, true);
         }
 
         /// <summary>Does something to the session, then draws what changed and saves the game.</summary>
         public void Act(Action action)
         {
+            View.Finish();
             var (state, pending) = (Session.State, Session.Pending);
             action();
             notice = "";
+            looks = 0;
             var isPlayed = Session.State != state;
             if (isPlayed && saves?.Save(Session.State) == false) notice = Texts.NotSaved;
 
-            if (isPlayed || Session.Pending != pending) Refresh();
-            else Hud.Refresh(notice);
+            if (isPlayed) Refresh(pending == null ? MotionStart.Move : MotionStart.Skip);
+            else if (Session.Pending == pending) Hud.Refresh(notice);
+            else if (Session.Pending == null) Refresh(MotionStart.Skip);
+            else Refresh(pending != null && SpotOf(pending) == SpotOf(Session.Pending) ? MotionStart.Card : MotionStart.Move);
 
-            if (isPlayed) LookAfterMove();
-            else if (Session.Pending != null && Session.Pending != pending) LookAtPreview();
+            if (isPlayed) Rig.Glide(() => LookAfterMove(state, pending != null));
+            else if (Session.Pending != pending) Rig.Glide(Session.Pending != null ? (Action)LookAtPreview : LookAfterCancel);
         }
 
-        public void Refresh()
+        static string SpotOf(Pending pending) => new Move(pending.Move.Timeline, pending.Move.Board, pending.Move.Cell).ToString();
+
+        public void Refresh(MotionStart start = MotionStart.Skip)
         {
-            View.Show(Session.Shown, Session.State, ShowNearWins);
+            var old = View.Table?.Centre(1, 1).ToUnity();
+            View.Show(Session.Shown, Session.State, ShowNearWins, start);
+            if (old is Vector2 step) Rig.Stretch(View.Table!.Centre(1, 1).ToUnity() / step);
             Hud.Refresh(notice);
         }
 
@@ -125,19 +157,36 @@ namespace Caro5D.Game
             Refresh();
         }
 
-        public void ToggleTilt()
+        public void NextLook() => LookFrom((Look)(((int)Rig.Look + 1) % 3));
+
+        /// <summary>Turns the camera, and shows how the boards to play came about: some boards before them, and their neighbours.</summary>
+        public void LookFrom(Look look)
         {
-            Rig.Tilted = !Rig.Tilted;
+            const int Before = 3;
+            var due = DueBoards();
+            var boards = Session.Shown.Timelines.SelectMany(t => t.Boards.Select(b => (t.Id, b.Number)))
+                .Where(b => due.Any(d => Math.Abs(d.Timeline - b.Id) <= 1 && b.Number <= d.Board && b.Number >= d.Board - Before)).ToList();
+            Rig.Glide(() =>
+            {
+                Rig.Turn(look);
+                Frame(boards, Session.Pending != null ? PreviewInset : 0, true);
+            });
             Hud.Refresh(notice);
         }
 
-        public void LookAtDueBoards() => LookAt(DueBoards(), 0, true);
-
-        public void LookAtEverything(float rightInset)
+        /// <summary>All boards to play. Asked again, one after the other.</summary>
+        public void LookAtDueBoards()
         {
-            var (min, max) = View.Table.Bounds;
-            Rig.Frame(min.ToUnity(), max.ToUnity(), rightInset, true);
+            var due = DueBoards();
+            var one = looks % (due.Count + 1);
+            looks = due.Count > 1 ? looks + 1 : 0;
+            LookAt(one == 0 ? due : due.GetRange(one - 1, 1), 0, true);
         }
+
+        public void LookAtEverything() => LookAtEverything(0);
+
+        public void LookAtEverything(float rightInset) =>
+            LookAt(Session.Shown.Timelines.SelectMany(t => t.Boards.Select(b => (t.Id, b.Number))).ToList(), rightInset, true);
 
         /// <summary>The boards to play now, or those of the winning line.</summary>
         List<(int Timeline, int Board)> DueBoards()
@@ -149,49 +198,64 @@ namespace Caro5D.Game
             return state.Timelines.Where(t => ids.Contains(t.Id)).Select(t => (t.Id, t.Latest.Number)).ToList();
         }
 
-        void LookAfterMove()
+        /// <summary>
+        /// Moves along with the time, so the column to play stays where it was in the window. Never gets closer by itself, and
+        /// only goes further away when a board to play would be hidden.
+        /// </summary>
+        void LookAfterMove(GameState before, bool wasPreviewed)
+        {
+            var state = Session.State;
+            var due = DueBoards();
+            if (state.WinningLine != null)
+            {
+                Frame(due, 0, true);
+                return;
+            }
+            if (!(state.PresentNumber is int now)) return;
+            if (!wasPreviewed) Rig.Shift(View.Table.Centre(0, now).ToUnity() - View.Table.Centre(0, before.PresentNumber!.Value).ToUnity());
+            if (!due.All(b => IsVisible(b, 0))) Frame(due, 0, false);
+        }
+
+        /// <summary>The boards may have moved, so the ones to play may be gone from the window.</summary>
+        void LookAfterCancel()
         {
             var due = DueBoards();
-            if (Session.State.WinningLine != null) LookAt(due, 0, true);
-            else if (Session.State.ToMove != null && !due.Any(b => IsVisible(b, 0))) LookAt(due, 0, false);
+            if (!due.All(b => IsVisible(b, 0))) Frame(due, 0, false);
         }
 
-        /// <summary>Makes sure the new board can be seen next to the preview, with the boards above and below it.</summary>
+        /// <summary>Makes sure the new board can be seen next to the preview, with the board it comes from and its neighbours.</summary>
         void LookAtPreview()
         {
-            var made = new Step(Session.State, Session.Shown).Stone;
-            var board = (made.Timeline, made.Board);
-            if (IsVisible(board, PreviewInset)) return;
+            var step = new Step(Session.State, Session.Shown);
+            var made = (step.Stone.Timeline, step.Stone.Board);
+            if (IsVisible(made, PreviewInset) && IsVisible((step.Move.Timeline, step.Move.Board), PreviewInset)) return;
             var around = Session.Shown.Timelines
-                .Where(t => Math.Abs(t.Id - made.Timeline) <= 1 && t.BoardAt(made.Board) != null).Select(t => (t.Id, made.Board)).ToList();
-            LookAt(around, PreviewInset, false);
+                .Where(t => Math.Abs(t.Id - made.Timeline) <= 1 && t.BoardAt(made.Board) != null).Select(t => (t.Id, made.Board))
+                .Append((step.Move.Timeline, step.Move.Board)).ToList();
+            Frame(around, PreviewInset, false);
         }
 
-        bool IsVisible((int, int) board, float rightInset)
-        {
-            var (min, max) = BoundsOf(new[] { board });
-            return Rig.Shows(min, max, rightInset);
-        }
+        bool IsVisible((int Timeline, int Board) board, float rightInset) => Rig.Shows(View.CornersOf(board.Timeline, board.Board), rightInset);
 
-        void LookAt(IReadOnlyCollection<(int, int)> boards, float rightInset, bool mayZoomIn)
-        {
-            var (min, max) = BoundsOf(boards);
-            Rig.Frame(min, max, rightInset, mayZoomIn);
-        }
+        void LookAt(IReadOnlyCollection<(int, int)> boards, float rightInset, bool mayZoomIn) => Rig.Glide(() => Frame(boards, rightInset, mayZoomIn));
 
-        (Vector2 Min, Vector2 Max) BoundsOf(IReadOnlyCollection<(int Timeline, int Board)> boards)
-        {
-            var centres = boards.Select(b => View.Table.Centre(b.Timeline, b.Board).ToUnity()).ToList();
-            var half = Vector2.one * (View.Table.BoardSize / 2 + 1);
-            return (centres.Aggregate(Vector2.Min) - half, centres.Aggregate(Vector2.Max) + half);
-        }
+        void Frame(IReadOnlyCollection<(int Timeline, int Board)> boards, float rightInset, bool mayZoomIn) =>
+            Rig.Frame(boards.SelectMany(b => View.CornersOf(b.Timeline, b.Board)).ToList(), rightInset, mayZoomIn);
 
-        void ListenTo(VisualElement surface)
+        void ListenTo(VisualElement root, VisualElement surface)
         {
+            // Before any button gets it: a second click on "Chơi" must not play a stone on the board that was behind it.
+            root.RegisterCallback<PointerDownEvent>(e =>
+            {
+                var at = (Vector2)e.position;
+                isSecondPress = Time.unscaledTime - lastPress.Time < DoubleClickSeconds && (at - lastPress.At).magnitude < DragFrom;
+                lastPress = (Time.unscaledTime, at);
+            }, TrickleDown.TrickleDown);
             surface.RegisterCallback<PointerDownEvent>(e =>
             {
-                if (pressedAt != null) return;
+                if (pressedAt != null || isSecondPress) return;
                 pressedAt = draggedTo = e.position;
+                button = e.button;
                 isDragging = false;
                 surface.CapturePointer(e.pointerId);
             });
@@ -199,7 +263,7 @@ namespace Caro5D.Game
             {
                 if (!(pressedAt is Vector2 start))
                 {
-                    View.Hover(SpotAt(e.position));
+                    View.Hover(View.SpotAt(e.position));
                     return;
                 }
                 isDragging |= ((Vector2)e.position - start).magnitude >= DragFrom;
@@ -210,21 +274,22 @@ namespace Caro5D.Game
             });
             surface.RegisterCallback<PointerUpEvent>(e =>
             {
-                var isClick = pressedAt != null && !isDragging && e.button == 0;
+                if (e.button != button) return;
+                var isClick = pressedAt != null && !isDragging;
                 pressedAt = null;
                 surface.ReleasePointer(e.pointerId);
-                if (isClick && SpotAt(e.position) is Spot spot) Act(() => Session.Click(spot));
+                if (!isClick) return;
+                if (button == 1) Act(Session.Cancel);
+                else if (button == 0 && View.SpotAt(e.position) is Spot spot) Act(() => Session.Click(spot));
             });
             surface.RegisterCallback<PointerCaptureOutEvent>(_ => pressedAt = null);
             surface.RegisterCallback<PointerLeaveEvent>(_ => View.Hover(null));
-            surface.RegisterCallback<WheelEvent>(e => Rig.Zoom(e.mousePosition, Mathf.Clamp(Mathf.Exp(-.03f * e.delta.y), .5f, 2)));
+            surface.RegisterCallback<WheelEvent>(e => Rig.Zoom(e.mousePosition, Mathf.Clamp(Mathf.Exp(-.03f * e.delta.y), .8f, 1.25f)));
         }
-
-        Spot? SpotAt(Vector2 panelPoint) => View.Table.Hit(Rig.ToTable(panelPoint).ToTable());
 
         void Update()
         {
-            if (Hud == null) return;
+            if (Hud == null || modifiers.Any(Input.GetKey)) return;
             foreach (var key in Hud.Keys)
                 if (Input.GetKeyDown(key)) Hud.Press(key);
         }

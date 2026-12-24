@@ -1,17 +1,49 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace Caro5D.Game
 {
-    /// <summary>Flat shapes on the table, collected into one mesh. Later shapes cover earlier ones.</summary>
+    /// <summary>What lies in front of what on one board, from the back to the front.</summary>
+    public enum Sheet { Glow, Frame, Edge, Paper, Played, Grid, Band, Stone, Ring, Pointer }
+
+    /// <summary>
+    /// Flat shapes, collected into one mesh for the shader "Table". They are either on the desk, or on a board, which may
+    /// stand on the desk. On the desk later shapes cover earlier ones.
+    /// </summary>
     public sealed class Sketch
     {
-        const int RingParts = 20;
+        const int RingParts = 20, CornerParts = 4;
+
+        /// <summary>Between two sheets, just enough for the depth buffer.</summary>
+        const float SheetGap = .03f;
 
         readonly List<Vector3> vertices = new List<Vector3>();
+        readonly List<Vector4> places = new List<Vector4>();
         readonly List<Color32> colors = new List<Color32>();
         readonly List<int> triangles = new List<int>();
+
+        Vector2? board;
+        float height;
+        Func<Vector2, Vector3>? turn;
+
+        /// <summary>From here on points are on the desk, or at a height above it.</summary>
+        public Sketch OnDesk(float height)
+        {
+            (board, this.height) = (null, height);
+            return this;
+        }
+
+        /// <summary>From here on points are on the board with this middle.</summary>
+        /// <param name="turn">Moves the points of a board that is turning, also towards the viewer.</param>
+        public Sketch OnBoard(Vector2 centre, Func<Vector2, Vector3>? turn = null)
+        {
+            (board, this.turn) = (centre, turn);
+            return this;
+        }
+
+        public Sheet Sheet { get; set; }
 
         public void Square(Vector2 centre, float size, Color32 color)
         {
@@ -20,19 +52,59 @@ namespace Caro5D.Game
                 centre + new Vector2(half, half), centre + new Vector2(-half, half), color);
         }
 
+        /// <summary>A square with round corners.</summary>
+        public void Card(Vector2 centre, float size, float corner, Color32 color)
+        {
+            const int Points = 4 * (CornerParts + 1);
+            var inner = size / 2 - corner;
+            var first = vertices.Count;
+            Add(centre, color);
+            for (var i = 0; i < Points; i++)
+            {
+                var quarter = i / (CornerParts + 1);
+                var angle = (quarter + (float)(i % (CornerParts + 1)) / CornerParts) * Mathf.PI / 2;
+                var middle = new Vector2(quarter == 0 || quarter == 3 ? inner : -inner, quarter < 2 ? inner : -inner);
+                Add(centre + middle + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * corner, color);
+                triangles.Add(first);
+                triangles.Add(first + 1 + i);
+                triangles.Add(first + 1 + (i + 1) % Points);
+            }
+        }
+
         public void Line(Vector2 from, Vector2 to, float width, Color32 color)
         {
-            var along = (to - from).normalized * (width / 2);
-            var across = new Vector2(-along.y, along.x);
+            var across = Across(from, to, width);
             Quad(from - across, to - across, to + across, from + across, color);
         }
 
-        public void Ring(Vector2 centre, float radius, float width, Color32 color)
+        static Vector2 Across(Vector2 from, Vector2 to, float width) => Vector2.Perpendicular((to - from).normalized) * (width / 2);
+
+        /// <summary>
+        /// A line from a point on one board to a point on another one: two strips across each other, so that one of them is seen
+        /// however the boards stand.
+        /// </summary>
+        public void Link((Vector2 Centre, Vector2 At) from, (Vector2 Centre, Vector2 At) to, float width, Color32 color)
         {
-            var from = Vector2.right;
-            for (var i = 1; i <= RingParts; i++)
+            foreach (var across in new[] { new Vector2(width / 2, 0), new Vector2(0, width / 2) })
             {
-                var angle = i * 2 * Mathf.PI / RingParts;
+                var first = vertices.Count;
+                OnBoard(from.Centre);
+                Add(from.At - across, color);
+                Add(from.At + across, color);
+                OnBoard(to.Centre);
+                Add(to.At + across, color);
+                Add(to.At - across, color);
+                triangles.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
+            }
+        }
+
+        /// <param name="part">How much of the ring is drawn, from 0 to 1.</param>
+        public void Ring(Vector2 centre, float radius, float width, Color32 color, float part = 1)
+        {
+            var from = Vector2.up;
+            for (var i = 1; i <= RingParts * part; i++)
+            {
+                var angle = Mathf.PI / 2 + i * 2 * Mathf.PI / RingParts;
                 var to = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
                 Quad(centre + from * (radius - width), centre + to * (radius - width), centre + to * radius, centre + from * radius, color);
                 from = to;
@@ -62,7 +134,17 @@ namespace Caro5D.Game
 
         void Add(Vector2 point, Color32 color)
         {
-            vertices.Add(new Vector3(point.x, 0, point.y));
+            if (board is Vector2 centre)
+            {
+                var place = turn != null ? turn(point) : (Vector3)point;
+                vertices.Add(new Vector3(centre.x, 0, centre.y));
+                places.Add(new Vector4(place.x, place.y, place.z + (int)Sheet * SheetGap, 1));
+            }
+            else
+            {
+                vertices.Add(new Vector3(point.x, height, point.y));
+                places.Add(Vector4.zero);
+            }
             colors.Add(color);
         }
 
@@ -71,8 +153,12 @@ namespace Caro5D.Game
             mesh.Clear();
             mesh.indexFormat = IndexFormat.UInt32;
             mesh.SetVertices(vertices);
+            mesh.SetUVs(0, places);
             mesh.SetColors(colors);
             mesh.SetTriangles(triangles, 0);
+
+            // The shader moves the points, so Unity cannot tell what is in the picture.
+            mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 1e6f);
         }
     }
 }

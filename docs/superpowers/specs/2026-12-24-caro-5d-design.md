@@ -265,8 +265,14 @@ Phần này là chuẩn để viết code. Nếu câu chữ ở trên gây hiể
 ## 4. Giao diện
 
 - Chiều ngang là thời gian, chiều dọc là timeline. Mũi tên nối các bàn, chỗ tách thì rẽ nhánh. **[Bạn chọn, theo ảnh]**
-- Kéo để di chuyển, cuộn để zoom từ một bàn ra toàn cảnh. Có góc nhìn nghiêng 3D để thấy hàng xuyên bàn. **[Bạn chọn, theo ảnh]**
-- Phong cách hình ảnh riêng, không sao chép 5D Chess. Màu sắc và chất liệu chốt sau bằng hình mẫu.
+- Kéo để di chuyển, cuộn để zoom từ một bàn ra toàn cảnh. **[Bạn chọn, theo ảnh]**
+- Ba góc nhìn, đổi bằng phím T, có chuyển cảnh **[Bạn chọn, theo ảnh]**:
+  - **Thẳng:** nhìn từ trên xuống, bàn nằm trên mặt bàn.
+  - **Theo timeline:** bàn dựng đứng dọc theo thời gian, các timeline xếp lớp theo chiều sâu. Dễ thấy hàng xuyên bàn nhất.
+  - **Theo lịch sử:** bàn dựng đứng ngang dòng thời gian, xếp nối nhau như thẻ trong hộp.
+- Học từ 5D Chess **[Bạn yêu cầu]**: dải thời gian to nằm sau các bàn, cột "Hiện tại" mang màu của bên phải đánh, bàn mới trượt ra từ bàn cũ, camera trượt theo để cột "Hiện tại" đứng yên trên màn hình, ít nút.
+- Chuyển động ngắn: nước thường 0,43 giây, nhảy 0,63 giây, xoay hoặc lật thêm 0,45 giây. Bấm tiếp thì chuyển động dừng ngay, không phải chờ. Người chơi 5D Chess chê chuyển động khi nhảy quá chậm.
+- Phong cách riêng, không sao chép 5D Chess: giấy ô ly trên mặt bàn tối, bút đỏ cho X và bút xanh cho O. Đang là đề xuất, chốt sau khi bạn xem.
 
 ```
  X tới lượt   X: năng lượng 3/6, mở rộng 1, xoay 0   O: năng lượng 6/6, mở rộng 0, xoay 1
@@ -310,7 +316,7 @@ Mỗi giai đoạn có kế hoạch riêng. Chỉ sang giai đoạn sau khi giai
 1. **Bản chơi thử**, gồm ba bước theo thứ tự:
    - **1a. Bộ luật.** Đủ luật ở mục 3, lưu và chạy lại ván. Chưa có giao diện. Đạt khi qua hết kiểm thử ở mục 7.
    - **1b. Dò lỗ hổng.** Máy đánh ngẫu nhiên để bắt lỗi luật. Máy đánh có chiến thuật: biết chặn, tìm hàng 4, tìm hàng xuyên bàn, dùng năng lượng và cả hai loại thẻ. Máy dò nước thắng chắc, tính cả nước nhảy của O. Đạt khi không còn thấy đòn thắng chắc quá sớm. Nếu thấy thì sửa luật trước khi làm giao diện.
-   - **1c. Giao diện chơi thử.** Phần bắt buộc ở mục 4, hình khối đơn giản, 2 người chung máy, chạy trên macOS. Chưa làm hiệu ứng hay chuyển cảnh. Có một trang luật ngắn. Trước ván chỉnh được năng lượng và số thẻ của từng bên, để người mới chơi ván đầu không có thẻ, và để so ván có thẻ xoay với ván không có.
+   - **1c. Giao diện chơi thử.** Phần bắt buộc ở mục 4, hình khối đơn giản, 2 người chung máy, chạy trên macOS. Có chuyển động cho nước đi và góc nhìn, thêm sau lần chơi thử đầu tiên vì khó nhìn và khó điều khiển. Có một trang luật ngắn. Trước ván chỉnh được năng lượng và số thẻ của từng bên, để người mới chơi ván đầu không có thẻ, và để so ván có thẻ xoay với ván không có.
      - Đã làm, ngày 2026-12-24: app ở `game/`, phần quy tắc hiển thị ở `rules/Caro5D.Play`. `game/check.sh` đánh lại ba ván mẫu bằng chuột giả lập, ở nhiều cỡ cửa sổ, và so với file ván. Cách tổ chức chơi thử nằm ở `docs/playtest/huong-dan.md`.
      - Chưa làm: chơi thử với người thật.
    - Cho người khác chơi thử và hỏi: ván dài bao lâu, có hiểu vì sao mình thắng hoặc thua không, có học được đòn mới không, có muốn chơi lại ngay không. Đạt khi người mới chơi trọn một ván mà không cần hỏi luật giữa chừng, và phần lớn muốn chơi lại. Chưa đạt thì sửa luật, chưa sang giai đoạn 2.

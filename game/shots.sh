@@ -22,21 +22,27 @@ shot() {
 
 shot trick trick &
 shot cards cards -frame "-1 21 2 24" &
-shot cards-tilted cards -tilt -frame "-1 21 2 24" &
-wait
 shot cross-win cross -frame "0 14 1 17" &
+wait
+shot timelines trick -look timelines &
+shot history cards -moves 36 -look history &
+shot cross-win-in-depth cross -look timelines &
+wait
 shot jump-with-rotation before-jump -preview "0 4 0 2 rot90" &
 shot two-sizes cross -moves 20 -frame "0 9 1 14" &
-wait
 shot not-a-line not-a-line -hover "0 5 2 0" &
-shot start - &
 wait
+shot start - &
 shot rules - -rules &
 shot price before-jump -hover "0 2 1 -2" &
-shot rotation-locked before-jump -moves 8 -preview "0 5 2 2" &
 wait
+shot rotation-locked before-jump -moves 8 -preview "0 5 2 2 expand" &
 shot no-near-wins trick -plain &
-shot small-window before-jump -size 900x600 -preview "0 4 0 2 expand" &
+shot small-window before-jump -size 900x640 -preview "0 4 0 2 expand" &
+wait
+# A jump and a flip, stopped on the way.
+shot moving-1 before-jump -look timelines -preview "0 4 0 2 flipv" -freeze .3 &
+shot moving-2 before-jump -look timelines -preview "0 4 0 2 flipv" -freeze .75 &
 shot long long -moves 202 -time &
 wait
 grep -h "boards:" "$out/long.out" "$out/long.log" | sort -u

@@ -37,42 +37,6 @@ namespace Caro5D.Rules.Tests
         static IEnumerable<(int Timeline, Board Board)> Boards(GameState state) =>
             state.Timelines.SelectMany(t => t.Boards.Select(b => (t.Id, b)));
 
-        [Test]
-        public void EveryCell_IsHitWhereItIsDrawn()
-        {
-            foreach (var state in Games.Value)
-            {
-                var table = new Table(state);
-                foreach (var (timeline, board) in Boards(state))
-                    for (var y = -board.Radius; y <= board.Radius; y++)
-                        for (var x = -board.Radius; x <= board.Radius; x++)
-                        {
-                            var spot = new Spot(timeline, board.Number, new Cell(x, y));
-                            var at = table.At(spot);
-                            foreach (var off in new[] { Vector2.Zero, new Vector2(.49f, .49f), new Vector2(-.49f, .49f), new Vector2(.49f, -.49f), new Vector2(-.49f, -.49f) })
-                                if (!spot.Equals(table.Hit(at + off))) Assert.Fail($"{spot} is drawn at {at}, but {at + off} hits {table.Hit(at + off)}");
-                            if (table.BoardAt(at) != (timeline, board.Number)) Assert.Fail($"{spot} is on {table.BoardAt(at)}");
-                        }
-            }
-        }
-
-        [Test]
-        public void BetweenBoards_IsNothing()
-        {
-            var table = new Table(Trick);
-            var half = table.BoardSize / 2;
-            foreach (var (timeline, board) in Boards(Trick))
-                foreach (var direction in new[] { Vector2.UnitX, -Vector2.UnitX, Vector2.UnitY, -Vector2.UnitY })
-                {
-                    var outside = table.Centre(timeline, board.Number) + direction * (half + .1f);
-                    Assert.That(table.Hit(outside), Is.Null);
-                    Assert.That(table.BoardAt(outside), Is.Null);
-                }
-            Assert.That(table.Hit(table.Centre(0, 9)), Is.Null, "no such board");
-            Assert.That(table.Hit(table.Centre(5, 0)), Is.Null, "no such timeline");
-            Assert.That(table.Hit(table.Centre(1, 2)), Is.Null, "the timeline starts later");
-        }
-
         /// <summary>Half the side of a board.</summary>
         static float Half(Board board) => board.Radius + .5f;
 

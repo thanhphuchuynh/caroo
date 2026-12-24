@@ -17,7 +17,7 @@ Dành cho người tổ chức buổi chơi thử. Người chơi chỉ cần đ
 3. Chỉ đưa trang "Luật" trong app. Không giải thích thêm.
 4. Người chơi hỏi luật thì ghi lại câu hỏi và lúc hỏi, rồi mới trả lời.
 
-Cách điều khiển: bấm để đánh, kéo để di chuyển, cuộn để phóng to thu nhỏ. Các phím ghi sẵn trên nút.
+Cách điều khiển: bấm để đánh, kéo để di chuyển, cuộn để phóng to thu nhỏ, chuột phải để huỷ. Phím T đổi giữa ba góc nhìn. Các phím khác ghi sẵn trên nút.
 
 ## Hỏi sau mỗi ván
 

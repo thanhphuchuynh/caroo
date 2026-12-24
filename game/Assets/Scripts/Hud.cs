@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 
 namespace Caro5D.Game
 {
-    /// <summary>Everything around the table: whose turn it is, the buttons, the preview, the rules and the start screen.</summary>
+    /// <summary>Everything around the table: the two players, the turn, the preview, the buttons, the rules and the start screen.</summary>
     public sealed class Hud
     {
         /// <summary>What one player starts with, on the start screen.</summary>
@@ -18,16 +18,12 @@ namespace Caro5D.Game
             readonly Toggle expand = new Toggle(Texts.ExpandCard) { focusable = false };
             readonly Toggle rotate = new Toggle(Texts.RotateCard) { focusable = false };
 
-            public VisualElement Element { get; }
+            public VisualElement Element { get; } = new VisualElement();
 
             public HandChoice(Side side)
             {
-                Element = new VisualElement();
-                Element.AddToClassList("hand");
-                var name = new Label($"{side}");
-                name.AddToClassList("big");
-                name.AddToClassList(side == Side.X ? "x" : "o");
-                Element.Add(name);
+                Element.AddToClassList("choice");
+                Text(Element, $"{side}", "big").AddToClassList(ClassOf(side));
                 energy.RegisterValueChangedCallback(_ => energy.label = $"{Texts.Energy}: {energy.value}");
                 Element.Add(energy);
                 Element.Add(expand);
@@ -48,44 +44,98 @@ namespace Caro5D.Game
             public void TakeCards() => expand.value = rotate.value = false;
         }
 
+        /// <summary>What one player has left: a dot for each energy, and the two cards, which are buttons.</summary>
+        sealed class Hand
+        {
+            readonly Side side;
+            readonly VisualElement box, dots;
+            readonly Label energy;
+            readonly Button expand, rotate;
+
+            public Hand(VisualElement parent, Side side, App app)
+            {
+                this.side = side;
+                box = Box(parent, $"hand-{side}", "box");
+                box.AddToClassList("hand");
+                var top = Box(box, "top", "row");
+                Text(top, $"{side}", "glyph").AddToClassList(ClassOf(side));
+                var right = Box(top, "energy", "energy");
+                energy = Text(right, "", "small");
+                dots = Box(right, "dots", "row");
+                var cards = Box(box, "cards", "row");
+                expand = Button(cards, $"expand-{side}", Texts.Expand, () => app.Act(() => app.Session.Want(Card.Expand)), "card");
+                rotate = Button(cards, $"rotate-{side}", Texts.Rotate, () => app.Act(() => app.Session.Want(Card.Rotate90)), "card");
+            }
+
+            public void Refresh(Session session)
+            {
+                var state = session.State;
+                var setup = side == Side.X ? state.Setup.X : state.Setup.O;
+                var isMoving = state.ToMove == side;
+                box.EnableInClassList("moving", isMoving);
+
+                energy.text = $"{Texts.Energy} {state.Energy(side)}/{setup.Energy}";
+                var left = state.Energy(side);
+                var after = session.Pending != null && isMoving ? session.Shown.Energy(side) : left;
+                dots.Clear();
+                for (var i = 0; i < setup.Energy; i++)
+                    Box(dots, "", "dot").AddToClassList(i < after ? ClassOf(side) + "-dot" : i < left ? "spent" : "none");
+
+                var card = isMoving ? session.Pending?.Move.Card ?? session.Wants : Card.None;
+                Refresh(expand, setup.ExpandCards, isMoving, state.ExpandCards(side), card == Card.Expand);
+                Refresh(rotate, setup.RotateCards, isMoving, state.RotateCards(side), card.IsRotation());
+            }
+
+            static void Refresh(Button button, int atStart, bool isMoving, int left, bool isTaken)
+            {
+                Show(button, atStart > 0);
+                button.SetEnabled(isMoving && left > 0);
+                button.EnableInClassList("used", left == 0);
+                button.EnableInClassList("on", isTaken);
+            }
+        }
+
         readonly App app;
         readonly HandChoice x = new HandChoice(Side.X), o = new HandChoice(Side.O);
-        readonly VisualElement start, rules, leave, preview, banner;
-        readonly Label status, handX, handO, message, winner;
-        readonly Button useCard, nearWins, tilt;
+        readonly Hand[] hands;
+        readonly VisualElement game, turn, preview, start, rules, leave;
+        readonly Label status, todo, message;
+        readonly Button nearWins, look, again;
         readonly Dictionary<KeyCode, Action> keys;
 
         public Hud(VisualElement root, App app)
         {
             this.app = app;
 
-            var box = Box(root, "status", "box");
-            status = Text(box, "", "big");
-            handX = Text(box, "", "x");
-            handO = Text(box, "", "o");
+            game = Box(root, "game", "cover");
+            game.pickingMode = PickingMode.Ignore;
+            hands = new[] { new Hand(game, Side.X, app), new Hand(game, Side.O, app) };
 
-            var bar = Box(root, "bar", "box");
-            message = Text(bar, "", "message");
-            message.name = "message";
-            var buttons = Box(bar, "buttons", "row");
-            useCard = Button(buttons, "use-card", Texts.UseCard, ToggleCard);
-            nearWins = Button(buttons, "near-wins", Texts.MarkNearWins, app.ToggleNearWins);
-            tilt = Button(buttons, "tilt", Texts.Tilt, app.ToggleTilt);
-            Button(buttons, "due", Texts.BoardsToPlay, app.LookAtDueBoards);
-            Button(buttons, "show-rules", Texts.ShowRules, () => Show(rules!, true));
-            Button(buttons, "new-game", Texts.NewGame, AskNewGame);
+            var middle = Box(game, "middle", "column");
+            middle.pickingMode = PickingMode.Ignore;
+            turn = Box(middle, "turn", "column");
+            status = Text(turn, "", "big");
+            todo = Text(turn, "", "small");
+            again = Button(turn, "again", Texts.NewGame, () => ShowStart(true));
+            message = Text(middle, "", "message");
 
-            preview = Box(root, "preview", "box");
-            banner = Box(root, "banner", "box");
-            winner = Text(banner, "", "big");
-            Button(banner, "again", Texts.NewGame, () => Show(start!, true), "main");
+            var tools = Box(game, "tools", "row");
+            tools.pickingMode = PickingMode.Ignore;
+            Button(tools, "due", Texts.BoardsToPlay, app.LookAtDueBoards);
+            Button(tools, "everything", Texts.Everything, app.LookAtEverything);
+            look = Button(tools, "look", Texts.NextLook, app.NextLook);
+            nearWins = Button(tools, "near-wins", Texts.MarkNearWins, app.ToggleNearWins);
+            Button(tools, "show-rules", Texts.ShowRules, ShowRules);
+            Button(tools, "new-game", Texts.NewGame, AskNewGame);
+
+            preview = Box(game, "preview", "box");
 
             start = Overlay(root, "start");
             var card = start.Q("card");
-            Text(card, Texts.Title, "big");
-            var hands = Box(card, "hands", "row");
-            hands.Add(x.Element);
-            hands.Add(o.Element);
+            Text(card, Texts.Title, "title");
+            var choices = Box(card, "choices", "row");
+            choices.Add(x.Element);
+            choices.Add(o.Element);
             var sets = Box(card, "sets", "row");
             Button(sets, "first-game", Texts.FirstGame, () =>
             {
@@ -95,7 +145,7 @@ namespace Caro5D.Game
             Button(sets, "full-game", Texts.FullGame, () => Choose(GameSetup.Default));
             var go = Box(card, "go", "row");
             Button(go, "play", Texts.Play, Play, "main");
-            Button(go, "start-rules", Texts.ShowRules, () => Show(rules!, true));
+            Button(go, "start-rules", Texts.ShowRules, ShowRules);
             Choose(GameSetup.Default);
 
             leave = Overlay(root, "leave");
@@ -104,7 +154,7 @@ namespace Caro5D.Game
             Button(answers, "leave-game", Texts.NewGame, () =>
             {
                 Show(leave!, false);
-                Show(start, true);
+                ShowStart(true);
             }, "main");
             Button(answers, "keep-playing", Texts.KeepPlaying, () => Show(leave!, false));
 
@@ -120,16 +170,22 @@ namespace Caro5D.Game
 
             keys = new Dictionary<KeyCode, Action>
             {
-                [KeyCode.C] = ToggleCard,
-                [KeyCode.H] = app.ToggleNearWins,
-                [KeyCode.T] = app.ToggleTilt,
+                [KeyCode.Alpha1] = () => TakeCard(Card.Expand),
+                [KeyCode.Keypad1] = () => TakeCard(Card.Expand),
+                [KeyCode.Alpha2] = () => TakeCard(Card.Rotate90),
+                [KeyCode.Keypad2] = () => TakeCard(Card.Rotate90),
                 [KeyCode.Space] = app.LookAtDueBoards,
-                [KeyCode.L] = () => Show(rules, true),
+                [KeyCode.F] = app.LookAtEverything,
+                [KeyCode.T] = app.NextLook,
+                [KeyCode.H] = app.ToggleNearWins,
+                [KeyCode.L] = ShowRules,
                 [KeyCode.Return] = () => app.Act(app.Session.Confirm),
                 [KeyCode.KeypadEnter] = () => app.Act(app.Session.Confirm),
                 [KeyCode.Escape] = () => app.Act(app.Session.Cancel),
             };
         }
+
+        static string ClassOf(Side side) => side == Side.X ? "x" : "o";
 
         static VisualElement Box(VisualElement parent, string name, string style)
         {
@@ -141,7 +197,7 @@ namespace Caro5D.Game
 
         static Label Text(VisualElement parent, string text, string style)
         {
-            var label = new Label(text);
+            var label = new Label(text) { pickingMode = PickingMode.Ignore };
             label.AddToClassList(style);
             parent.Add(label);
             return label;
@@ -159,7 +215,8 @@ namespace Caro5D.Game
         /// <summary>A card in the middle. The rest of the window is covered, so nothing behind it can be clicked.</summary>
         static VisualElement Overlay(VisualElement root, string name)
         {
-            var overlay = Box(root, name, "overlay");
+            var overlay = Box(root, name, "cover");
+            overlay.AddToClassList("overlay");
             Box(overlay, "card", "box");
             return overlay;
         }
@@ -167,7 +224,12 @@ namespace Caro5D.Game
         static void Show(VisualElement element, bool visible) => element.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
         static bool IsShown(VisualElement element) => element.style.display != DisplayStyle.None;
 
-        public void ShowStart(bool visible) => Show(start, visible);
+        public void ShowStart(bool visible)
+        {
+            Show(start, visible);
+            Show(game, !visible);
+        }
+
         public void ShowRules() => Show(rules, true);
 
         /// <summary>Sets the start screen.</summary>
@@ -179,17 +241,24 @@ namespace Caro5D.Game
 
         void Play()
         {
-            Show(start, false);
+            ShowStart(false);
             app.StartGame(new GameSetup(x.Value, o.Value));
         }
 
         void AskNewGame()
         {
             var state = app.Session.State;
-            Show(state.Result == GameResult.InProgress && state.History.Count > 0 ? leave : start, true);
+            if (state.Result == GameResult.InProgress && state.History.Count > 0) Show(leave, true);
+            else ShowStart(true);
         }
 
-        void ToggleCard() => app.Act(() => app.Session.WantsCard = !app.Session.WantsCard);
+        /// <summary>The same as the button of the side to move, which cannot be pressed without a card.</summary>
+        void TakeCard(Card card)
+        {
+            var state = app.Session.State;
+            if (state.ToMove is Side side && (card == Card.Expand ? state.ExpandCards(side) : state.RotateCards(side)) > 0)
+                app.Act(() => app.Session.Want(card));
+        }
 
         public void Press(KeyCode key)
         {
@@ -213,23 +282,21 @@ namespace Caro5D.Game
         {
             var session = app.Session;
             var state = session.State;
+            foreach (var hand in hands) hand.Refresh(session);
+
+            var side = state.ToMove ?? state.WinningLine?.Side;
             status.text = Texts.Status(state);
-            status.EnableInClassList("x", (state.ToMove ?? state.WinningLine?.Side) == Side.X);
-            status.EnableInClassList("o", (state.ToMove ?? state.WinningLine?.Side) == Side.O);
-            handX.text = Texts.Hand(state, Side.X);
-            handO.text = Texts.Hand(state, Side.O);
+            todo.text = Texts.Todo(state);
+            Show(todo, todo.text != "");
+            Show(again, state.Result != GameResult.InProgress);
+            turn.EnableInClassList("x", side == Side.X);
+            turn.EnableInClassList("o", side == Side.O);
 
-            message.text = string.Join(" ", new[] { session.Message, notice }.Where(t => t != ""));
+            var help = session.Wants != Card.None && session.Pending == null && session.Message == "" ? Texts.ClickACell : "";
+            message.text = string.Join(" ", new[] { session.Message, notice, help }.Where(t => t != ""));
             Show(message, message.text != "");
-            useCard.EnableInClassList("on", session.WantsCard);
-            useCard.SetEnabled(state.ToMove is Side side && state.ExpandCards(side) + state.RotateCards(side) > 0);
             nearWins.EnableInClassList("on", app.ShowNearWins);
-            tilt.EnableInClassList("on", app.Rig.Tilted);
-
-            Show(banner, state.Result != GameResult.InProgress);
-            winner.text = Texts.Status(state);
-            winner.EnableInClassList("x", state.WinningLine?.Side == Side.X);
-            winner.EnableInClassList("o", state.WinningLine?.Side == Side.O);
+            look.EnableInClassList("on", app.Rig.Look != Look.Straight);
 
             Show(preview, session.Pending != null);
             preview.Clear();
@@ -241,14 +308,15 @@ namespace Caro5D.Game
             Text(preview, Texts.PreviewTitle, "big");
             foreach (var line in Texts.Preview(state, pending)) Text(preview, line, "line");
 
-            var cards = new ScrollView { focusable = false };
-            preview.Add(cards);
+            var cards = Box(preview, "choices", "row");
             foreach (var (card, error) in pending.Choices)
             {
-                var button = Button(cards, $"card-{card}", Texts.Choice(card, error, state, pending.Move), () => app.Act(() => app.Session.ChooseCard(card)), "choice");
+                var button = Button(cards, $"card-{card}", Texts.Of(card), () => app.Act(() => app.Session.ChooseCard(card)),
+                    card >= Card.Rotate90 && card <= Card.Rotate270 ? "third" : "option");
                 button.SetEnabled(error == MoveError.None);
                 button.EnableInClassList("on", card == pending.Move.Card);
             }
+            foreach (var line in Texts.Locked(state, pending)) Text(preview, line, "small");
 
             var answers = Box(preview, "answers", "row");
             Button(answers, "confirm", Texts.Confirm, () => app.Act(app.Session.Confirm), "main");

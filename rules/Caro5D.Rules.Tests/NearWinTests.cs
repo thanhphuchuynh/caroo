@@ -65,7 +65,7 @@ namespace Caro5D.Rules.Tests
         }
 
         /// <summary>Every position of 60 games: the bot plays the even ones, the odd ones are random.</summary>
-        static readonly Lazy<GameState[]> Positions = new Lazy<GameState[]>(() =>
+        internal static readonly Lazy<GameState[]> Positions = new Lazy<GameState[]>(() =>
             ParallelEnumerable.Range(0, 60).SelectMany(PositionsOfGame).ToArray());
 
         static IEnumerable<GameState> PositionsOfGame(int seed)
@@ -139,6 +139,46 @@ namespace Caro5D.Rules.Tests
             });
             Assert.That(now, Is.GreaterThan(20));
             Assert.That(byJumping, Is.GreaterThan(5));
+        }
+
+        /// <summary>The lab looks only at the latest boards, so here every free cell of the old ones is tried.</summary>
+        [Test]
+        public void NearWins_OnOldBoards_AreAllThereForBothSides()
+        {
+            int ofTheOther = 0, withTheLastEnergy = 0;
+            Parallel.ForEach(Positions.Value, state =>
+            {
+                foreach (var side in new[] { Side.X, Side.O })
+                {
+                    var expected = new List<string>();
+                    foreach (var timeline in state.Timelines)
+                        foreach (var board in timeline.Boards.Where(b => b != timeline.Latest && GameState.MoverOf(b.Number) == side))
+                        {
+                            var cost = state.JumpCost(timeline.Id, board.Number);
+                            if (cost > state.Energy(side)) continue;
+                            for (var x = -board.Radius; x <= board.Radius; x++)
+                                for (var y = -board.Radius; y <= board.Radius; y++)
+                                {
+                                    if (board[new Cell(x, y)] != null || !MakesFive(board, x, y, side)) continue;
+                                    expected.Add(Name(new Spot(timeline.Id, board.Number, new Cell(x, y))));
+                                    if (side != state.ToMove) Interlocked.Increment(ref ofTheOther);
+                                    if (cost == state.Energy(side)) Interlocked.Increment(ref withTheLastEnergy);
+                                }
+                        }
+                    var actual = NearWins.Of(state, side).Select(n => n.Missing[0])
+                        .Where(m => m.Board != TestGame.Timeline(state, m.Timeline).Latest.Number).Select(Name).Distinct();
+                    if (!actual.OrderBy(n => n).SequenceEqual(expected.OrderBy(n => n)))
+                        Assert.Fail($"{side}: found {string.Join(" ", actual)}, but these win: {string.Join(" ", expected)}\n{GameRecord.Write(state)}");
+                }
+            });
+            Assert.That(ofTheOther, Is.GreaterThan(20));
+            Assert.That(withTheLastEnergy, Is.GreaterThan(3));
+
+            static bool MakesFive(Board board, int x, int y, Side side) => new[] { (1, 0), (0, 1), (1, 1), (1, -1) }.Any(d =>
+            {
+                int Count(int sign) => Enumerable.Range(1, 4).TakeWhile(i => board[new Cell(x + sign * i * d.Item1, y + sign * i * d.Item2)]?.Side == side).Count();
+                return Count(1) + Count(-1) >= 4;
+            });
         }
 
         [Test]

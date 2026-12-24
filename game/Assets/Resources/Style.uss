@@ -16,35 +16,45 @@
 }
 
 /* Above its point, starting there. */
-.timeline {
+.pin > .timeline {
     -unity-font-style: bold;
     translate: 0 -100%;
 }
 
+/* Above its point, centred. */
+.pin > .present {
+    font-size: 16px;
+    -unity-font-style: bold;
+    letter-spacing: 3px;
+    translate: -50% -100%;
+}
+
 /* Below its point, centred. */
-.number {
-    font-size: 12px;
-    color: rgb(110, 103, 92);
+.pin > .number {
+    font-size: 13px;
+    color: rgb(188, 198, 218);
     translate: -50% 0;
 }
 
-.turn, .turn-above, .turn-below {
-    font-size: 12px;
+.pin > .turn, .pin > .turn-above, .pin > .turn-below {
+    font-size: 13px;
+    padding: 1px 6px;
+    border-radius: 4px;
     -unity-font-style: bold;
-    color: rgb(60, 56, 50);
-    background-color: rgba(230, 225, 212, 0.85);
+    color: rgb(40, 34, 14);
+    background-color: rgb(246, 206, 110);
 }
 
-.turn {
+.pin > .turn {
     translate: -50% -50%;
 }
 
 /* Ends at its point, so it is never over the board on the right. */
-.turn-above {
+.pin > .turn-above {
     translate: -100% -100%;
 }
 
-.turn-below {
+.pin > .turn-below {
     translate: -100% 0;
 }
 
@@ -52,156 +62,282 @@
     font-size: 13px;
     padding: 3px 8px;
     border-radius: 4px;
-    color: rgb(253, 251, 245);
-    background-color: rgba(60, 56, 50, 0.92);
+    color: rgb(253, 251, 244);
+    background-color: rgba(20, 24, 36, 0.95);
     translate: -50% -100%;
 }
 
 
-/* The boxes around the table. */
-.box {
-    position: absolute;
-    padding: 10px 14px;
-    border-radius: 8px;
-    background-color: rgba(253, 251, 245, 0.95);
-    border-width: 1px;
-    border-color: rgb(208, 200, 184);
-}
-
-.box Label {
-    margin: 0;
-    padding: 0;
-    font-size: 14px;
-    color: rgb(60, 56, 50);
-    white-space: normal;
-}
-
-.box .big {
-    font-size: 22px;
-    -unity-font-style: bold;
-    margin-bottom: 4px;
-}
-
-.box .x {
-    color: rgb(196, 62, 44);
-}
-
-.box .o {
-    color: rgb(32, 92, 170);
-}
-
-.row {
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: center;
-}
-
-.box Button {
-    margin: 3px;
-    padding: 7px 12px;
-    font-size: 14px;
-    color: rgb(60, 56, 50);
-    background-color: rgb(240, 235, 224);
-    border-width: 1px;
-    border-color: rgb(188, 180, 164);
-    border-radius: 6px;
-}
-
-.box Button:hover:enabled {
-    background-color: rgb(226, 219, 203);
-}
-
-.box Button.on {
-    background-color: rgb(250, 219, 150);
-    border-color: rgb(200, 140, 20);
-}
-
-.box Button.main {
-    color: rgb(253, 251, 245);
-    background-color: rgb(60, 56, 50);
-    border-color: rgb(60, 56, 50);
-}
-
-.box Button.main:hover:enabled {
-    background-color: rgb(96, 90, 80);
-}
-
-.box Button:disabled {
-    opacity: 1;
-    color: rgb(140, 132, 118);
-    background-color: rgb(248, 245, 237);
-    border-color: rgb(222, 215, 200);
-}
-
-#status {
-    left: 14px;
-    top: 14px;
-}
-
-#bar {
-    left: 14px;
-    right: 14px;
-    bottom: 12px;
-    padding: 4px 8px;
-}
-
-#bar .message {
-    align-self: center;
-    margin: 4px 0;
-    font-size: 15px;
-    -unity-font-style: bold;
-}
-
-#banner {
-    top: 14px;
-    left: 50%;
-    translate: -50% 0;
-    align-items: center;
-}
-
-#preview {
-    right: 14px;
-    top: 14px;
-    bottom: 80px;
-    width: 312px;
-}
-
-#preview .line {
-    margin-bottom: 4px;
-}
-
-#preview ScrollView {
-    flex-shrink: 1;
-    margin: 6px 0;
-}
-
-#preview .choice {
-    padding: 5px 10px;
-    -unity-text-align: middle-left;
-    white-space: normal;
-}
-
-#preview .answers {
-    flex-shrink: 0;
-}
-
-/* A card in the middle, and nothing behind it can be clicked. */
-.overlay {
+/* Covers the window. */
+.cover {
     position: absolute;
     left: 0;
     right: 0;
     top: 0;
     bottom: 0;
+}
+
+.row {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.column {
+    align-items: center;
+}
+
+/* Paper on the desk. */
+.box {
+    position: absolute;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background-color: rgb(253, 251, 244);
+    border-width: 0 0 4px 0;
+    border-color: rgb(196, 188, 170);
+}
+
+.cover Label {
+    margin: 0;
+    padding: 0;
+    font-size: 14px;
+    color: rgb(44, 48, 60);
+    white-space: normal;
+}
+
+.cover .big {
+    font-size: 21px;
+    -unity-font-style: bold;
+}
+
+.cover .title {
+    font-size: 34px;
+    -unity-font-style: bold;
+    margin-bottom: 8px;
+}
+
+.cover .small {
+    font-size: 12px;
+    color: rgb(92, 98, 114);
+}
+
+.cover Label.x {
+    color: rgb(212, 54, 42);
+}
+
+.cover Label.o {
+    color: rgb(26, 92, 196);
+}
+
+Button {
+    margin: 3px;
+    padding: 7px 12px;
+    font-size: 13px;
+    color: rgb(44, 48, 60);
+    background-color: rgb(238, 233, 220);
+    border-width: 0 0 3px 0;
+    border-color: rgb(196, 188, 170);
+    border-radius: 8px;
+    transition-property: background-color, translate;
+    transition-duration: 0.1s;
+}
+
+Button:hover:enabled {
+    background-color: rgb(255, 246, 216);
+    translate: 0 -1px;
+}
+
+Button:active:enabled {
+    translate: 0 2px;
+}
+
+Button.on {
+    background-color: rgb(250, 212, 116);
+    border-color: rgb(190, 134, 20);
+}
+
+Button.main {
+    color: rgb(253, 251, 244);
+    background-color: rgb(44, 128, 84);
+    border-color: rgb(24, 84, 54);
+    -unity-font-style: bold;
+}
+
+Button.main:hover:enabled {
+    background-color: rgb(54, 150, 98);
+}
+
+Button:disabled {
+    opacity: 0.45;
+}
+
+/* The two players. The one to move is bright and stands out. */
+.hand {
+    top: 14px;
+    width: 232px;
+    opacity: 0.72;
+    border-width: 3px;
+    border-color: rgba(0, 0, 0, 0);
+    transition-property: opacity;
+    transition-duration: 0.2s;
+}
+
+.hand.moving {
+    opacity: 1;
+}
+
+.still .hand, .still Button {
+    transition-duration: 0s;
+}
+
+#hand-X {
+    left: 14px;
+}
+
+#hand-O {
+    right: 14px;
+}
+
+#hand-X.moving {
+    border-color: rgb(212, 54, 42);
+}
+
+#hand-O.moving {
+    border-color: rgb(26, 92, 196);
+}
+
+.cover .glyph {
+    font-size: 34px;
+    -unity-font-style: bold;
+    width: 40px;
+}
+
+.energy {
+    flex-grow: 1;
+    justify-content: center;
+}
+
+.dot {
+    width: 12px;
+    height: 12px;
+    margin: 3px 3px 0 0;
+    border-radius: 6px;
+    background-color: rgb(204, 198, 182);
+}
+
+.x-dot {
+    background-color: rgb(212, 54, 42);
+}
+
+.o-dot {
+    background-color: rgb(26, 92, 196);
+}
+
+.spent {
+    background-color: rgb(246, 184, 44);
+}
+
+.hand .card {
+    flex-grow: 1;
+    margin: 6px 3px 0 0;
+    padding: 8px 4px;
+}
+
+.used {
+    -unity-font-style: italic;
+}
+
+/* Whose turn it is, and what the game has to say. */
+#middle {
+    position: absolute;
+    top: 14px;
+    left: 260px;
+    right: 260px;
+}
+
+#turn {
+    padding: 8px 22px;
+    border-radius: 22px;
+    background-color: rgb(92, 98, 114);
+}
+
+#turn Label {
+    color: rgb(255, 255, 255);
+}
+
+#turn.x {
+    background-color: rgb(212, 54, 42);
+}
+
+#turn.o {
+    background-color: rgb(26, 92, 196);
+}
+
+.cover .message {
+    margin-top: 8px;
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-size: 15px;
+    color: rgb(40, 34, 14);
+    background-color: rgb(250, 212, 116);
+    -unity-text-align: middle-center;
+}
+
+#tools {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 12px;
+    justify-content: center;
+}
+
+#preview {
+    right: 14px;
+    top: 146px;
+    width: 304px;
+}
+
+#preview .big {
+    margin-bottom: 4px;
+}
+
+#preview .line {
+    margin-bottom: 3px;
+}
+
+#preview #choices {
+    margin: 6px 0 2px 0;
+}
+
+#preview .option {
+    width: 46%;
+    flex-grow: 1;
+    padding: 5px 4px;
+}
+
+#preview .third {
+    width: 29%;
+    flex-grow: 1;
+    padding: 5px 2px;
+}
+
+#preview .answers, #answers {
+    margin-top: 8px;
+}
+
+#answers Button {
+    flex-grow: 1;
+}
+
+.overlay {
     align-items: center;
     justify-content: center;
-    background-color: rgba(60, 56, 50, 0.45);
+    background-color: rgba(20, 24, 36, 0.6);
 }
 
 #card {
     position: relative;
-    background-color: rgb(253, 251, 245);
     max-width: 640px;
-    max-height: 90%;
+    max-height: 92%;
     padding: 20px 26px;
     align-items: center;
 }
@@ -211,12 +347,12 @@
     margin: 10px 0;
 }
 
-#card .hand {
+#card .choice {
     width: 250px;
     margin: 6px 14px;
 }
 
-#card .hand .big {
+#card .choice .big {
     -unity-text-align: middle-center;
 }
 
@@ -224,6 +360,11 @@
     margin-top: 10px;
 }
 
-#rules .rules-text {
+#card .main {
+    padding: 9px 26px;
+    font-size: 15px;
+}
+
+.cover .rules-text {
     font-size: 15px;
 }

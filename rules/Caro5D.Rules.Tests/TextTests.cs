@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Caro5D.Play;
 using NUnit.Framework;
@@ -53,7 +54,8 @@ namespace Caro5D.Rules.Tests
         static string[] Preview(string start, string move)
         {
             var parsed = Move.Parse(move);
-            var session = new Session(TestGame.PlayWith("6,1,1", "6,1,1", start)) { WantsCard = true };
+            var session = new Session(TestGame.PlayWith("6,1,1", "6,1,1", start));
+            session.Want(Card.Expand);
             session.Click(new Spot(parsed.Timeline, parsed.Board, parsed.Cell));
             session.ChooseCard(parsed.Card);
             Assert.That(session.Message, Is.Empty);
@@ -110,19 +112,59 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test]
-        public void Hand_ShowsWhatIsLeft()
+        public void LockedCards_AreGroupedByReason()
         {
-            var state = TestGame.PlayWith("6,1,1", "5,0,1", "0 0 0 0, 0 1 1 1, 0 0 2 0 expand");
-            Assert.That(Texts.Hand(state, Side.X), Is.EqualTo("X: năng lượng 5/6, mở rộng 0, xoay 1"));
-            Assert.That(Texts.Hand(state, Side.O), Is.EqualTo("O: năng lượng 5/5, mở rộng 0, xoay 1"));
+            static string[] Locked(string x, string moves, string click)
+            {
+                var session = new Session(TestGame.PlayWith(x, "6,1,1", moves));
+                var parsed = Move.Parse(click);
+                session.Want(parsed.Card);
+                session.Click(new Spot(parsed.Timeline, parsed.Board, parsed.Cell));
+                return Texts.Locked(session.State, session.Pending!).ToArray();
+            }
+
+            Assert.That(Locked("6,1,1", "0 0 0 0, 0 1 1 1", "0 0 2 0"), Is.Empty);
+            Assert.That(Locked("6,0,0", "0 0 0 0, 0 1 1 1", "0 0 2 0"), Is.EqualTo(new[] { "Mở rộng, xoay, lật: Hết thẻ này." }));
+            Assert.That(Locked("6,1,0", "0 0 0 0, 0 1 1 1", "0 0 2 0"), Is.EqualTo(new[] { "Xoay, lật: Hết thẻ này." }));
+            Assert.That(Locked("6,1,1", "0 0 0 0, 0 1 0 1, 0 2 1 0, 0 3 1 1, 0 2 -2 0, 1 3 2 0, 1 4 -1 0, 0 4 2 0", "0 5 2 2 expand"),
+                Is.EqualTo(new[] { "Xoay, lật: Còn bàn khác phải đánh." }));
         }
 
         [Test]
-        public void Choice_SaysWhyACardIsLocked()
+        public void LockedCards_NameTheRotationsWhenOnlySomeAreLocked()
         {
-            var state = TestGame.Play("0 0 0 0", "0 1 1 1");
-            Assert.That(Texts.Choice(Card.Rotate90, MoveError.None, state, Move.Parse("0 2 2 2")), Is.EqualTo("Xoay 90°"));
-            Assert.That(Texts.Choice(Card.Rotate90, MoveError.NoCardLeft, state, Move.Parse("0 2 2 2")), Is.EqualTo("Xoay 90°: Hết thẻ này."));
+            var texts = Enumerable.Range(0, 200).SelectMany(seed =>
+            {
+                var random = new Random(seed);
+                var found = new List<(Session Session, string[] Lines)>();
+                var state = GameState.Start(GameSetup.Default);
+                while (state.Result == GameResult.InProgress && found.Count == 0)
+                {
+                    var move = RandomPlayTests.Pick(state, random);
+                    var session = new Session(state);
+                    session.Want(state.ExpandCards(GameState.MoverOf(move.Board)) > 0 ? Card.Expand : Card.None);
+                    session.Click(new Spot(move.Timeline, move.Board, move.Cell));
+                    if (session.Pending?.Choices.Count(c => c.Error == MoveError.RotationMakesLine) is int n && n > 0 && n < 7)
+                        found.Add((session, Texts.Locked(state, session.Pending).ToArray()));
+                    state = state.TryApply(move).State;
+                }
+                return found;
+            }).Take(5).ToList();
+
+            Assert.That(texts, Has.Count.EqualTo(5));
+            foreach (var (session, lines) in texts)
+            {
+                var names = session.Pending!.Choices.Where(c => c.Error == MoveError.RotationMakesLine).Select(c => Texts.Of(c.Card));
+                Assert.That(lines, Has.One.EqualTo(string.Join(", ", names) + ": Xoay xong có ngay hàng 5."));
+            }
+        }
+
+        [Test]
+        public void Todo_CountsTheBoardsLeft()
+        {
+            Assert.That(Texts.Todo(Start), Is.Empty);
+            Assert.That(Texts.Todo(TestGame.Play("0 0 0 0, 0 1 0 1, 0 2 1 0, 0 3 1 1, 0 2 -2 0, 1 3 2 0, 1 4 -1 0, 0 4 2 0".Split(", "))), Is.EqualTo("Còn 2 bàn phải đánh"));
+            Assert.That(Texts.Todo(TestGame.PlayWith("6,1,1", "6,1,1", TestGame.Missed + ", 0 8 3 0")), Is.Empty);
         }
 
         [Test]
@@ -144,9 +186,9 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test]
-        public void Rules_HaveSixParts()
+        public void Rules_HaveNineParts()
         {
-            Assert.That(Texts.Rules.Split("\n\n"), Has.Length.EqualTo(6));
+            Assert.That(Texts.Rules.Split("\n\n"), Has.Length.EqualTo(9));
             Assert.That(Texts.Rules, Does.StartWith("Thắng khi có 5 quân liền một hàng trên một bàn."));
             Assert.That(Texts.Rules, Does.Not.Contain("\r"));
         }

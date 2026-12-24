@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Caro5D.Rules;
 
 namespace Caro5D.Play
@@ -81,15 +82,23 @@ namespace Caro5D.Play
             return cost <= energy ? $"{cost} năng lượng" : $"cần {cost}, còn {energy}";
         }
 
-        public static string Hand(GameState state, Side side)
+        /// <summary>The cards that cannot be played in this preview, one line for each reason.</summary>
+        public static IEnumerable<string> Locked(GameState state, Pending pending)
         {
-            var energy = (side == Side.X ? state.Setup.X : state.Setup.O).Energy;
-            return $"{side}: năng lượng {state.Energy(side)}/{energy}, mở rộng {state.ExpandCards(side)}, xoay {state.RotateCards(side)}";
+            var rotations = pending.Choices.Count(c => c.Card.IsRotation());
+            foreach (var group in pending.Choices.Where(c => c.Error != MoveError.None).GroupBy(c => c.Error))
+            {
+                var names = group.Count(c => c.Card.IsRotation()) < rotations ? group.Select(c => Of(c.Card))
+                    : group.Where(c => !c.Card.IsRotation()).Select(c => Of(c.Card)).Append("Xoay").Append("Lật");
+                yield return $"{Sentence(string.Join(", ", names))}: {Of(group.Key, state, pending.Move)}";
+            }
+
+            static string Sentence(string names) => names.Contains('°') || names.Contains("Lật ") ? names : names[..1] + names[1..].ToLowerInvariant();
         }
 
-        /// <summary>A card in the preview, with the reason when it cannot be played there.</summary>
-        public static string Choice(Card card, MoveError error, GameState state, Move move) =>
-            error == MoveError.None ? Of(card) : $"{Of(card)}: {Of(error, state, move)}";
+        /// <summary>How many boards the side to move still has to play, when it is more than one.</summary>
+        public static string Todo(GameState state) =>
+            state.PlayableTimelines.Count > 1 ? $"Còn {state.PlayableTimelines.Count} bàn phải đánh" : "";
 
         public static string Status(GameState state) => state.Result switch
         {
@@ -107,10 +116,15 @@ namespace Caro5D.Play
         public const string FullGame = "Đầy đủ";
         public const string Play = "Chơi";
 
-        public const string UseCard = "Dùng thẻ (C)";
-        public const string MarkNearWins = "Tô hàng sắp thành (H)";
-        public const string Tilt = "Nghiêng (T)";
+        public const string Expand = "Mở rộng (1)";
+        public const string Rotate = "Xoay (2)";
+        public const string ClickACell = "Bấm một ô để xem trước nước đi với thẻ này.";
+        public const string OnlyPreviewed = "Bàn này chỉ là xem trước. Xác nhận, huỷ, hoặc chọn ô khác trên bàn cũ.";
+        public const string Present = "HIỆN TẠI";
         public const string BoardsToPlay = "Bàn cần đánh (Space)";
+        public const string Everything = "Toàn cảnh (F)";
+        public const string NextLook = "Góc nhìn (T)";
+        public const string MarkNearWins = "Hàng sắp thành (H)";
         public const string ShowRules = "Luật (L)";
         public const string NewGame = "Ván mới";
 
@@ -127,12 +141,15 @@ namespace Caro5D.Play
         public const string Rules =
             "Thắng khi có 5 quân liền một hàng trên một bàn. Hoặc 3 quân ở một timeline nối 2 quân ở timeline kề: " +
             "cả 5 phải là quân đậm, và không có quân địch nào nằm ở 5 ô đó trên cả hai bàn.\n\n" +
-            "Tới lượt, đánh vào mọi bàn có viền màu của bạn. Bàn mờ đang chờ.\n\n" +
+            "Mỗi nước đi tạo ra một bàn mới ở bên phải. Các bàn trên cùng một dải là một timeline.\n\n" +
+            "Tới lượt, đánh vào mọi bàn có viền màu của bạn, ở cột Hiện tại. Bàn xám đang chờ.\n\n" +
             "Nhảy về quá khứ: bấm vào một bàn cũ của lượt mình. Lùi 1 lượt tốn 1 năng lượng. " +
             "Quân đó mở ra một timeline mới, timeline cũ giữ nguyên. Năng lượng không hồi.\n\n" +
+            "Dùng thẻ: bấm thẻ, bấm ô, xem trước rồi xác nhận. Mỗi nước tối đa một thẻ.\n\n" +
             "Thẻ mở rộng: bàn mới rộng thêm một vòng ô. Đối thủ được đánh vào vòng mới trước.\n\n" +
             "Thẻ xoay: đánh xong thì xoay hoặc lật bàn mới. Hàng trên bàn đó không đổi, hàng nối sang timeline khác thì đổi.\n\n" +
             "Quân đậm được đánh ngay trên timeline đó. Quân mảnh là quân có sẵn từ timeline cũ: " +
-            "tính cho hàng trên một bàn, không tính cho hàng nối hai timeline.";
+            "tính cho hàng trên một bàn, không tính cho hàng nối hai timeline.\n\n" +
+            "Kéo để di chuyển, cuộn để phóng to thu nhỏ, chuột phải để huỷ. Phím T đổi góc nhìn.";
     }
 }

@@ -43,15 +43,81 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test]
-        public void WantsCard_PreviewsAnOrdinaryMove()
+        public void WantedCard_IsPreviewedWithTheNextClick()
         {
             var session = After("0 0 0 0, 0 1 1 1");
             var state = session.State;
-            session.WantsCard = true;
+            session.Want(Card.Expand);
             session.Click(At(0, 2, 2, 0));
             Assert.That(session.State, Is.SameAs(state));
-            Assert.That(session.Pending!.Move.ToString(), Is.EqualTo("0 2 2 0"));
+            Assert.That(session.Pending!.Move.ToString(), Is.EqualTo("0 2 2 0 expand"));
             Assert.That(session.Pending.Choices.Select(c => c.Card), Is.EqualTo(Enum.GetValues(typeof(Card))));
+        }
+
+        [Test]
+        public void WantingACardTwice_PutsItBack()
+        {
+            var session = After("0 0 0 0, 0 1 1 1");
+            session.Want(Card.Expand);
+            session.Want(Card.Rotate90);
+            Assert.That(session.Wants, Is.EqualTo(Card.Rotate90));
+            session.Want(Card.Rotate90);
+            Assert.That(session.Wants, Is.EqualTo(Card.None));
+            session.Click(At(0, 2, 2, 0));
+            Assert.That(Last(session), Is.EqualTo("0 2 2 0"), "played at once");
+        }
+
+        [Test]
+        public void WantingACardWhilePreviewing_ChangesThePreview()
+        {
+            var session = After("0 0 0 0, 0 1 1 1");
+            session.Click(At(0, 0, 2, 0));
+            session.Want(Card.Expand);
+            Assert.That(session.Pending!.Move.Card, Is.EqualTo(Card.Expand));
+            session.Want(Card.Rotate90);
+            session.ChooseCard(Card.FlipVertical);
+            session.Want(Card.Rotate90);
+            Assert.That(session.Pending!.Move.Card, Is.EqualTo(Card.None), "a flip is a rotation card, so it goes back");
+            Assert.That(session.Wants, Is.EqualTo(Card.None));
+        }
+
+        [Test]
+        public void WantedRotation_IsOneThatIsAllowed()
+        {
+            // Two of the rotations put the stones of X in a row here.
+            var state = Enumerable.Range(0, 200).Select(RandomPositionWhereRotate90IsLocked).First(s => s != null)!;
+            var move = state.LegalMoves().First(m => m.Card.IsRotation() && state.TryApply(new Move(m.Timeline, m.Board, m.Cell, Card.Rotate90)).Error == MoveError.RotationMakesLine);
+            var session = new Session(state);
+            session.Want(Card.Rotate90);
+            session.Click(new Spot(move.Timeline, move.Board, move.Cell));
+            Assert.That(session.Pending!.Move.Card.IsRotation());
+            Assert.That(session.Pending.Move.Card, Is.Not.EqualTo(Card.Rotate90));
+        }
+
+        static GameState? RandomPositionWhereRotate90IsLocked(int seed)
+        {
+            var random = new Random(seed);
+            var state = GameState.Start(GameSetup.Default);
+            while (state.Result == GameResult.InProgress)
+            {
+                if (state.LegalMoves().Any(m => m.Card.IsRotation() && state.TryApply(new Move(m.Timeline, m.Board, m.Cell, Card.Rotate90)).Error == MoveError.RotationMakesLine))
+                    return state;
+                state = state.TryApply(RandomPlayTests.Pick(state, random)).State;
+            }
+            return null;
+        }
+
+        [Test]
+        public void WantedRotation_ThatIsLocked_SaysWhy()
+        {
+            // O has two boards to play, and a rotation must be the last move of a turn.
+            var session = After("0 0 0 0, 0 1 0 1, 0 2 1 0, 0 3 1 1, 0 2 -2 0, 1 3 2 0, 1 4 -1 0, 0 4 2 0");
+            Assert.That(session.State.PlayableTimelines, Has.Count.EqualTo(2));
+            session.Want(Card.Rotate90);
+            session.Click(At(0, 5, 2, 2));
+            Assert.That(session.Pending, Is.Null);
+            Assert.That(session.Message, Is.EqualTo("Còn bàn khác phải đánh."));
+            Assert.That(session.Wants, Is.EqualTo(Card.Rotate90));
         }
 
         [Test]
@@ -74,7 +140,7 @@ namespace Caro5D.Rules.Tests
             session.ChooseCard(Card.Expand);
             session.Click(At(0, 2, -1, 0));
             Assert.That(session.State, Is.SameAs(state), "a board to play is only previewed now");
-            Assert.That(session.Pending!.Move.ToString(), Is.EqualTo("0 2 -1 0"));
+            Assert.That(session.Pending!.Move.ToString(), Is.EqualTo("0 2 -1 0 expand"), "with the card that was chosen");
         }
 
         [Test]
@@ -89,10 +155,21 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test]
+        public void ClickOnThePreviewedBoard_SaysThatItIsNotThereYet()
+        {
+            var session = After("0 0 0 0, 0 1 1 1");
+            session.Click(At(0, 0, 2, 0));
+            var pending = session.Pending;
+            session.Click(At(1, 1, 3, 3));
+            Assert.That(session.Pending, Is.SameAs(pending));
+            Assert.That(session.Message, Is.EqualTo("Bàn này chỉ là xem trước. Xác nhận, huỷ, hoặc chọn ô khác trên bàn cũ."));
+        }
+
+        [Test]
         public void ChooseCard_ShowsTheBoardWithTheCard()
         {
             var session = After("0 0 0 0, 0 1 1 1");
-            session.WantsCard = true;
+            session.Want(Card.Expand);
             session.Click(At(0, 2, 2, 0));
             session.ChooseCard(Card.Rotate90);
             Assert.That(session.Pending!.Move.ToString(), Is.EqualTo("0 2 2 0 rot90"));
@@ -116,7 +193,7 @@ namespace Caro5D.Rules.Tests
         public void Confirm_PlaysOnce()
         {
             var session = After("0 0 0 0, 0 1 1 1");
-            session.WantsCard = true;
+            session.Want(Card.Expand);
             session.Click(At(0, 0, 2, 0));
             session.ChooseCard(Card.FlipVertical);
             var after = session.Pending!.After;
@@ -126,7 +203,7 @@ namespace Caro5D.Rules.Tests
                 session.Confirm();
                 Assert.That(session.State, Is.SameAs(after), $"confirmed {time} times");
                 Assert.That(session.Pending, Is.Null);
-                Assert.That(session.WantsCard, Is.False);
+                Assert.That(session.Wants, Is.EqualTo(Card.None));
             }
             Assert.That(Last(session), Is.EqualTo("0 0 2 0 flipv"));
         }
@@ -136,13 +213,13 @@ namespace Caro5D.Rules.Tests
         {
             var session = After("0 0 0 0, 0 1 1 1");
             var state = session.State;
-            session.WantsCard = true;
+            session.Want(Card.Expand);
             session.Click(At(0, 0, 2, 0));
             session.Cancel();
             Assert.That(session.State, Is.SameAs(state));
             Assert.That(session.Shown, Is.SameAs(state));
             Assert.That(session.Pending, Is.Null);
-            Assert.That(session.WantsCard, Is.False);
+            Assert.That(session.Wants, Is.EqualTo(Card.None));
         }
 
         [Test]
@@ -185,7 +262,8 @@ namespace Caro5D.Rules.Tests
                 var timeline = after.Timelines.Count > state.Timelines.Count ? after.Timelines[after.Timelines.Count - 1].Id : move.Timeline;
                 var line = NotALine.At(after, new Spot(timeline, move.Board + 1, landed));
 
-                var session = new Session(state) { WantsCard = true };
+                var session = new Session(state);
+                session.Want(Card.Rotate90);
                 session.Click(new Spot(move.Timeline, move.Board, move.Cell));
                 session.ChooseCard(move.Card);
                 session.Confirm();
@@ -216,15 +294,16 @@ namespace Caro5D.Rules.Tests
                 while (state.Result == GameResult.InProgress)
                 {
                     var move = RandomPlayTests.Pick(state, random);
-                    var session = new Session(state) { WantsCard = true };
+                    var session = new Session(state);
+                    session.Want(state.ExpandCards(GameState.MoverOf(move.Board)) > 0 ? Card.Expand : Card.None);
                     session.Click(new Spot(move.Timeline, move.Board, move.Cell));
-                    foreach (var (card, error) in session.Pending!.Choices)
+                    foreach (var (card, error) in session.Pending?.Choices ?? Array.Empty<(Card, MoveError)>())
                     {
                         var expected = state.TryApply(new Move(move.Timeline, move.Board, move.Cell, card));
                         if (error != expected.Error) Assert.Fail($"{move} with {card}: {error}, not {expected.Error}\n{GameRecord.Write(state)}");
                         if (error == MoveError.RotationMakesLine || error == MoveError.RotationKeepsTurn) Interlocked.Increment(ref locked);
                     }
-                    Interlocked.Increment(ref previews);
+                    if (session.Pending != null) Interlocked.Increment(ref previews);
                     state = state.TryApply(move).State;
                 }
             });

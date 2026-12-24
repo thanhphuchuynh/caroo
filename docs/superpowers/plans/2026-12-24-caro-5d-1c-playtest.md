@@ -455,6 +455,19 @@ Chơi thử với người thật là việc của người dùng, sau bước n
 
 ---
 
+### Task 8: Làm lại phần nhìn và chuyển động (thêm sau lần chơi thử đầu tiên)
+
+Người dùng chơi thử 8 nước rồi báo: khó điều khiển, khó nhìn, nên tham khảo giao diện và chuyển động của 5D Chess, và phải có hai góc nhìn xiên như trong ảnh của game đó. Phần "Không thuộc bước này" bỏ mục "hiệu ứng".
+
+- [x] Ba góc nhìn: thẳng, theo timeline, theo lịch sử. Bàn dựng đứng bằng shader, không phải dựng lại mesh.
+- [x] Dải thời gian, cột "Hiện tại", bóng đổ, viền bàn theo màu bên đi.
+- [x] Chuyển động của quân, bàn mới, nhảy, mở rộng, xoay và lật. Bấm tiếp thì dừng ngay.
+- [x] Hai ô người chơi thay cho thanh trạng thái. Bấm thẻ trước, bấm ô sau (`Session.Want`). Chuột phải để huỷ, phím F xem toàn cảnh.
+- [x] Lỗi do agent review tìm thấy: bấm đúp đánh thêm quân, huỷ xem trước thì mất bàn, và các lỗi nhỏ.
+- [x] `check.sh`: thêm ván chơi ở hai góc xiên, ván có chuyển động, bấm đúp, huỷ xem trước, và mọi ô bấm trúng chỗ nó được vẽ ở cả ba góc.
+
+---
+
 ## Đối chiếu với thiết kế
 
 | Yêu cầu (mục 4 và 6) | Task |

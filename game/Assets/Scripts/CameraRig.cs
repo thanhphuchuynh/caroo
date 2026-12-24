@@ -1,31 +1,67 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace Caro5D.Game
 {
     /// <summary>
-    /// Looks at the table, straight down or tilted. Panel points are what mouse events use; table points are what
-    /// <see cref="Play.Table"/> uses.
+    /// Straight: down on the desk, the boards lie on it. Timelines: the boards stand along the time, one timeline behind the
+    /// other, so a row over two boards is seen in depth. History: the boards stand across the time, like cards in a box.
+    /// </summary>
+    public enum Look { Straight, Timelines, History }
+
+    /// <summary>
+    /// Where the camera is, and how the boards stand. Panel points are what mouse events use; desk points are what
+    /// <see cref="Play.Table"/> uses. There is no perspective: far boards are as large as near ones.
     /// </summary>
     public sealed class CameraRig : MonoBehaviour
     {
-        const float TiltedPitch = 42;
-        const float FieldOfView = 30;
-        const float GlideSeconds = .25f;
+        const float GlideSeconds = .43f;
+
+        /// <summary>How fast zooming gets to where it should be; higher is faster.</summary>
+        const float Eagerness = 14;
+
         const float Margin = 28;
 
-        /// <summary>The status box and the buttons cover this much of the top and the bottom.</summary>
-        const float TopInset = 120, BottomInset = 90;
+        /// <summary>The boxes of the players and the buttons cover this much of the top and the bottom.</summary>
+        const float TopInset = 150, BottomInset = 76;
+
+        /// <summary>The camera is this far from the middle of the picture. Only the depth buffer cares.</summary>
+        const float Far = 10000;
+
+        /// <summary>Boards that lie down are this high above the desk, and the ones that stand end this high above it.</summary>
+        const float Gap = .6f;
+
+        static readonly int right = Shader.PropertyToID("_BoardRight"), up = Shader.PropertyToID("_BoardUp"), front = Shader.PropertyToID("_BoardFront"),
+            shadow = Shader.PropertyToID("_BoardShadow"), lift = Shader.PropertyToID("_BoardLift");
+
+        struct Pose
+        {
+            /// <summary>The desk point in the middle of the panel.</summary>
+            public Vector2 Focus;
+
+            /// <summary>Half the height of the panel, in cells.</summary>
+            public float Size;
+
+            public Quaternion Camera, Boards;
+
+            public static Pose Between(Pose a, Pose b, float part) => new Pose
+            {
+                Focus = Vector2.Lerp(a.Focus, b.Focus, part),
+                Size = Mathf.Lerp(a.Size, b.Size, part),
+                Camera = Quaternion.Slerp(a.Camera, b.Camera, part),
+                Boards = Quaternion.Slerp(a.Boards, b.Boards, part),
+            };
+        }
 
         Camera lens = null!;
-
-        // The table point in the middle of the panel, and how far away the camera is.
-        Vector2 focus;
-        float distance = 100;
-        bool tilted;
-
-        (Vector2 Focus, float Distance) from, to;
+        Pose now = new Pose { Size = 10, Camera = CameraFor(Look.Straight), Boards = BoardsFor(Look.Straight) };
+        Pose from, to;
         float glide = 1;
+        float? zoomTo;
+        Vector2 zoomPoint;
 
         Vector2 min, max;
         float boardSize = 7;
@@ -38,150 +74,219 @@ namespace Caro5D.Game
 
         public Vector2 PanelSize => Surface.layout.size;
 
-        public bool Tilted
+        public Look Look { get; private set; }
+
+        public bool IsGliding => glide < 1;
+
+        static Quaternion CameraFor(Look look) => look switch
         {
-            get => tilted;
-            set
-            {
-                tilted = value;
-                Apply();
-            }
-        }
+            Look.Timelines => Quaternion.Euler(38, -22, 0),
+            Look.History => Quaternion.Euler(38, -55, 0),
+            _ => Quaternion.Euler(90, 0, 0),
+        };
+
+        /// <summary>The boards seen from behind: forward is away from the viewer.</summary>
+        static Quaternion BoardsFor(Look look) => look switch
+        {
+            Look.Timelines => Quaternion.LookRotation(Vector3.forward, Vector3.up),
+            Look.History => Quaternion.LookRotation(Vector3.left, Vector3.up),
+            _ => Quaternion.LookRotation(Vector3.down, Vector3.forward),
+        };
 
         public void Init(Camera camera, VisualElement surface)
         {
             lens = camera;
-            lens.fieldOfView = FieldOfView;
+            lens.orthographic = true;
+            lens.nearClipPlane = 1;
+            lens.farClipPlane = 2 * Far;
             Surface = surface;
             surface.RegisterCallback<GeometryChangedEvent>(_ => Version++);
             Apply();
         }
 
-        /// <summary>The part of the table that has something on it. The camera stays over it.</summary>
+        /// <summary>The part of the desk that has something on it. The camera stays over it.</summary>
         public void Limit(Vector2 min, Vector2 max, float boardSize)
         {
             (this.min, this.max, this.boardSize) = (min, max, boardSize);
+            Apply();
         }
 
-        public Vector2 ToTable(Vector2 panelPoint)
+        /// <summary>0 when the boards lie on the desk, 1 when they stand.</summary>
+        public float Standing => StandingIn(now);
+
+        static float StandingIn(Pose pose) => (pose.Boards * Vector3.up).y;
+
+        /// <summary>The middles of all boards have the same height, so the same cells of two boards do too.</summary>
+        float Lift(Pose pose) => Gap + StandingIn(pose) * boardSize / 2;
+
+        /// <summary>A point of the board with this middle, in space.</summary>
+        public Vector3 OnBoard(Vector2 centre, Vector2 at) => new Vector3(centre.x, Lift(now), centre.y) + now.Boards * at;
+
+        public static Vector3 OnDesk(Vector2 point) => new Vector3(point.x, 0, point.y);
+
+        /// <summary>How many points on the panel one cell is wide, when it is seen from the front.</summary>
+        public float CellWidth => PanelSize.y / (2 * now.Size);
+
+        /// <summary>Where a point is in the picture, in cells, to the right and up. Its place in depth does not matter.</summary>
+        Vector2 InPicture(Vector3 point) => new Vector2(Vector3.Dot(point, now.Camera * Vector3.right), Vector3.Dot(point, now.Camera * Vector3.up));
+
+        /// <summary>The desk point that is at this place in the picture.</summary>
+        Vector2 OnDeskAt(Vector2 inPicture)
         {
-            var ray = lens.ViewportPointToRay(new Vector2(panelPoint.x / PanelSize.x, 1 - panelPoint.y / PanelSize.y));
-            var hit = ray.GetPoint(-ray.origin.y / ray.direction.y);
-            return new Vector2(hit.x, hit.z);
+            var (a, b) = (now.Camera * Vector3.right, now.Camera * Vector3.up);
+            var scale = a.x * b.z - a.z * b.x;
+            return new Vector2(inPicture.x * b.z - inPicture.y * a.z, inPicture.y * a.x - inPicture.x * b.x) / scale;
         }
 
-        public Vector2 ToPanel(Vector2 tablePoint)
+        /// <summary>From the middle of the panel to this point, in cells.</summary>
+        Vector2 FromMiddle(Vector2 panelPoint) => Vector2.Scale(panelPoint - PanelSize / 2, new Vector2(1, -1)) / CellWidth;
+
+        public Vector2 ToDesk(Vector2 panelPoint) => OnDeskAt(InPicture(OnDesk(now.Focus)) + FromMiddle(panelPoint));
+
+        public Vector2 ToPanel(Vector3 point) =>
+            PanelSize / 2 + Vector2.Scale(InPicture(point) - InPicture(OnDesk(now.Focus)), new Vector2(1, -1)) * CellWidth;
+
+        /// <summary>The point of a board that is under this point of the panel, and how close it is to the viewer.</summary>
+        public (Vector2 At, float Nearness) ToBoard(Vector2 panelPoint, Vector2 centre)
         {
-            var point = lens.WorldToViewportPoint(new Vector3(tablePoint.x, 0, tablePoint.y));
-            return new Vector2(point.x * PanelSize.x, (1 - point.y) * PanelSize.y);
+            var (ahead, away) = (now.Camera * Vector3.forward, now.Boards * Vector3.forward);
+            var start = OnDesk(ToDesk(panelPoint));
+            var middle = OnBoard(centre, Vector2.zero);
+            var way = Vector3.Dot(middle - start, away) / Vector3.Dot(ahead, away);
+            var at = Quaternion.Inverse(now.Boards) * (start + ahead * way - middle);
+            return (at, -way);
         }
 
-        /// <summary>How wide one cell is on the panel, in the middle.</summary>
-        public float CellWidth => PanelSize.y / (2 * distance * Mathf.Tan(FieldOfView / 2 * Mathf.Deg2Rad));
-
-        /// <summary>Moves the table so that what was under the first point is under the second one.</summary>
+        /// <summary>Moves the desk so that what was under the first point is under the second one.</summary>
         public void Pan(Vector2 fromPanel, Vector2 toPanel)
         {
-            glide = 1;
-            focus += ToTable(fromPanel) - ToTable(toPanel);
-            focus = Vector2.Max(min, Vector2.Min(max, focus));
-            Apply();
+            Stop();
+            MoveTo(now.Focus + ToDesk(fromPanel) - ToDesk(toPanel));
         }
 
-        /// <summary>Makes things bigger by this factor. What is under the point stays there.</summary>
+        /// <summary>Makes things bigger by this factor, in a few frames. What is under the point stays there.</summary>
         public void Zoom(Vector2 panelPoint, float factor)
         {
-            glide = 1;
-            var fixedPoint = ToTable(panelPoint);
-            distance = Mathf.Clamp(distance / factor, DistanceFor(Vector2.one * (boardSize + 1)), DistanceFor((max - min) * 1.3f + Vector2.one * boardSize));
-            Apply();
-            focus += fixedPoint - ToTable(panelPoint);
-            focus = Vector2.Max(min, Vector2.Min(max, focus));
-            Apply();
+            var wanted = zoomTo ?? now.Size;
+            Stop();
+            zoomPoint = panelPoint;
+            zoomTo = Mathf.Clamp(wanted / factor, SizeFor(Vector2.one * (boardSize + 1)), SizeFor((max - min) * 1.3f + Vector2.one * boardSize));
+            if (App.IsStill) ZoomBy(1);
         }
 
-        /// <summary>How far away the camera is when an area of this size fills the panel, seen from straight above.</summary>
-        float DistanceFor(Vector2 size) =>
-            Mathf.Max(size.y, size.x * PanelSize.y / PanelSize.x) / (2 * Mathf.Tan(FieldOfView / 2 * Mathf.Deg2Rad));
-
-        /// <summary>True when all of this part can be seen, left of the strip on the right and above the buttons.</summary>
-        public bool Shows(Vector2 min, Vector2 max, float rightInset)
+        void ZoomBy(float part)
         {
-            var box = PanelBoxOf(min, max);
-            return box.xMin >= 0 && box.yMin >= 0 && box.xMax <= PanelSize.x - rightInset && box.yMax <= PanelSize.y - BottomInset;
+            var fixedPoint = ToDesk(zoomPoint);
+            now.Size = Mathf.Lerp(now.Size, zoomTo!.Value, part);
+            MoveTo(now.Focus + fixedPoint - ToDesk(zoomPoint));
+            if (Mathf.Abs(now.Size / zoomTo.Value - 1) < .001f) zoomTo = null;
         }
+
+        void MoveTo(Vector2 focus)
+        {
+            now.Focus = Vector2.Max(min, Vector2.Min(max, focus));
+            Apply();
+        }
+
+        /// <summary>The player takes over. A change of the look still has to be finished.</summary>
+        void Stop()
+        {
+            if (glide < 1) (now.Camera, now.Boards) = (to.Camera, to.Boards);
+            glide = 1;
+            zoomTo = null;
+        }
+
+        /// <summary>Goes to where these steps lead, but in one smooth movement.</summary>
+        public void Glide(Action steps)
+        {
+            var start = now;
+            if (glide < 1) now = to;
+            zoomTo = null;
+            steps();
+            if (!App.IsStill)
+            {
+                (from, to, now) = (start, now, start);
+                glide = 0;
+            }
+            Apply();
+        }
+
+        /// <summary>Only inside <see cref="Glide"/>, like the two below.</summary>
+        public void Turn(Look look)
+        {
+            Look = look;
+            (now.Camera, now.Boards) = (CameraFor(look), BoardsFor(look));
+        }
+
+        public void Shift(Vector2 way) => now.Focus += way;
 
         /// <summary>
-        /// Shows this part of the table left of the strip on the right, as large as possible, but a board never takes more
-        /// than about half of the height or the width.
+        /// Shows these points in the free area, as large as possible, but a board never takes more than about half of the
+        /// height or the width.
         /// </summary>
         /// <param name="mayZoomIn">Whether the camera may get closer than it is.</param>
-        public void Frame(Vector2 min, Vector2 max, float rightInset, bool mayZoomIn)
+        public void Frame(IReadOnlyCollection<Vector3> points, float rightInset, bool mayZoomIn)
         {
-            var start = (focus, distance);
-            var area = Rect.MinMaxRect(Margin, TopInset, Mathf.Max(Margin + 100, PanelSize.x - rightInset - Margin),
-                Mathf.Max(TopInset + 100, PanelSize.y - BottomInset));
-
-            float near = DistanceFor(Vector2.one * (boardSize / .45f)), far = DistanceFor((max - min) * 10 + Vector2.one * boardSize);
-            if (!mayZoomIn) near = Mathf.Max(near, distance);
-            far = Mathf.Max(far, near);
-            for (var i = 0; i < 20; i++)
-            {
-                distance = (near + far) / 2;
-                if (Fits()) far = distance;
-                else near = distance;
-            }
-            distance = far;
-            Fits();
-
-            (from, to) = (start, (focus, distance));
-            glide = Application.isBatchMode ? 1 : 0;
-            if (glide == 0) (focus, distance) = start;
-            Apply();
-
-            // Puts the part in the middle of the free area, then says whether all of it is inside.
-            bool Fits()
-            {
-                focus = (min + max) / 2;
-                Apply();
-                for (var i = 0; i < 3; i++)
-                {
-                    focus += ToTable(PanelBoxOf(min, max).center) - ToTable(area.center);
-                    Apply();
-                }
-                var box = PanelBoxOf(min, max);
-                return box.width <= area.width && box.height <= area.height;
-            }
+            var area = FreeArea(rightInset);
+            var (low, high) = BoxOf(points);
+            var size = Mathf.Max((high.y - low.y) / area.height, (high.x - low.x) / area.width) * PanelSize.y / 2;
+            now.Size = Mathf.Max(size, mayZoomIn ? SizeFor(Vector2.one * boardSize / .45f) : now.Size);
+            now.Focus = OnDeskAt((low + high) / 2 - FromMiddle(area.center));
         }
 
-        Rect PanelBoxOf(Vector2 min, Vector2 max)
+        /// <summary>Keeps looking at the same board when the boards move apart.</summary>
+        public void Stretch(Vector2 factor)
         {
-            var a = ToPanel(min);
-            var b = ToPanel(max);
-            var c = ToPanel(new Vector2(min.x, max.y));
-            var d = ToPanel(new Vector2(max.x, min.y));
-            var low = Vector2.Min(Vector2.Min(a, b), Vector2.Min(c, d));
-            var high = Vector2.Max(Vector2.Max(a, b), Vector2.Max(c, d));
-            return new Rect(low, high - low);
+            now.Focus *= factor;
+            from.Focus *= factor;
+            to.Focus *= factor;
+            Apply();
+        }
+
+        /// <summary>The size of the picture when a flat area fills the panel.</summary>
+        float SizeFor(Vector2 area) => Mathf.Max(area.y, area.x * PanelSize.y / PanelSize.x) / 2;
+
+        /// <summary>The panel without the boxes, the buttons and a strip on the right.</summary>
+        Rect FreeArea(float rightInset) => Rect.MinMaxRect(Margin, TopInset, Mathf.Max(Margin + 100, PanelSize.x - rightInset - Margin),
+            Mathf.Max(TopInset + 100, PanelSize.y - BottomInset));
+
+        (Vector2 Low, Vector2 High) BoxOf(IReadOnlyCollection<Vector3> points)
+        {
+            var places = points.Select(InPicture).ToList();
+            return (places.Aggregate(Vector2.Min), places.Aggregate(Vector2.Max));
+        }
+
+        /// <summary>True when all these points can be seen and nothing covers them.</summary>
+        public bool Shows(IEnumerable<Vector3> points, float rightInset)
+        {
+            const float Slack = 4;
+            var area = FreeArea(rightInset);
+            return points.Select(ToPanel).All(p => p.x >= area.xMin - Slack && p.y >= area.yMin - Slack && p.x <= area.xMax + Slack && p.y <= area.yMax + Slack);
         }
 
         void Update()
         {
+            if (App.IsStill) return;
+            if (zoomTo != null) ZoomBy(1 - Mathf.Exp(-Eagerness * Time.unscaledDeltaTime));
             if (glide >= 1) return;
             glide = Mathf.Min(1, glide + Time.unscaledDeltaTime / GlideSeconds);
-            var eased = Mathf.SmoothStep(0, 1, glide);
-            focus = Vector2.Lerp(from.Focus, to.Focus, eased);
-            distance = Mathf.Lerp(from.Distance, to.Distance, eased);
+            now = Pose.Between(from, to, Mathf.SmoothStep(0, 1, glide));
             Apply();
         }
 
         void Apply()
         {
-            var view = lens.transform;
-            view.rotation = Quaternion.Euler(tilted ? TiltedPitch : 90, 0, 0);
-            view.position = new Vector3(focus.x, 0, focus.y) - view.forward * distance;
-            lens.nearClipPlane = distance * .05f;
-            lens.farClipPlane = distance * 10;
+            lens.orthographicSize = now.Size;
+            lens.transform.rotation = now.Camera;
+            lens.transform.position = OnDesk(now.Focus) - now.Camera * Vector3.forward * Far;
+
+            Shader.SetGlobalVector(right, now.Boards * Vector3.right);
+            Shader.SetGlobalVector(up, now.Boards * Vector3.up);
+            Shader.SetGlobalVector(front, now.Boards * Vector3.back);
+            Shader.SetGlobalFloat(lift, Lift(now));
+
+            // Lying boards have their shadow at the lower right, standing ones behind them on the left.
+            Shader.SetGlobalVector(shadow, Vector2.Lerp(new Vector2(.6f, -.75f), new Vector2(-.5f, .3f), Standing));
             Version++;
         }
     }

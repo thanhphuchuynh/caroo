@@ -36,9 +36,19 @@ replay long long &
 replay tall cards -size 900x1200 &
 wait
 replay retina cards -size 2560x1600 -scale 2 &
-replay tilted cards -tilt &
-check drag -drag -saves "$out/drag" &
+replay timelines cards -look timelines &
+replay history cards -look history &
 check cannot-save -replay "$games/cards.txt" -saves /dev/null/games -expect-notice &
+wait
+check drag -drag -saves "$out/drag" &
+check hits -open "$games/cards.txt" -hits &
+check cancel -open "$games/cards.txt" -moves 10 -cancel "0 10 1 -1 expand" &
+wait
+
+# As in a real window, where boards and the camera take their time.
+replay animated before-jump -animate &
+replay animated-look before-jump -animate -look history &
+check double-click -double -animate &
 wait
 
 [ ! -e "$out/failed" ]

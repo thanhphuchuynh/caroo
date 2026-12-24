@@ -83,23 +83,7 @@ namespace Caro5D.Play
 
         public Vector2 At(Spot spot) => Centre(spot.Timeline, spot.Board) + new Vector2(spot.Cell.X, -spot.Cell.Y);
 
-        /// <summary>The cell under this point, or null between boards.</summary>
-        public Spot? Hit(Vector2 point)
-        {
-            var (timeline, board) = Nearest(point);
-            var from = point - Centre(timeline, board);
-            var cell = new Cell(Round(from.X), Round(-from.Y));
-            return BoardOrNull(timeline, board)?.Contains(cell) == true ? new Spot(timeline, board, cell) : (Spot?)null;
-        }
-
-        /// <summary>The board under this point, or null between boards.</summary>
-        public (int Timeline, int Board)? BoardAt(Vector2 point) => Hit(point) is Spot spot ? (spot.Timeline, spot.Board) : ((int, int)?)null;
-
-        (int Timeline, int Board) Nearest(Vector2 point) => (Round(point.Y / (BoardSize + RowGap)), Round(point.X / (BoardSize + ColumnGap)));
-
         Board? BoardOrNull(int timeline, int board) => timelines.TryGetValue(timeline, out var found) ? found.BoardAt(board) : null;
-
-        static int Round(float value) => (int)MathF.Floor(value + .5f);
 
         static float HalfOf(Board board) => board.Radius + .5f;
 

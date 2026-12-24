@@ -8,7 +8,7 @@ namespace Caro5D.Play
     /// <summary>A move that is shown but not played yet.</summary>
     public sealed class Pending
     {
-        static readonly Card[] AllCards = (Card[])Enum.GetValues(typeof(Card));
+        internal static readonly Card[] AllCards = (Card[])Enum.GetValues(typeof(Card));
 
         public Move Move { get; }
         public GameState After { get; }
@@ -38,27 +38,36 @@ namespace Caro5D.Play
         /// <summary>The game to draw: the previewed one, if any.</summary>
         public GameState Shown => Pending?.After ?? State;
 
-        /// <summary>True when the next click opens a preview instead of playing.</summary>
-        public bool WantsCard { get; set; }
+        /// <summary>The card that the next click previews, or None. Any rotation stands for all of them.</summary>
+        public Card Wants { get; private set; }
 
         /// <summary>Why the last action did nothing, or why the row it made does not count, or nothing.</summary>
         public string Message { get; private set; } = "";
 
         public Session(GameState start) => State = start;
 
+        /// <summary>Plays the stone, or previews it when it is a jump, when a card goes with it, or when a preview is open.</summary>
         public void Click(Spot spot)
         {
             var move = new Move(spot.Timeline, spot.Board, spot.Cell);
-            if (!(Try(move) is GameState after)) return;
-            if (Pending != null || WantsCard || State.JumpCost(spot.Timeline, spot.Board) > 0) Pending = new Pending(State, move, after);
-            else Play(after);
+            var card = Pending?.Move.Card ?? Wants;
+            if (!(TryKind(move, card) is Pending next)) return;
+            if (Pending != null || card != Card.None || State.JumpCost(spot.Timeline, spot.Board) > 0) Pending = next;
+            else Play(next.After);
+        }
+
+        /// <summary>Takes a card for the preview or for the next click. Taking the same kind again puts it back.</summary>
+        public void Want(Card card)
+        {
+            var now = Pending?.Move.Card ?? Wants;
+            if (now == card || (now.IsRotation() && card.IsRotation())) card = Card.None;
+            if (Pending == null) Wants = card;
+            else Pending = TryKind(Pending.Move, card) ?? Pending;
         }
 
         public void ChooseCard(Card card)
         {
-            if (Pending == null) return;
-            var move = Pending.With(Pending.Move, card);
-            if (Try(move) is GameState after) Pending = new Pending(State, move, after);
+            if (Pending != null) Pending = Try(Pending.With(Pending.Move, card)) ?? Pending;
         }
 
         public void Confirm()
@@ -69,15 +78,31 @@ namespace Caro5D.Play
         public void Cancel()
         {
             Pending = null;
-            WantsCard = false;
+            Wants = Card.None;
             Message = "";
         }
 
-        GameState? Try(Move move)
+        /// <summary>The move with this card, or with another rotation when this one is not allowed.</summary>
+        Pending? TryKind(Move move, Card card)
+        {
+            var other = !card.IsRotation() ? null : Pending.AllCards.Where(c => c.IsRotation())
+                .Select(c => Pending.With(move, c)).FirstOrDefault(m => State.TryApply(m).Error == MoveError.None);
+            var wanted = Pending.With(move, card);
+            return Try(other != null && State.TryApply(wanted).Error != MoveError.None ? other : wanted);
+        }
+
+        Pending? Try(Move move)
         {
             var result = State.TryApply(move);
-            Message = result.Error == MoveError.None ? "" : Texts.Of(result.Error, State, move);
-            return result.Error == MoveError.None ? result.State : null;
+            Message = Pending != null && IsOnlyPreviewed(move) ? Texts.OnlyPreviewed : Texts.Of(result.Error, State, move);
+            return result.Error == MoveError.None ? new Pending(State, move, result.State) : null;
+        }
+
+        /// <summary>True for the board that is seen now, but only exists after the move is confirmed.</summary>
+        bool IsOnlyPreviewed(Move move)
+        {
+            var made = new Step(State, Shown).Stone;
+            return (move.Timeline, move.Board) == (made.Timeline, made.Board);
         }
 
         void Play(GameState after)
@@ -85,7 +110,7 @@ namespace Caro5D.Play
             Message = NotALine.At(after, new Step(State, after).Stone) is NotALine line ? Texts.Of(line) : "";
             State = after;
             Pending = null;
-            WantsCard = false;
+            Wants = Card.None;
         }
     }
 }

@@ -1,4 +1,6 @@
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Caro5D.Play;
 using NUnit.Framework;
 
@@ -57,6 +59,31 @@ namespace Caro5D.Rules.Tests
         [TestCase(TestGame.Trick + "1 3 3 3")]
         [TestCase(TestGame.Trick + "1 3 3 3, 1 4 -1 0, 0 4 2 0")]
         public void NothingToExplain(string moves) => Assert.That(AtLastStone(Play(moves)), Is.Null);
+
+        /// <summary>A row of 4 and 1 is only worth a word when nothing else is wrong with it.</summary>
+        [Test]
+        public void TheSplitIsTheLastReason()
+        {
+            int splits = 0, others = 0;
+            Parallel.ForEach(NearWinTests.Positions.Value, state =>
+            {
+                foreach (var timeline in state.Timelines)
+                    foreach (var stone in timeline.Latest.Stones)
+                    {
+                        if (!(NotALine.At(state, new Spot(timeline.Id, timeline.Latest.Number, stone.Key)) is NotALine line)) continue;
+                        var isFourAndOne = line.Cells.GroupBy(c => c.Timeline).Any(g => g.Count() == 1);
+                        if (isFourAndOne != (line.Obstacle == Obstacle.Split)) Assert.Fail($"{line.Obstacle} at {stone.Key}\n{GameRecord.Write(state)}");
+                        Interlocked.Increment(ref isFourAndOne ? ref splits : ref others);
+                        if (!isFourAndOne) continue;
+
+                        var boards = line.Cells.Select(c => c.Timeline).Distinct().Select(id => TestGame.Timeline(state, id)).ToList();
+                        if (line.Cells.Any(c => boards.Any(b => b.Latest[c.Cell] is Stone s && s.Side != line.Side))) Assert.Fail($"blocked at {stone.Key}\n{GameRecord.Write(state)}");
+                        if (line.Cells.Any(c => TestGame.Timeline(state, c.Timeline).Latest[c.Cell]!.Value.Timeline != c.Timeline)) Assert.Fail($"inherited at {stone.Key}\n{GameRecord.Write(state)}");
+                    }
+            });
+            Assert.That(splits, Is.GreaterThan(20));
+            Assert.That(others, Is.GreaterThan(20));
+        }
 
         [TestCase(0, 5, 3, 3)]
         [TestCase(0, 5, 9, 9)]
