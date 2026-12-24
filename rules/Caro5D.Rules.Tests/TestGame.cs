@@ -26,6 +26,9 @@ namespace Caro5D.Rules.Tests
         /// <summary>X at (0, 0) next would make two open threes at once.</summary>
         public const string Fork = "0 0 -1 0, 0 1 -3 -3, 0 2 1 0, 0 3 3 3, 0 4 0 -1, 0 5 -3 3, 0 6 0 1, 0 7 3 -3";
 
+        /// <summary>X has four in a row with one free end, and O moves next.</summary>
+        public const string FourToBlock = "0 0 -1 0, 0 1 -2 0, 0 2 0 0, 0 3 3 -2, 0 4 1 0, 0 5 -3 2, 0 6 2 0";
+
         /// <summary>Plays comma-separated moves. Each hand is "energy,expandCards,rotateCards".</summary>
         public static GameState PlayWith(string x, string o, string moves) =>
             Play(GameState.Start(new GameSetup(Hand(x), Hand(o))), moves.Split(','));

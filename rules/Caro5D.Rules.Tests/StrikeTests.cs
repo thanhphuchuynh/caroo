@@ -64,7 +64,8 @@ namespace Caro5D.Rules.Tests
         public void TwoTurnStrike_MatchesBruteForce([Values("0,0,0", "1,0,0", "1,0,1")] string hand)
         {
             int wins = 0, others = 0;
-            Parallel.For(0, 100, seed =>
+            // Brute force is slow with a rotate card: it tries every cell with every card.
+            Parallel.For(0, hand == "1,0,1" ? 40 : 100, seed =>
             {
                 var state = DensePosition(hand, new Random(seed));
                 var found = Attack(state, 2);
