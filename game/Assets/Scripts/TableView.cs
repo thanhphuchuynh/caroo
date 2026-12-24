@@ -665,7 +665,7 @@ namespace Caro5D.Game
 
             // The names of the timelines are always there, so they shrink with the space between two rows.
             names.style.fontSize = Mathf.Clamp(2.2f * rig.CellWidth, 11, 22);
-            var isAcross = rig.Look == Look.History;
+            var isAcross = rig.IsAcross;
             foreach (var pin in pins)
             {
                 var isShown = width >= pin.From && width < pin.To && pin.Across != !isAcross;

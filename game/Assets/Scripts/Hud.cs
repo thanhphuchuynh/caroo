@@ -296,7 +296,7 @@ namespace Caro5D.Game
             message.text = string.Join(" ", new[] { session.Message, notice, help }.Where(t => t != ""));
             Show(message, message.text != "");
             nearWins.EnableInClassList("on", app.ShowNearWins);
-            look.EnableInClassList("on", app.Rig.Look != Look.Straight);
+            look.EnableInClassList("on", !app.Rig.IsStraight);
 
             Show(preview, session.Pending != null);
             preview.Clear();

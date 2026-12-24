@@ -83,8 +83,10 @@ namespace Caro5D.Game
         public IEnumerator Run(App app)
         {
             if (Argument("-look") is string look) app.LookFrom(Enum.Parse<Look>(look, true));
+            if (Argument("-turn") is string turned) TurnTo(app, turned.Split(' ').Select(int.Parse).ToArray());
             if (Argument("-replay") is string record) yield return Replay(app, File.ReadAllText(record));
             if (Has("-drag")) yield return Drag(app);
+            if (Has("-orbit")) yield return Orbit(app);
             if (Has("-double")) yield return DoubleClick(app);
             if (Has("-hits")) Hits(app);
             if (Argument("-cancel") is string cancelled) yield return CancelPreview(app, Move.Parse(cancelled));
@@ -102,7 +104,7 @@ namespace Caro5D.Game
             }
             app.Refresh();
             if (Argument("-frame") is string corners) FrameBoards(app, corners.Split(' ').Select(int.Parse).ToArray());
-            else if (app.Rig.Look != Look.Straight) app.LookFrom(app.Rig.Look);
+            else if (Argument("-look") != null) app.LookFrom(app.Rig.Look);
             else app.LookAtEverything(preview != null ? App.PreviewInset : 0);
 
             Spot? hover = null;
@@ -195,12 +197,39 @@ namespace Caro5D.Game
             yield return null;
         }
 
-        static void Send(App app, EventType type, Vector2 at)
+        static void Send(App app, EventType type, Vector2 at, int button = 0)
         {
-            var mouse = new Event { type = type, mousePosition = at, button = 0, clickCount = 1 };
+            var mouse = new Event { type = type, mousePosition = at, button = button, clickCount = 1 };
             using EventBase sent = type == EventType.MouseDown ? PointerDownEvent.GetPooled(mouse)
                 : type == EventType.MouseUp ? PointerUpEvent.GetPooled(mouse) : (EventBase)PointerMoveEvent.GetPooled(mouse);
             app.Rig.Surface.panel.visualTree.SendEvent(sent);
+        }
+
+        /// <summary>-turn "pitch yaw": as if the player had turned the camera there.</summary>
+        static void TurnTo(App app, int[] angles)
+        {
+            app.LookFrom(Look.Straight);
+            app.Rig.Orbit(new Vector2(0, -1e6f));
+            app.Rig.Orbit(new Vector2(angles[1], angles[0] - CameraRig.LowestPitch) / CameraRig.DegreesPerPoint);
+        }
+
+        /// <summary>Drags with the right button: the boards stand up, nothing is played, and an open preview stays open.</summary>
+        IEnumerator Orbit(App app)
+        {
+            yield return Click(app, "play");
+            yield return Click(app, "expand-X");
+            var start = app.Rig.PanelSize / 2;
+            Send(app, EventType.MouseDown, start, 1);
+            for (var i = 1; i <= 8; i++) Send(app, EventType.MouseMove, start + new Vector2(-10, -18) * i, 1);
+            Send(app, EventType.MouseUp, start + new Vector2(-80, -144), 1);
+            yield return null;
+            if (app.Rig.Standing < 1) Debug.LogError($"the boards stand only {app.Rig.Standing}");
+            if (app.Session.State.History.Count > 0 || app.Session.Wants != Card.Expand) Debug.LogError("turning the camera did something to the game");
+
+            Send(app, EventType.MouseDown, start, 1);
+            Send(app, EventType.MouseUp, start, 1);
+            yield return null;
+            if (app.Session.Wants != Card.None) Debug.LogError("a right click did not put the card back");
         }
 
         /// <summary>
@@ -241,9 +270,12 @@ namespace Caro5D.Game
         /// <summary>Every cell that no other board covers is found where it is drawn, up to its corners, from every side.</summary>
         static void Hits(App app)
         {
-            foreach (Look look in Enum.GetValues(typeof(Look)))
+            var looks = Enum.GetValues(typeof(Look)).Cast<Look>().Select(look => (Name: $"{look}", Turn: (Action)(() => app.LookFrom(look)), IsFull: true));
+            var turns = new[] { new[] { 70, 30 }, new[] { 45, 90 }, new[] { 45, 150 }, new[] { 30, -200 }, new[] { 15, -20 } }
+                .Select(angles => (Name: string.Join(" ", angles), Turn: (Action)(() => TurnTo(app, angles)), IsFull: false));
+            foreach (var (look, turn, isFull) in looks.Concat(turns))
             {
-                app.LookFrom(look);
+                turn();
                 app.LookAtEverything();
                 int seen = 0, hidden = 0;
                 foreach (var timeline in app.Session.State.Timelines)
@@ -257,12 +289,12 @@ namespace Caro5D.Game
                                 {
                                     var found = app.View.SpotAt(app.Rig.ToPanel(app.Rig.OnBoard(centre, new Vector2(x, -y) + corner)));
                                     if (spot.Equals(found)) seen++;
-                                    else if (found is Spot other && look != Look.Straight && (other.Timeline, other.Board) != (spot.Timeline, spot.Board)) hidden++;
+                                    else if (found is Spot other && look != "Straight" && (other.Timeline, other.Board) != (spot.Timeline, spot.Board)) hidden++;
                                     else Debug.LogError($"{look}: {found} is where {spot} is drawn");
                                 }
                             }
                 Say($"{look}: {seen} points seen, {hidden} behind other boards");
-                if (hidden > seen / 20) Debug.LogError("too much is hidden");
+                if (isFull && hidden > seen / 20) Debug.LogError("too much is hidden");
             }
         }
 

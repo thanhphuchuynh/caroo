@@ -38,9 +38,11 @@ wait
 replay retina cards -size 2560x1600 -scale 2 &
 replay timelines cards -look timelines &
 replay history cards -look history &
+replay from-behind cards -turn "45 150" &
 check cannot-save -replay "$games/cards.txt" -saves /dev/null/games -expect-notice &
 wait
 check drag -drag -saves "$out/drag" &
+check orbit -orbit &
 check hits -open "$games/cards.txt" -hits &
 check cancel -open "$games/cards.txt" -moves 10 -cancel "0 10 1 -1 expand" &
 wait

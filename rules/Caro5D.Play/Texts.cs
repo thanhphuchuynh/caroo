@@ -119,6 +119,7 @@ namespace Caro5D.Play
         public const string Expand = "Mở rộng (1)";
         public const string Rotate = "Xoay (2)";
         public const string ClickACell = "Bấm một ô để xem trước nước đi với thẻ này.";
+        public const string TurnByHand = "Giữ chuột phải rồi kéo để xoay tự do.";
         public const string OnlyPreviewed = "Bàn này chỉ là xem trước. Xác nhận, huỷ, hoặc chọn ô khác trên bàn cũ.";
         public const string Present = "HIỆN TẠI";
         public const string BoardsToPlay = "Bàn cần đánh (Space)";
@@ -151,6 +152,7 @@ namespace Caro5D.Play
             "Trục x, y, z ở góc bàn xoay theo bàn. Lật bàn thì z quay ra sau: dấu chấm thành dấu chéo.\n\n" +
             "Quân đậm được đánh ngay trên timeline đó. Quân mảnh là quân có sẵn từ timeline cũ: " +
             "tính cho hàng trên một bàn, không tính cho hàng nối hai timeline.\n\n" +
-            "Kéo để di chuyển, cuộn để phóng to thu nhỏ, chuột phải để huỷ. Phím T đổi góc nhìn.";
+            "Kéo để di chuyển, cuộn để phóng to thu nhỏ, bấm chuột phải để huỷ. " +
+            "Giữ chuột phải rồi kéo để xoay góc nhìn, phím T về góc có sẵn.";
     }
 }

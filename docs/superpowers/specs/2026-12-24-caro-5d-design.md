@@ -266,7 +266,8 @@ Phần này là chuẩn để viết code. Nếu câu chữ ở trên gây hiể
 
 - Chiều ngang là thời gian, chiều dọc là timeline. Mũi tên nối các bàn, chỗ tách thì rẽ nhánh. **[Bạn chọn, theo ảnh]**
 - Kéo để di chuyển, cuộn để zoom từ một bàn ra toàn cảnh. **[Bạn chọn, theo ảnh]**
-- Ba góc nhìn, đổi bằng phím T, có chuyển cảnh **[Bạn chọn, theo ảnh]**:
+- **Xoay tự do kiểu 3D** **[Bạn yêu cầu]**: giữ chuột phải rồi kéo, đủ 360 độ quanh bàn. Hạ camera xuống thì bàn dựng dần lên. Đi vòng sang cạnh khác thì bàn tự quay mặt về phía người chơi, nên không bao giờ thấy chữ bị ngược.
+- Ba góc có sẵn, đổi bằng phím T, có chuyển cảnh **[Bạn chọn, theo ảnh]**:
   - **Thẳng:** nhìn từ trên xuống, bàn nằm trên mặt bàn.
   - **Theo timeline:** bàn dựng đứng dọc theo thời gian, các timeline xếp lớp theo chiều sâu. Dễ thấy hàng xuyên bàn nhất.
   - **Theo lịch sử:** bàn dựng đứng ngang dòng thời gian, xếp nối nhau như thẻ trong hộp.

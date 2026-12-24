@@ -37,6 +37,14 @@ namespace Caro5D.Game
         static readonly int right = Shader.PropertyToID("_BoardRight"), up = Shader.PropertyToID("_BoardUp"), front = Shader.PropertyToID("_BoardFront"),
             shadow = Shader.PropertyToID("_BoardShadow"), lift = Shader.PropertyToID("_BoardLift");
 
+        /// <summary>From straight above the boards lie on the desk. When the camera gets lower than this, they start to stand up.</summary>
+        const float LyingFrom = 86, StandingFrom = 55;
+
+        public const float LowestPitch = 12, DegreesPerPoint = .35f;
+
+        /// <summary>The boards turn to the next side of the desk when the camera is this far past the front of them.</summary>
+        const float TurnsAfter = 50;
+
         struct Pose
         {
             /// <summary>The desk point in the middle of the panel.</summary>
@@ -45,22 +53,33 @@ namespace Caro5D.Game
             /// <summary>Half the height of the panel, in cells.</summary>
             public float Size;
 
-            public Quaternion Camera, Boards;
+            /// <summary>In degrees: how far down the camera looks, where it looks to, and where the boards are turned to.</summary>
+            public float Pitch, Yaw, BoardYaw;
+
+            public Quaternion Camera => Quaternion.Euler(Pitch, Yaw, 0);
+
+            /// <summary>The boards seen from behind: forward is away from the viewer.</summary>
+            public Quaternion Boards => Quaternion.Euler(90 * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(StandingFrom, LyingFrom, Pitch)), BoardYaw, 0);
 
             public static Pose Between(Pose a, Pose b, float part) => new Pose
             {
                 Focus = Vector2.Lerp(a.Focus, b.Focus, part),
                 Size = Mathf.Lerp(a.Size, b.Size, part),
-                Camera = Quaternion.Slerp(a.Camera, b.Camera, part),
-                Boards = Quaternion.Slerp(a.Boards, b.Boards, part),
+                Pitch = Mathf.Lerp(a.Pitch, b.Pitch, part),
+                Yaw = Mathf.Lerp(a.Yaw, b.Yaw, part),
+                BoardYaw = Mathf.Lerp(a.BoardYaw, b.BoardYaw, part),
             };
         }
 
         Camera lens = null!;
-        Pose now = new Pose { Size = 10, Camera = CameraFor(Look.Straight), Boards = BoardsFor(Look.Straight) };
+        Pose now = new Pose { Size = 10, Pitch = 90 };
         Pose from, to;
         float glide = 1;
         float? zoomTo;
+
+        /// <summary>The side of the desk that the boards face, a multiple of 90 degrees. They get there in a few frames.</summary>
+        float facing;
+
         Vector2 zoomPoint;
 
         Vector2 min, max;
@@ -74,24 +93,15 @@ namespace Caro5D.Game
 
         public Vector2 PanelSize => Surface.layout.size;
 
+        /// <summary>The last look that was chosen. The player may have turned the camera since then.</summary>
         public Look Look { get; private set; }
 
+        public bool IsStraight => now.Pitch >= LyingFrom && facing == 0;
+
+        /// <summary>True when the boards stand across the time.</summary>
+        public bool IsAcross => Mathf.RoundToInt(facing / 90) % 2 != 0;
+
         public bool IsGliding => glide < 1;
-
-        static Quaternion CameraFor(Look look) => look switch
-        {
-            Look.Timelines => Quaternion.Euler(38, -22, 0),
-            Look.History => Quaternion.Euler(38, -55, 0),
-            _ => Quaternion.Euler(90, 0, 0),
-        };
-
-        /// <summary>The boards seen from behind: forward is away from the viewer.</summary>
-        static Quaternion BoardsFor(Look look) => look switch
-        {
-            Look.Timelines => Quaternion.LookRotation(Vector3.forward, Vector3.up),
-            Look.History => Quaternion.LookRotation(Vector3.left, Vector3.up),
-            _ => Quaternion.LookRotation(Vector3.down, Vector3.forward),
-        };
 
         public void Init(Camera camera, VisualElement surface)
         {
@@ -191,9 +201,23 @@ namespace Caro5D.Game
         /// <summary>The player takes over. A change of the look still has to be finished.</summary>
         void Stop()
         {
-            if (glide < 1) (now.Camera, now.Boards) = (to.Camera, to.Boards);
+            if (glide < 1) (now.Pitch, now.Yaw, now.BoardYaw) = (to.Pitch, to.Yaw, to.BoardYaw);
             glide = 1;
             zoomTo = null;
+        }
+
+        /// <summary>
+        /// Turns the camera around the middle of the window, as if the desk was taken by hand. The boards stand up when it gets
+        /// lower, and always show their front.
+        /// </summary>
+        public void Orbit(Vector2 way)
+        {
+            Stop();
+            now.Pitch = Mathf.Clamp(now.Pitch + way.y * DegreesPerPoint, LowestPitch, 90);
+            now.Yaw += way.x * DegreesPerPoint;
+            if (Mathf.Abs(now.Yaw - facing) > TurnsAfter) facing = Mathf.Round(now.Yaw / 90) * 90;
+            if (App.IsStill) now.BoardYaw = facing;
+            Apply();
         }
 
         /// <summary>Goes to where these steps lead, but in one smooth movement.</summary>
@@ -202,6 +226,7 @@ namespace Caro5D.Game
             var start = now;
             if (glide < 1) now = to;
             zoomTo = null;
+            now.BoardYaw = facing;
             steps();
             if (!App.IsStill)
             {
@@ -215,7 +240,13 @@ namespace Caro5D.Game
         public void Turn(Look look)
         {
             Look = look;
-            (now.Camera, now.Boards) = (CameraFor(look), BoardsFor(look));
+            (now.Pitch, now.Yaw, facing) = look switch
+            {
+                Look.Timelines => (38, -22, 0),
+                Look.History => (38, -55, -90),
+                _ => (90f, 0f, 0f),
+            };
+            now.BoardYaw = facing;
         }
 
         public void Shift(Vector2 way) => now.Focus += way;
@@ -268,7 +299,13 @@ namespace Caro5D.Game
         {
             if (App.IsStill) return;
             if (zoomTo != null) ZoomBy(1 - Mathf.Exp(-Eagerness * Time.unscaledDeltaTime));
-            if (glide >= 1) return;
+            if (glide >= 1)
+            {
+                if (now.BoardYaw == facing) return;
+                now.BoardYaw = Mathf.Abs(now.BoardYaw - facing) < .1f ? facing : Mathf.Lerp(now.BoardYaw, facing, 1 - Mathf.Exp(-Eagerness * Time.unscaledDeltaTime));
+                Apply();
+                return;
+            }
             glide = Mathf.Min(1, glide + Time.unscaledDeltaTime / GlideSeconds);
             now = Pose.Between(from, to, Mathf.SmoothStep(0, 1, glide));
             Apply();

@@ -55,6 +55,9 @@ namespace Caro5D.Game
         Vector2 draggedTo;
         bool isDragging;
 
+        /// <summary>With the right button, or with Option or Shift for those who have only one, dragging turns the camera.</summary>
+        bool isTurning;
+
         [RuntimeInitializeOnLoadMethod]
         static void Boot() => new GameObject("App").AddComponent<App>();
 
@@ -171,6 +174,7 @@ namespace Caro5D.Game
                 Rig.Turn(look);
                 Frame(boards, Session.Pending != null ? PreviewInset : 0, true);
             });
+            notice = Texts.TurnByHand;
             Hud.Refresh(notice);
         }
 
@@ -253,10 +257,11 @@ namespace Caro5D.Game
             }, TrickleDown.TrickleDown);
             surface.RegisterCallback<PointerDownEvent>(e =>
             {
-                if (pressedAt != null || isSecondPress) return;
+                if (pressedAt != null || (isSecondPress && e.button == 0)) return;
                 pressedAt = draggedTo = e.position;
                 button = e.button;
                 isDragging = false;
+                isTurning = e.button == 1 || e.altKey || e.shiftKey;
                 surface.CapturePointer(e.pointerId);
             });
             surface.RegisterCallback<PointerMoveEvent>(e =>
@@ -269,7 +274,8 @@ namespace Caro5D.Game
                 isDragging |= ((Vector2)e.position - start).magnitude >= DragFrom;
                 if (!isDragging) return;
                 View.Hover(null);
-                Rig.Pan(draggedTo, e.position);
+                if (isTurning) Rig.Orbit((Vector2)e.position - draggedTo);
+                else Rig.Pan(draggedTo, e.position);
                 draggedTo = e.position;
             });
             surface.RegisterCallback<PointerUpEvent>(e =>
