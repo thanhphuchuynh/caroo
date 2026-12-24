@@ -55,6 +55,46 @@ namespace Caro5D.Rules.Tests
             Assert.That(Missing(TestGame.PlayWith("0,1,1", "6,1,1", TestGame.Missed), Side.X), Is.Empty, "no energy");
         }
 
+        /// <summary>X jumped three times in one turn. O has five boards to play, and X threatens on the last two.</summary>
+        internal const string FiveTimelines = "0 0 -1 0, 1 0 -1 1, 0 1 -1 1, 1 1 0 0, 1 2 0 1, 0 2 -2 -1, 0 3 1 2, 1 3 1 1, " +
+            "1 4 -1 -1, 0 4 -3 -1 rot270, 0 5 1 0, 1 5 -1 0, 0 6 -1 0, 1 6 1 0, 0 7 1 -1, 1 7 2 0, 0 8 -3 -3, 0 8 1 -3, 0 8 -1 -1, 0 8 -1 1 expand, 1 8 -3 -3";
+
+        static string Place(NearWin line) => string.Join(" ", line.Cells.Select(c => $"{c.Timeline}:{c.Board}").Distinct().OrderBy(b => b, StringComparer.Ordinal));
+
+        [Test]
+        public void Closest_HasOneLineForEachPlace()
+        {
+            var state = TestGame.Play(GameState.Start(GameSetup.Default), FiveTimelines.Split(','));
+            Assert.That(NearWins.Of(state, Side.X).Count, Is.EqualTo(3), "two of them on the last board");
+            Assert.That(NearWins.Closest(state, Side.X).Select(Place), Is.EqualTo(new[] { "3:9", "4:9" }));
+            Assert.That(NearWins.Closest(state, Side.O), Is.Empty);
+        }
+
+        /// <summary>Every place where a side can win is there once. What is easier to do comes first, and rows that wait only when there is no other.</summary>
+        [Test]
+        public void Closest_LeavesNoPlaceOut()
+        {
+            var (jumps, waiting, several) = (0, 0, 0);
+            foreach (var state in Positions.Value)
+                foreach (var side in new[] { Side.X, Side.O })
+                {
+                    var near = NearWins.Of(state, side);
+                    var all = near.Count > 0 ? near : NearWins.Waiting(state, side);
+                    var closest = NearWins.Closest(state, side);
+                    Assert.That(closest.Select(Place), Is.EquivalentTo(all.Select(Place).Distinct()), GameRecord.Write(state));
+                    var ranks = closest.Select(n => (IsJump(n) ? 10 : 0) + n.Missing.Count).ToList();
+                    Assert.That(ranks, Is.Ordered, GameRecord.Write(state));
+                    foreach (var line in closest)
+                        Assert.That(line.Missing.Count, Is.EqualTo(all.Where(n => Place(n) == Place(line)).Min(n => n.Missing.Count)), GameRecord.Write(state));
+                    if (closest.Any(IsJump)) jumps++;
+                    if (near.Count == 0 && all.Count > 0) waiting++;
+                    if (closest.Count > 1) several++;
+
+                    bool IsJump(NearWin line) => state.JumpCost(line.Missing[0].Timeline, line.Missing[0].Board) > 0;
+                }
+            Assert.That(new[] { jumps, waiting, several }, Is.All.GreaterThan(10));
+        }
+
         [Test]
         public void FinishedGame_HasNoNearWins()
         {

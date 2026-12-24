@@ -86,10 +86,10 @@ namespace Caro5D.Rules.Tests
             var state = TestGame.PlayWith("6,1,1", "6,1,1", "0 0 0 0, 0 1 -3 3, 0 2 1 0, 0 3 -2 3, 0 4 3 -3, 0 5 -1 3, 0 6 2 -3");
             Assert.That(Texts.Danger(state), Is.Empty);
             state = state.TryApply(Move.Parse("0 7 0 3")).State;
-            Assert.That(Texts.Danger(state), Is.EqualTo("O can win next turn"));
+            Assert.That(Texts.Danger(state), Is.EqualTo("O can win next turn on timeline 0"));
             var away = TestGame.PlayWith("6,1,1", "6,1,1", "0 0 0 0, 0 1 -3 3, 0 2 1 0, 0 3 -2 3, 0 4 3 -3, 0 5 -1 3, 0 6 2 -3, 0 7 0 3, 0 0 3 3, 1 1 2 2");
             Assert.That(away.ToMove, Is.EqualTo(Side.X));
-            Assert.That(Texts.Danger(away), Is.EqualTo("O needs 1 more stone on board 8, which is waiting"));
+            Assert.That(Texts.Danger(away), Is.EqualTo("Timeline 0: O needs 1 more stone on board 8, which is waiting"));
         }
 
         /// <summary>The win that the lesson teaches needs one stone on each board, so it has to be announced like any other.</summary>
@@ -97,12 +97,30 @@ namespace Caro5D.Rules.Tests
         public void DangerAndChance_KnowTheWinWithOneStoneOnEachBoard()
         {
             var state = TestGame.Play("0 0 0 0, 0 1 0 1, 0 2 1 0, 0 3 1 1, 0 2 -2 0".Split(", "));
-            Assert.That(Texts.Danger(state), Is.EqualTo("X can win next turn, with a stone on each of two boards"));
+            Assert.That(Texts.Danger(state), Is.EqualTo("X can win next turn over timelines 0 and +1, a stone on each"));
             Assert.That(Texts.Chance(state), Is.Empty);
             state = state.TryApply(Move.Parse("1 3 3 3")).State;
             Assert.That(Texts.Danger(state), Is.Empty);
-            Assert.That(Texts.Chance(state), Is.EqualTo("X can win now, with a stone on each of two boards"));
-            Assert.That(Texts.Chance(state.TryApply(Move.Parse("0 4 2 0")).State), Is.EqualTo("X can win now"));
+            Assert.That(Texts.Chance(state), Is.EqualTo("X can win now over timelines 0 and +1, a stone on each"));
+            Assert.That(Texts.Chance(state.TryApply(Move.Parse("0 4 2 0")).State), Is.EqualTo("X can win now over timelines 0 and +1"));
+        }
+
+        [Test]
+        public void DangerAndChance_NameEveryPlace_OneAfterTheOther()
+        {
+            // X has a four with one free end on timeline +3, and one with two free ends on timeline +4.
+            var state = TestGame.Play(GameState.Start(GameSetup.Default), NearWinTests.FiveTimelines.Split(','));
+            Assert.That(NearWins.Closest(state, Side.X).Count, Is.EqualTo(2));
+            Assert.That(Texts.Danger(state), Is.EqualTo("X can win next turn on timeline +3 (1/2)"));
+            Assert.That(Texts.Danger(state, 1), Is.EqualTo("X can win next turn on timeline +4 (2/2)"));
+            Assert.That(Texts.Danger(state, 2), Is.EqualTo(Texts.Danger(state)), "and again from the first one on");
+        }
+
+        [Test]
+        public void Chance_SaysWhenItIsAJump()
+        {
+            var state = TestGame.PlayWith("6,1,1", "6,1,1", TestGame.Missed);
+            Assert.That(Texts.Chance(state), Is.EqualTo("X can win now, back on board 8 of timeline 0"));
         }
 
         /// <summary>Whatever the marks on the boards show, the strip says it, and nothing else.</summary>

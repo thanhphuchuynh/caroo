@@ -34,6 +34,7 @@ shot two-sizes cross -moves 20 -frame "0 9 1 14" &
 shot not-a-line not-a-line -hover "0 5 2 0" &
 wait
 shot start - &
+shot start-small - -vietnamese -size 900x640 &
 shot rules - -rules &
 shot vietnamese before-jump -vietnamese -preview "0 4 0 2 rot90" &
 shot price before-jump -hover "0 2 1 -2" &
@@ -45,7 +46,9 @@ wait
 shot lesson-back - -lesson -steps 2 &
 shot lesson-end - -lesson &
 shot waiting-threats before-jump -preview "0 0 1 1" &
-shot computer-jumped - -computer O -steps 7 &
+shot computer-jumped - -computer O -level Normal -steps 7 &
+shot five-timelines five-timelines -near-wins &
+shot five-timelines-small five-timelines -near-wins -size 900x640 &
 shot full-game - -follow "$games/two-timelines.txt" -until 5 &
 shot two-timelines two-timelines -moves 8 -frame "0 2 1 4" &
 wait

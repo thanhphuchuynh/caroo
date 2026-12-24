@@ -61,6 +61,24 @@ namespace Caro5D.Rules.Tests
             Assert.That(small.Attack(state, 3), Is.EqualTo(Verdict.OutOfBudget), "the budget is for the object's whole life");
         }
 
+        /// <summary>With no room for another timeline the attacker finds just what it would find without energy.</summary>
+        [Test]
+        public void WithoutRoomForATimeline_TheAttackerDoesNotJump()
+        {
+            int wins = 0, onlyByJumping = 0;
+            Parallel.For(0, 100, seed =>
+            {
+                var state = DensePosition("1,0,0", new Random(seed));
+                var poor = TestGame.PlayWith("0,0,0", "0,0,0", string.Join(",", state.History));
+                var found = new StrikeSearch(Plenty, mostTimelines: 1).Attack(state, 2);
+                if (found != Attack(poor, 2)) Assert.Fail($"found {found} in\n{GameRecord.Write(state)}");
+                if (found == Verdict.Win) Interlocked.Increment(ref wins);
+                else if (Attack(state, 2) == Verdict.Win) Interlocked.Increment(ref onlyByJumping);
+            });
+            Assert.That(wins, Is.GreaterThanOrEqualTo(5));
+            Assert.That(onlyByJumping, Is.GreaterThanOrEqualTo(3));
+        }
+
         [TestCase("0,1,0", 2, "0 0 0 -3, 0 1 -3 3, 0 2 1 -2, 0 3 3 3, 0 4 2 -1, 0 5 -3 -3",
             TestName = "Strike_UsesTheRingAnExpandCardAdds")]
         [TestCase("1,0,0", 3, "0 0 0 0, 0 1 -1 2, 0 0 1 -2, 1 1 2 -2, 1 2 -1 0, 0 2 1 -2, 1 3 0 0, 0 3 1 0, 0 4 -1 1, 1 4 1 -1, " +

@@ -59,11 +59,17 @@ namespace Caro5D.Game
         /// <summary>The next move of the computer. It is worked out next to the drawing, so that nothing stutters.</summary>
         Task<Move>? thinking;
 
+        /// <summary>How well the computer plays, if it does.</summary>
+        public Level Level { get; private set; }
+
         /// <summary>Which pair of boards is on the light table.</summary>
         int light;
 
         /// <summary>How often in a row the player asked for the boards to play.</summary>
         int looks;
+
+        /// <summary>The same for the places where X and where O can win.</summary>
+        readonly int[] nearWinLooks = new int[2];
 
         /// <summary>With one of these down, a key belongs to the system: Cmd+H hides the app.</summary>
         static readonly KeyCode[] modifiers =
@@ -149,7 +155,7 @@ namespace Caro5D.Game
         /// <summary>How many pixels one panel point has: 2 on a Retina screen. Those have 160 pixels per inch or more, others about 110.</summary>
         static float ScreenScale() => Screen.dpi >= 140 ? 2 : 1;
 
-        const string LanguageKey = "language", OpenedKey = "opened", PlayedKey = "played";
+        const string LanguageKey = "language", OpenedKey = "opened", PlayedKey = "played", LevelKey = "level";
 
         /// <summary>True until the lesson or a game was started on this computer.</summary>
         public static bool IsNew => Application.isBatchMode || !PlayerPrefs.HasKey(PlayedKey);
@@ -157,29 +163,35 @@ namespace Caro5D.Game
         /// <summary>What the player chose the last time, else English.</summary>
         static Language RememberedLanguage() => PlayerPrefs.GetInt(LanguageKey, 0) == (int)Language.Vietnamese ? Language.Vietnamese : Language.English;
 
+        /// <summary>The level of the last game against the computer. Somebody new begins with the easy one.</summary>
+        public static Level RememberedLevel() => Application.isBatchMode ? Level.Easy : (Level)PlayerPrefs.GetInt(LevelKey, (int)Level.Easy);
+
         /// <summary>From the start screen: says everything in this language, now and the next time.</summary>
         public void Speak(Language language)
         {
             Texts.Language = language;
             if (!Application.isBatchMode) PlayerPrefs.SetInt(LanguageKey, (int)language);
-            var (chosen, computer) = (Hud.Chosen, Hud.Computer);
+            var (chosen, computer, level) = (Hud.Chosen, Hud.Computer, Hud.Level);
             around.Clear();
             Hud = new Hud(around, this);
             Hud.Choose(chosen);
             Hud.ChooseOpponent(computer);
+            Hud.ChooseLevel(level);
             Hud.ShowStart(true);
             Refresh();
         }
 
         /// <param name="computer">The side that the computer plays, or null for two people.</param>
-        public void StartGame(GameSetup setup, Side? computer = null)
+        public void StartGame(GameSetup setup, Side? computer = null, Level level = Level.Normal)
         {
             if (!Application.isBatchMode) PlayerPrefs.SetInt(PlayedKey, 1);
+            if (!Application.isBatchMode && computer != null) PlayerPrefs.SetInt(LevelKey, (int)level);
+            Level = level;
             lesson = null;
             Session = new Session(GameState.Start(setup), computer);
             saves = savesFolder != null ? new SavedGames(savesFolder) : null;
             notice = "";
-            looks = 0;
+            ForgetLooks();
             Refresh(MotionStart.Skip);
             MeasureNotes();
             LookAt(DueBoards(), 0, true);
@@ -194,7 +206,7 @@ namespace Caro5D.Game
             var (state, pending) = (Session.State, Session.Pending);
             action();
             notice = "";
-            looks = 0;
+            ForgetLooks();
             var isPlayed = Session.State != state;
             MeasureNotes();
             if (isPlayed && saves?.Save(Session.State) == false) notice = Texts.NotSaved;
@@ -221,7 +233,7 @@ namespace Caro5D.Game
             planned = null;
             Session.Undo();
             notice = saves?.Save(Session.State) == false ? Texts.NotSaved : "";
-            looks = 0;
+            ForgetLooks();
             MeasureNotes();
             Refresh();
             Rig.Glide(LookAgain);
@@ -252,7 +264,8 @@ namespace Caro5D.Game
             {
                 // In a check the same game has to come out every time.
                 var (state, seed) = (Session.State, Application.isBatchMode ? Session.State.History.Count : UnityEngine.Random.Range(0, int.MaxValue));
-                thinking = Task.Run(() => new Bot(seed).Choose(state));
+                var level = Level;
+                thinking = Task.Run(() => new Bot(seed, level).Choose(state));
             }
 
             // Time to see what was played before.
@@ -374,6 +387,25 @@ namespace Caro5D.Game
             var one = together.Count == due.Count ? looks % (due.Count + 1) : looks % due.Count + 1;
             looks = due.Count > 1 ? looks + 1 : 0;
             LookAt(one == 0 ? due : due.GetRange(one - 1, 1), 0, true);
+        }
+
+        /// <summary>From the strip: goes to where this side can win. Asked again, to the next place.</summary>
+        public void LookAtNearWin(Side side)
+        {
+            LightOff();
+            nearWinLooks[(int)side]++;
+            var places = NearWins.Closest(Session.State, side);
+            LookAt(places[NearWinShown(side) % places.Count].Cells.Select(c => (c.Timeline, c.Board)).Distinct().ToList(), 0, true);
+            Hud.Refresh(notice, lesson);
+        }
+
+        /// <summary>The place that the strip names: the first one, or the one that was looked at last.</summary>
+        public int NearWinShown(Side side) => Math.Max(nearWinLooks[(int)side] - 1, 0);
+
+        void ForgetLooks()
+        {
+            looks = 0;
+            Array.Clear(nearWinLooks, 0, nearWinLooks.Length);
         }
 
         public void LookAtEverything()

@@ -316,10 +316,31 @@ Button:disabled {
     color: rgb(26, 92, 196);
 }
 
-.cover .chance {
+/* Says who can win, and leads there. As high as a line of text, because the camera keeps this much free. */
+.near-win {
+    margin: 0;
+    padding: 0 6px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+}
+
+.near-win .icon {
+    width: 10px;
+    height: 10px;
+    margin-left: 5px;
+}
+
+.cover .near-win .caption {
     font-size: 13px;
-    color: rgb(30, 118, 70);
     -unity-font-definition: resource("Mali-Bold");
+}
+
+.cover .chance .caption {
+    color: rgb(30, 118, 70);
+}
+
+.cover .danger .caption {
+    color: rgb(176, 62, 20);
 }
 
 /* Leads to a board that is outside the window. */
@@ -350,12 +371,6 @@ Button:disabled {
 
 .cover .sign .caption {
     font-size: 16px;
-}
-
-.cover .danger {
-    font-size: 13px;
-    color: rgb(176, 62, 20);
-    -unity-font-definition: resource("Mali-Bold");
 }
 
 .cover .subtitle {
@@ -631,6 +646,15 @@ Button:disabled {
 
 #card #go {
     margin-top: 6px;
+}
+
+/* Who plays and how well, in one row, because a small window has no room for two. */
+#who Button {
+    padding: 6px 8px;
+}
+
+#levels {
+    margin-left: 8px;
 }
 
 .language {

@@ -42,6 +42,23 @@ namespace Caro5D.Play
         public static IReadOnlyList<NearWin> Waiting(GameState state, Side side) =>
             Reach(state, side) is int last ? Find(state, side, int.MaxValue, canJump: false).Where(n => n.Due > last).ToList() : new List<NearWin>();
 
+        /// <summary>
+        /// Where the side is closest to winning: for each board, or pair of boards, the line that needs the fewest stones. The
+        /// lines that it can finish in its next turn, those that need a jump last, or else the ones that wait.
+        /// </summary>
+        public static IReadOnlyList<NearWin> Closest(GameState state, Side side)
+        {
+            var near = Of(state, side);
+            return (near.Count > 0 ? near : Waiting(state, side)).OrderBy(n => IsJump(state, n)).ThenBy(n => n.Missing.Count).ThenBy(n => n.Due)
+                .GroupBy(n => (First: n.Cells.Min(c => (c.Timeline, c.Board)), Last: n.Cells.Max(c => (c.Timeline, c.Board)))).Select(g => g.First()).ToList();
+        }
+
+        /// <summary>True when the line is finished on an old board.</summary>
+        internal static bool IsJump(GameState state, NearWin line) => state.JumpCost(line.Missing[0].Timeline, line.Missing[0].Board) > 0;
+
+        /// <summary>True when the present has not reached the line yet. An old board never waits, also when it is ahead of the present.</summary>
+        internal static bool IsWaiting(GameState state, NearWin line) => !IsJump(state, line) && line.Due > Reach(state, line.Side);
+
         /// <summary>The highest number of a board that this side can play in its next turn, or null when the game is over.</summary>
         static int? Reach(GameState state, Side side)
         {

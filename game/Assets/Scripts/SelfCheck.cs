@@ -108,6 +108,7 @@ namespace Caro5D.Game
             if (Has("-double")) yield return DoubleClick(app);
             if (Has("-hits")) Hits(app);
             if (Has("-lights")) yield return Lights(app);
+            if (Has("-near-wins")) yield return NearWinsInTheStrip(app);
             if (Argument("-cancel") is string cancelled) yield return CancelPreview(app, Move.Parse(cancelled));
 
             if (Has("-plain")) app.ToggleNearWins();
@@ -121,7 +122,7 @@ namespace Caro5D.Game
                 app.Session.ChooseCard(move.Card);
                 if (app.Session.Pending == null || app.Session.Message != "") Debug.LogError($"cannot preview {preview}: {app.Session.Message}");
             }
-            if (Argument("-follow") != null || Has("-lesson") || Argument("-computer") != null)
+            if (Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null)
             {
                 app.View.Finish();
                 if (Argument("-shot") is string picture) yield return Shoot(picture);
@@ -201,10 +202,12 @@ namespace Caro5D.Game
         IEnumerator AgainstComputer(App app, Side player)
         {
             yield return Click(app, $"play-{player}");
+            var level = Argument("-level") is string chosen ? Enum.Parse<Level>(chosen) : Level.Easy;
+            if (Argument("-level") != null) yield return Click(app, $"level-{level}");
             if (Has("-full")) yield return Click(app, "full-game");
             yield return Click(app, "play");
             if (app.Session.State.Setup.Timelines != (Has("-full") ? 2 : 1)) Debug.LogError($"the game began with {app.Session.State.Setup.Timelines} timelines");
-            if (app.Session.Computer != player.Opponent()) Debug.LogError($"the computer plays {app.Session.Computer}");
+            if (app.Session.Computer != player.Opponent() || app.Level != level) Debug.LogError($"the computer plays {app.Session.Computer}, {app.Level}");
             var limit = Argument("-steps") is string steps ? int.Parse(steps) : int.MaxValue;
             var longest = 0.0;
             for (var step = 0; step < limit; step++)
@@ -243,6 +246,14 @@ namespace Caro5D.Game
             while (app.IsBusy) yield return null;
 
             var end = app.Session.State;
+            var replayed = GameState.Start(end.Setup);
+            foreach (var move in end.History)
+            {
+                // In a check the computer begins to count at the number of moves.
+                if (replayed.ToMove != player && new Bot(replayed.History.Count, level).Choose(replayed).ToString() != move.ToString())
+                    Debug.LogError($"{move} is not what the computer plays at the level {level}");
+                replayed = replayed.TryApply(move).State;
+            }
             Say(FormattableString.Invariant($"{end.History.Count} moves, {end.Result}, {end.Timelines.Count} timelines, the bot needs {longest:F2} s at most"));
             if (Argument("-shot") != null) yield break;
             yield return Click(app, "undo");
@@ -322,9 +333,10 @@ namespace Caro5D.Game
                 if ((chosen.Timelines, chosen.X.ExpandCards, chosen.O.RotateCards) != (timelines, cards, cards))
                     Debug.LogError($"{button} has {chosen.Timelines} timelines and {chosen.X.ExpandCards} cards");
             }
-            foreach (var button in new[] { "less-X", "play-O", "two-timelines", "language-Vietnamese", "less-X", "more-O", "start-rotate-O", "play" }) yield return Click(app, button);
+            foreach (var button in new[] { "less-X", "play-O", "two-timelines", "level-Normal", "language-Vietnamese", "less-X", "more-O", "start-rotate-O", "play" }) yield return Click(app, button);
             var setup = app.Session.State.Setup;
             var got = string.Join(" ", new[] { setup.X, setup.O }.Select(p => $"{p.Energy},{p.ExpandCards},{p.RotateCards}"));
+            if (app.Level != Level.Normal) Debug.LogError($"the computer plays {app.Level}");
             if (got != "4,0,0 7,0,1" || setup.Timelines != 2) Debug.LogError($"the game starts with {got} and {setup.Timelines} timelines");
             var turn = app.Rig.Surface.panel.visualTree.Q("turn").Q<Label>().text;
             if (turn != "Tới lượt bạn" || app.Session.State.History.Count != 2) Debug.LogError($"it says {turn} after {app.Session.State.History.Count} moves");
@@ -478,6 +490,28 @@ namespace Caro5D.Game
 
             for (var i = 0; i <= Overlay.Of(state).Count; i++) app.NextLight();
             if (app.View.IsLit) Debug.LogError("the light is still on after the last pair");
+        }
+
+        /// <summary>Clicks on the line that says where the opponent can win, until it begins again. Every place is outside the window before.</summary>
+        IEnumerator NearWinsInTheStrip(App app)
+        {
+            var state = app.Session.State;
+            var side = state.ToMove!.Value.Opponent();
+            var places = NearWins.Closest(state, side);
+            if (places.Count < 2) Debug.LogError($"{side} can win in {places.Count} places, too few for this check");
+            for (var i = 0; i <= places.Count; i++)
+            {
+                var boards = places[i % places.Count].Cells.Select(c => (c.Timeline, c.Board)).Distinct().ToList();
+                app.LookFrom(Look.Straight);
+                FrameBoards(app, new[] { 0, 0, 0, 0 });
+                if (boards.All(b => app.Rig.Shows(app.View.CornersOf(b.Timeline, b.Board), 0))) Debug.LogError($"place {i} was seen before the click");
+                yield return Click(app, "danger");
+                var says = app.Rig.Surface.panel.visualTree.Q("danger").Q<Label>().text;
+                if (says != Texts.Danger(state, i)) Debug.LogError($"it says {says}");
+                if (!boards.All(b => app.Rig.Shows(app.View.CornersOf(b.Timeline, b.Board), 0))) Debug.LogError($"{says}, but that is outside the window");
+                if (app.Rig.CellWidth < App.SmallestCell) Debug.LogError($"{says}, but the cells are only {app.Rig.CellWidth} wide");
+            }
+            if (app.Session.State != state || app.Session.Pending != null) Debug.LogError("the click did something to the game");
         }
 
         /// <summary>A preview with a larger board moves all boards apart. Without it the boards to play must be in the window again.</summary>

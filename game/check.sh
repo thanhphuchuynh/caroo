@@ -48,9 +48,11 @@ check start -start &
 check lesson -lesson &
 check undo -undo &
 check computer -computer X -saves "$out/computer" &
-check computer-first -computer O &
-check computer-full -computer X -full -saves "$out/computer-full" &
+check computer-first -computer O -level Normal &
+check computer-full -computer X -full -level Normal -saves "$out/computer-full" &
 check lights -open "$games/before-jump.txt" -lights &
+check near-wins -open "$games/five-timelines.txt" -near-wins &
+check near-wins-small -open "$games/five-timelines.txt" -near-wins -size 900x640 &
 check hits -open "$games/cards.txt" -hits &
 check cancel -open "$games/cards.txt" -moves 10 -cancel "0 10 1 -1 expand" &
 wait

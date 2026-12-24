@@ -180,19 +180,30 @@ namespace Caro5D.Play
             return string.Join(" ", said);
         }
 
-        /// <summary>What the opponent of the side to move threatens, or nothing.</summary>
-        public static string Danger(GameState state) =>
-            state.ToMove is Side side ? Closest(state, side.Opponent(), Say($"{side.Opponent()} can win next turn", $"{side.Opponent()} có thể thắng ở lượt tới")) : "";
+        /// <summary>What the opponent of the side to move threatens, and where, or nothing.</summary>
+        /// <param name="place">Which one of <see cref="NearWins.Closest"/>. After the last one it begins again.</param>
+        public static string Danger(GameState state, int place = 0) =>
+            state.ToMove is Side side ? Closest(state, side.Opponent(), Say($"{side.Opponent()} can win next turn", $"{side.Opponent()} có thể thắng lượt tới"), place) : "";
 
-        /// <summary>What the side to move could do, or nothing.</summary>
-        public static string Chance(GameState state) => state.ToMove is Side side ? Closest(state, side, Say($"{side} can win now", $"{side} thắng được ngay")) : "";
+        /// <summary>What the side to move could do, and where, or nothing.</summary>
+        /// <param name="place">Which one of <see cref="NearWins.Closest"/>. After the last one it begins again.</param>
+        public static string Chance(GameState state, int place = 0) =>
+            state.ToMove is Side side ? Closest(state, side, Say($"{side} can win now", $"{side} thắng được ngay"), place) : "";
 
-        static string Closest(GameState state, Side side, string canWin)
+        static string Closest(GameState state, Side side, string canWin, int place)
         {
-            var near = NearWins.Of(state, side);
-            if (near.Count > 0) return near.Any(n => n.Missing.Count == 1) ? canWin : canWin + Say(", with a stone on each of two boards", ", bằng hai quân ở hai bàn");
-            var waiting = NearWins.Waiting(state, side).OrderBy(n => n.Missing.Count).ThenBy(n => n.Due).FirstOrDefault();
-            return waiting == null ? "" : Needs(waiting);
+            var places = NearWins.Closest(state, side);
+            if (places.Count == 0) return "";
+            place %= places.Count;
+            var line = places[place];
+            var ids = line.Cells.Select(c => c.Timeline).Distinct().OrderBy(id => id).Select(Timeline).ToList();
+            var isOne = ids.Count == 1;
+            var text = NearWins.IsWaiting(state, line) ? (isOne ? $"Timeline {ids[0]}: " : $"Timeline{Say("s", "")} {ids[0]} {Say("and", "và")} {ids[1]}: ") + Needs(line)
+                : canWin + (NearWins.IsJump(state, line) ? Say($", back on board {line.Due} of timeline {ids[0]}", $", về lại bàn {line.Due} của timeline {ids[0]}")
+                    : isOne ? Say($" on timeline {ids[0]}", $" ở timeline {ids[0]}")
+                    : Say($" over timelines {ids[0]} and {ids[1]}", $" qua timeline {ids[0]} và {ids[1]}")
+                        + (line.Missing.Count == 1 ? "" : Say(", a stone on each", ", mỗi bên một quân")));
+            return places.Count == 1 ? text : $"{text} ({place + 1}/{places.Count})";
         }
 
         /// <summary>What a line that waits still needs.</summary>
@@ -266,6 +277,8 @@ namespace Caro5D.Play
         public static string Play => Say("Play", "Chơi");
         public static string TwoPlayers => Say("Two players", "2 người");
         public static string AgainstComputer(Side player) => Say($"Computer, I play {player}", $"Đấu máy, tôi cầm {player}");
+
+        public static string NameOf(Level level) => level == Level.Easy ? Say("Easy", "Dễ") : Say("Normal", "Thường");
 
         public static string Expand => Say("Expand", "Mở rộng");
         public static string Rotate => Say("Rotate", "Xoay");

@@ -40,6 +40,54 @@ namespace Caro5D.Rules.Tests
             Assert.That(new StrikeSearch(1_000_000).Hold(next, Side.X, 1), Is.EqualTo(Verdict.Win));
         }
 
+        /// <summary>
+        /// X can win by force on timeline 0, with the card Expand. Going back in time first wins as well, and so does wasting
+        /// stones in a corner, but nobody can follow that.
+        /// </summary>
+        const string WonWithoutJumps = "0 0 -1 0, 1 0 -1 1, 0 1 -1 1, 1 1 0 0, 1 2 0 1, 0 2 -2 -1, 0 3 1 2, 1 3 1 1, " +
+            "1 4 -1 -1, 0 4 -3 -1 rot270, 0 5 1 0, 1 5 -1 0, 0 6 -1 0, 1 6 1 0, 0 7 1 -1, 1 7 2 0";
+
+        [Test]
+        public void Bot_WinsTheSimpleWay([Range(0, 5)] int seed)
+        {
+            var state = TestGame.Play(GameState.Start(GameSetup.Default), WonWithoutJumps.Split(','));
+            while (state.ToMove == Side.X)
+            {
+                var move = new Bot(seed).Choose(state);
+                var board = TestGame.Timeline(state, move.Timeline).BoardAt(move.Board)!;
+                Assert.That(state.JumpCost(move.Timeline, move.Board), Is.EqualTo(0), $"{move} goes back in time");
+                Assert.That(board.Stones.Any(s => Math.Abs(s.Key.X - move.Cell.X) <= 1 && Math.Abs(s.Key.Y - move.Cell.Y) <= 1), $"{move} is far from every stone");
+                state = state.TryApply(move).State;
+            }
+            Assert.That(new StrikeSearch(1_000_000).Hold(state, Side.X, 1), Is.EqualTo(Verdict.Win));
+        }
+
+        [Test]
+        public void EasyBot_TakesTheWinAndBlocks([Range(0, 3)] int seed)
+        {
+            var firstEight = string.Join(",", TestGame.Missed.Split(',').Take(8));
+            Assert.That(new Bot(seed, Level.Easy).Choose(TestGame.PlayWith("0,0,0", "0,0,0", firstEight)).ToString(), Is.EqualTo("0 8 3 0"));
+            Assert.That(new Bot(seed, Level.Easy).Choose(TestGame.PlayWith("6,1,1", "6,1,1", TestGame.FourToBlock)).ToString(), Is.EqualTo("0 7 3 0"));
+        }
+
+        /// <summary>It has the same energy and cards as everybody, but does not touch them, so that a new player can follow it.</summary>
+        [Test]
+        public void EasyBot_NeverJumpsOrPlaysCards()
+        {
+            Parallel.For(0, 20, seed =>
+            {
+                var easy = seed % 2 == 0 ? Side.X : Side.O;
+                var (bot, other) = (new Bot(seed, Level.Easy), new Bot(seed + 100));
+                var state = GameState.Start(GameSetup.Default);
+                while (state.Result == GameResult.InProgress)
+                {
+                    var move = state.ToMove == easy ? bot.Choose(state) : other.Choose(state);
+                    if (state.ToMove == easy && (move.Card != Card.None || state.JumpCost(move.Timeline, move.Board) > 0)) Assert.Fail($"the easy bot played {move}");
+                    state = state.TryApply(move).State;
+                }
+            });
+        }
+
         [Test]
         public void Bot_IsRepeatable() =>
             Assert.That(PlayGame(3).History.Select(m => m.ToString()), Is.EqualTo(PlayGame(3).History.Select(m => m.ToString())));

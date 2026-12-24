@@ -25,6 +25,7 @@ namespace Caro5D.Play
 
         readonly long budget;
         readonly Defence defence;
+        readonly int mostTimelines;
 
         /// <summary>The attacker's move that starts the win, after a Win.</summary>
         public Move? FirstMove { get; private set; }
@@ -33,10 +34,12 @@ namespace Caro5D.Play
         public long Used { get; private set; }
 
         /// <param name="budget">How many moves this object may try in its life. Counted instead of time, so results repeat.</param>
-        public StrikeSearch(long budget, Defence defence = Defence.Ordinary)
+        /// <param name="mostTimelines">The attacker does not jump when there are this many.</param>
+        public StrikeSearch(long budget, Defence defence = Defence.Ordinary, int mostTimelines = int.MaxValue)
         {
             this.budget = budget;
             this.defence = defence;
+            this.mostTimelines = mostTimelines;
         }
 
         /// <summary>Does the side to move win within this many of its own turns?</summary>
@@ -77,9 +80,11 @@ namespace Caro5D.Play
                 if (Try(state, new Move(timeline.Id, board.Number, cells.FirstCell(), card)) is GameState next) yield return next;
         }
 
+        bool MayJump(GameState state) => state.Timelines.Count < mostTimelines;
+
         Move? FindAttack(GameState state, Side attacker, int turns)
         {
-            if (Threats.WinningMove(state) is Move winning) return winning;
+            if (Threats.WinningMove(state, MayJump(state)) is Move winning) return winning;
             if (turns <= 1) return null;
             foreach (var next in Attacks(state, attacker, turns))
                 if (next.ToMove == attacker ? FindAttack(next, attacker, turns) != null : Holds(next, attacker, turns - 1, isTurnStart: true))
@@ -150,9 +155,10 @@ namespace Caro5D.Play
             // when a board can be rotated, which only the last stone of a turn may do.
             var playable = Playable(state);
             var isLast = playable.Count == 1;
-            if (state.Energy(attacker) == 0 && !hasRotate) playable = playable.GetRange(0, 1);
+            var past = MayJump(state) ? Threats.Past(state, attacker) : new List<(Timeline, Board)>();
+            if (past.Count == 0 && !hasRotate) playable = playable.GetRange(0, 1);
 
-            foreach (var (timeline, board) in playable.Concat(Threats.Past(state, attacker)))
+            foreach (var (timeline, board) in playable.Concat(past))
             {
                 var free = timeline.FreeCells(board);
                 var isJump = board.Number < timeline.Latest.Number;

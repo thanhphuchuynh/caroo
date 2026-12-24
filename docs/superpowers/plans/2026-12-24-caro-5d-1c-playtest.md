@@ -496,6 +496,15 @@ Người dùng duyệt đợt 2. Thử sáu cách mở đầu bằng máy trư�
 - [x] Chừa chỗ cho nhãn NOW dưới tờ giấy báo lượt khi chỉ có một hoặc hai bàn phải đánh.
 - [x] Người dùng chọn hai timeline làm mặc định cho ván đầy đủ. Bài học và ván đầu giữ một timeline.
 
+### Task 13: Máy dễ theo hơn
+
+Tự đánh giá bằng 2 ván đánh tay và người chơi mô phỏng, rồi người dùng duyệt cả ba việc.
+
+- [x] Khi thắng chắc, máy chọn cách ít nhảy nhất và quân thường tốt nhất (`Bot.Strike`, `StrikeSearch` có `mostTimelines`).
+- [x] Mức Easy và Normal (`Level`), Easy chọn sẵn, app nhớ mức của ván gần nhất.
+- [x] Tờ giấy báo lượt nói rõ chỗ sắp thắng và bấm vào thì tới (`NearWins.Closest`, `App.LookAtNearWin`).
+- [x] `check.sh`: `near-wins`, `near-wins-small`, và mọi ván đấu máy so từng nước với mức đã chọn.
+
 ---
 
 ## Đối chiếu với thiết kế

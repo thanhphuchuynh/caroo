@@ -54,6 +54,19 @@ namespace Caro5D.Rules.Tests
         public void RowsThatDoNotCount(string moves, string text) =>
             Assert.That(Texts.Of(NotALineTests.AtLastStone(NotALineTests.Play(moves))!), Is.EqualTo(text));
 
+        [Test]
+        public void DangerAndChance_SayWhere()
+        {
+            var five = TestGame.Play(GameState.Start(GameSetup.Default), NearWinTests.FiveTimelines.Split(','));
+            Assert.That(Texts.Danger(five, 1), Is.EqualTo("X có thể thắng lượt tới ở timeline +4 (2/2)"));
+            var trick = TestGame.Play(TestGame.Trick.TrimEnd(',', ' ').Split(','));
+            Assert.That(Texts.Danger(trick), Is.EqualTo("X có thể thắng lượt tới qua timeline 0 và +1, mỗi bên một quân"));
+            var missed = TestGame.PlayWith("6,1,1", "6,1,1", TestGame.Missed);
+            Assert.That(Texts.Chance(missed), Is.EqualTo("X thắng được ngay, về lại bàn 8 của timeline 0"));
+            var away = TestGame.PlayWith("6,1,1", "6,1,1", "0 0 0 0, 0 1 -3 3, 0 2 1 0, 0 3 -2 3, 0 4 3 -3, 0 5 -1 3, 0 6 2 -3, 0 7 0 3, 0 0 3 3, 1 1 2 2");
+            Assert.That(Texts.Danger(away), Is.EqualTo("Timeline 0: O thiếu 1 quân ở bàn 8, bàn này đang chờ"));
+        }
+
         [TestCase(1, "+1")]
         [TestCase(0, "0")]
         [TestCase(-2, "-2")]

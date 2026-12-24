@@ -124,7 +124,8 @@ namespace Caro5D.Game
         readonly HandChoice x = new HandChoice(Side.X), o = new HandChoice(Side.O);
         readonly Hand[] hands;
         readonly VisualElement game, turn, preview, start, rules, leave;
-        readonly Label status, todo, chance, danger, message;
+        readonly Label status, todo, message;
+        readonly Button chance, danger;
         readonly VisualElement signs;
         readonly VisualElement legend;
         readonly Label lowerSheet, upperSheet;
@@ -133,6 +134,7 @@ namespace Caro5D.Game
 
         /// <summary>The buttons for who plays, with the side of the computer that each one stands for.</summary>
         readonly List<(Button Button, Side? Computer)> opponents = new List<(Button, Side?)>();
+        readonly VisualElement levels;
         readonly Dictionary<KeyCode, Action> keys;
         bool isLesson;
 
@@ -157,8 +159,15 @@ namespace Caro5D.Game
             Drawings.TapedStrip(turn);
             status = Text(turn, "", "big");
             todo = Text(turn, "", "small");
-            chance = Text(turn, "", "chance");
-            danger = Text(turn, "", "danger");
+            chance = NearWin("chance", side => side);
+            danger = NearWin("danger", side => side.Opponent());
+            Button NearWin(string name, Func<Side, Side> whose)
+            {
+                var button = Button(turn, name, " ", () => app.LookAtNearWin(whose(app.Session.State.ToMove!.Value)), name);
+                button.AddToClassList("near-win");
+                button.Add(Drawings.Pointer(Vector2.right, "icon"));
+                return button;
+            }
             again = Button(turn, "again", Texts.NewGame, () => ShowStart(true), "main");
             message = Text(middle, "", "message");
             legend = Box(middle, "legend", "row");
@@ -197,8 +206,12 @@ namespace Caro5D.Game
             Opponent("play-O", Texts.AgainstComputer(Side.O), Side.X);
             void Opponent(string name, string text, Side? computer) => opponents.Add((Button(who, name, text, () => ChooseOpponent(computer)), computer));
 
+            levels = Box(who, "levels", "row");
+            foreach (Level level in Enum.GetValues(typeof(Level))) Button(levels, $"level-{level}", Texts.NameOf(level), () => ChooseLevel(level));
+
             // Somebody who opens the game is mostly alone.
             ChooseOpponent(Side.O);
+            ChooseLevel(App.RememberedLevel());
             var choices = Box(card, "choices", "row");
             choices.Add(x.Element);
             choices.Add(o.Element);
@@ -364,6 +377,16 @@ namespace Caro5D.Game
         {
             Computer = computer;
             foreach (var opponent in opponents) opponent.Button.EnableInClassList("on", opponent.Computer == computer);
+            levels.style.visibility = computer != null ? Visibility.Visible : Visibility.Hidden;
+        }
+
+        /// <summary>How well the computer is going to play.</summary>
+        public Level Level { get; private set; }
+
+        public void ChooseLevel(Level level)
+        {
+            Level = level;
+            foreach (Level other in Enum.GetValues(typeof(Level))) levels.Q($"level-{other}").EnableInClassList("on", other == level);
         }
 
         void Learn()
@@ -377,7 +400,7 @@ namespace Caro5D.Game
         void Play()
         {
             ShowStart(false);
-            app.StartGame(Chosen, Computer);
+            app.StartGame(Chosen, Computer, Level);
         }
 
         void AskNewGame()
@@ -447,10 +470,13 @@ namespace Caro5D.Game
 
             // The preview has its own numbers, for the game after the move.
             var isHelping = app.IsHelping;
-            chance.text = isHelping ? Texts.Chance(state) : "";
-            danger.text = isHelping ? Texts.Danger(state) : "";
-            Show(chance, chance.text != "");
-            Show(danger, danger.text != "");
+            Say(chance, isHelping && state.ToMove is Side mover ? Texts.Chance(state, app.NearWinShown(mover)) : "");
+            Say(danger, isHelping && state.ToMove is Side waiter ? Texts.Danger(state, app.NearWinShown(waiter.Opponent())) : "");
+            static void Say(Button button, string text)
+            {
+                button.Q<Label>().text = text;
+                Show(button, text != "");
+            }
             turn.EnableInClassList("won", state.WinningLine != null);
             Show(again, state.Result != GameResult.InProgress);
             turn.EnableInClassList("x", side == Side.X);

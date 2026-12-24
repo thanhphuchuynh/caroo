@@ -241,7 +241,8 @@ Lý do thử: với luật một timeline, khoảng 14 lượt đầu chỉ là 
 | Tỷ lệ thắng sau khi nhảy, so với nước thường tốt nhất, 100 thế cờ | kém 7 điểm, sai số 7 | kém 1 điểm, sai số 7 |
 
 - Phần 5D đến sớm hơn hẳn, và ván không dài thêm.
-- Đủ thẻ thì cân bằng. **Không thẻ thì X lợi 20 điểm.** Đã thử bù cho O: timeline thứ hai có sẵn một quân X ở góc, và X mở đầu bằng một quân. X còn thắng 53% trong 400 ván. Chưa đưa vào luật.
+- Đủ thẻ thì cân bằng với máy lúc đó. **Đo lại cùng ngày, sau khi máy biết chọn cách thắng gọn hơn: X thắng 57%, 800 ván, sai số 3,5 điểm.** Mở đầu một timeline vẫn là 50%, 400 ván, sai số 5 điểm. Vậy hai timeline có thể lợi cho X một chút, cần để ý khi hai người chơi với nhau. Các số khác trong bảng là của máy cũ.
+- **Không thẻ thì X lợi 20 điểm.** Đã thử bù cho O: timeline thứ hai có sẵn một quân X ở góc, và X mở đầu bằng một quân. X còn thắng 53% trong 400 ván. Chưa đưa vào luật.
 - Nhảy vẫn là một lựa chọn thật: tốt hơn nước thường ở 39% số thế cờ với hai timeline, 34% với một timeline.
 - Đã thử thêm ba timeline: X thắng 60%, và lượt nào cũng ba bàn. Hai bàn 5x5: dài hơn, 17 lượt và 36 nước. Cả hai chỉ chạy 60 ván.
 - Đòn thắng chắc: cả 490 kiểu lượt đầu của X đều có nước đáp chặn được đòn dài 2 lượt. Dò đòn 3 lượt không xong trong thời gian cho phép, nên **chưa biết**. Trong 800 ván, ván ngắn nhất kết thúc ở lượt 8.
@@ -310,11 +311,15 @@ Phần này là chuẩn để viết code. Nếu câu chữ ở trên gây hiể
   - **Trợ giúp phải nói đủ.** Hàng 4 trên bàn đang chờ được khoanh nét đứt, khung xem trước có dòng "On waiting boards", bàn đèn và tờ giấy báo lượt cũng nói. Trước đó sau 43% số lần nhảy (269 lần, 150 ván máy tự đánh) có hàng 4 đang chờ mà trợ giúp không nhắc.
   - **Ô cờ không bao giờ nhỏ hơn 18 điểm** khi người chơi chưa tự thu nhỏ. Trước đó ô còn 9 điểm. Đã thử 24 điểm, nhưng với ba timeline thì có bàn phải đánh nằm khuất. Bàn nào vẫn khuất thì mép màn hình có biển chỉ, bấm vào là tới. Lần mở đầu tiên cửa sổ chiếm 85% màn hình.
   - **Mọi trợ giúp nói cùng một điều.** Tờ giấy báo lượt nói cả "thắng được ngay" lẫn "đối thủ có thể thắng", kể cả khi cần mỗi bàn một quân. Có kiểm thử so tờ giấy này với các dấu trên bàn ở mọi vị trí của 60 ván.
+  - **Tờ giấy nói rõ chỗ** **[Bạn duyệt]**, ví dụ "X can win next turn on timeline +4 (2/2)". Bấm vào dòng đó thì camera tới đúng bàn, bấm nữa thì tới chỗ tiếp theo. Trước đó với nhiều timeline, bàn nguy hiểm có thể nằm ngoài màn hình mà không ai chỉ.
   - Ô còn thiếu quân được đánh dấu bằng bốn góc vuông, vì vòng tròn trông như quân O.
   - **Bài học 1 phút** (`Caro5D.Play/Lesson.cs`): bấm theo ô được đánh dấu, 5 quân là thắng xuyên hai timeline. Người chưa chơi lần nào thấy nút này nổi nhất, và ván mặc định là ván không thẻ.
   - Trục x, y, z chỉ vẽ ở bàn đã xoay. Phím tắt của hai thẻ là E và R, vì số 1 và 2 trông như số thẻ còn lại.
 - **Đấu với máy, ngày 2026-12-24** **[Bạn yêu cầu]**: màn bắt đầu chọn hai người, hoặc đấu máy và cầm X hay O. Mặc định là đấu máy và cầm X, vì người mở game thường ngồi một mình.
-  - Máy là `Caro5D.Play/Bot.cs`, chính là máy đã dùng để dò lỗ hổng luật ở bước 1b. Chỉ có một mức. Nó biết thắng, chặn và ép thắng trong 2 lượt, nhưng nhảy về quá khứ còn ngẫu nhiên.
+  - Máy là `Caro5D.Play/Bot.cs`, chính là máy đã dùng để dò lỗ hổng luật ở bước 1b. Mức **Normal** biết thắng, chặn và ép thắng trong 2 lượt, nhưng nhảy về quá khứ còn ngẫu nhiên.
+  - Mức **Easy** **[Bạn duyệt]** cũng thắng, chặn và xếp hàng, nhưng không tính trước, không nhảy và không dùng thẻ. Đây là mức chọn sẵn, tới khi người chơi chọn mức khác. App nhớ mức của ván đấu máy gần nhất.
+  - Đo bằng người chơi mô phỏng không nhảy và không dùng thẻ, 200 ván mỗi ô. Người chỉ biết caro thường thắng Easy 32%, Normal 11%. Người đọc được gợi ý "sắp thắng" thắng Easy 56%, Normal 40%. Người thật có thể khác.
+  - Khi thắng chắc, máy chọn cách ít nhảy nhất, và trong đó chọn quân thường tốt nhất mà vẫn giữ được thắng. Trước đó nó lấy cách đầu tiên tìm thấy: 14% số ván có lượt nhảy từ hai lần trở lên, có lần từ 2 lên 5 timeline trong một lượt. Giờ còn dưới 1%, và máy vẫn thắng ngang như cũ.
   - Máy nghĩ song song với phần vẽ. Nó chờ quân của người chơi hiện xong rồi mới đánh, và không đánh khi người chơi đang mở luật, soi đèn hoặc kéo camera.
   - Người chơi không được xem trước nước của máy. Vì vậy máy nhảy hoặc dùng thẻ thì có dòng chữ nói nó vừa làm gì, và camera cho thấy cả bàn nó nhảy từ đó.
   - Phím Z lấy lại quân của mình cùng các quân máy đánh sau đó, bao nhiêu nước cũng được, kể cả khi ván đã xong.
