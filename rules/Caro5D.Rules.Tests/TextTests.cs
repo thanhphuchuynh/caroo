@@ -110,6 +110,22 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test]
+        public void Hand_ShowsWhatIsLeft()
+        {
+            var state = TestGame.PlayWith("6,1,1", "5,0,1", "0 0 0 0, 0 1 1 1, 0 0 2 0 expand");
+            Assert.That(Texts.Hand(state, Side.X), Is.EqualTo("X: năng lượng 5/6, mở rộng 0, xoay 1"));
+            Assert.That(Texts.Hand(state, Side.O), Is.EqualTo("O: năng lượng 5/5, mở rộng 0, xoay 1"));
+        }
+
+        [Test]
+        public void Choice_SaysWhyACardIsLocked()
+        {
+            var state = TestGame.Play("0 0 0 0", "0 1 1 1");
+            Assert.That(Texts.Choice(Card.Rotate90, MoveError.None, state, Move.Parse("0 2 2 2")), Is.EqualTo("Xoay 90°"));
+            Assert.That(Texts.Choice(Card.Rotate90, MoveError.NoCardLeft, state, Move.Parse("0 2 2 2")), Is.EqualTo("Xoay 90°: Hết thẻ này."));
+        }
+
+        [Test]
         public void Status()
         {
             Assert.That(Texts.Status(Start), Is.EqualTo("X tới lượt"));

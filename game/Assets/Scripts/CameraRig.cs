@@ -18,7 +18,6 @@ namespace Caro5D.Game
         const float TopInset = 120, BottomInset = 90;
 
         Camera lens = null!;
-        VisualElement surface = null!;
 
         // The table point in the middle of the panel, and how far away the camera is.
         Vector2 focus;
@@ -34,7 +33,10 @@ namespace Caro5D.Game
         /// <summary>Goes up when anything on the panel moves.</summary>
         public int Version { get; private set; }
 
-        public Vector2 PanelSize => surface.layout.size;
+        /// <summary>Covers the whole panel and gets the mouse events of the table.</summary>
+        public VisualElement Surface { get; private set; } = null!;
+
+        public Vector2 PanelSize => Surface.layout.size;
 
         public bool Tilted
         {
@@ -50,7 +52,7 @@ namespace Caro5D.Game
         {
             lens = camera;
             lens.fieldOfView = FieldOfView;
-            this.surface = surface;
+            Surface = surface;
             surface.RegisterCallback<GeometryChangedEvent>(_ => Version++);
             Apply();
         }
@@ -102,14 +104,27 @@ namespace Caro5D.Game
         float DistanceFor(Vector2 size) =>
             Mathf.Max(size.y, size.x * PanelSize.y / PanelSize.x) / (2 * Mathf.Tan(FieldOfView / 2 * Mathf.Deg2Rad));
 
-        /// <summary>Shows this part of the table, as large as possible, without the strip on the right.</summary>
-        public void Frame(Vector2 min, Vector2 max, float rightInset)
+        /// <summary>True when all of this part can be seen, left of the strip on the right and above the buttons.</summary>
+        public bool Shows(Vector2 min, Vector2 max, float rightInset)
+        {
+            var box = PanelBoxOf(min, max);
+            return box.xMin >= 0 && box.yMin >= 0 && box.xMax <= PanelSize.x - rightInset && box.yMax <= PanelSize.y - BottomInset;
+        }
+
+        /// <summary>
+        /// Shows this part of the table left of the strip on the right, as large as possible, but a board never takes more
+        /// than about half of the height or the width.
+        /// </summary>
+        /// <param name="mayZoomIn">Whether the camera may get closer than it is.</param>
+        public void Frame(Vector2 min, Vector2 max, float rightInset, bool mayZoomIn)
         {
             var start = (focus, distance);
             var area = Rect.MinMaxRect(Margin, TopInset, Mathf.Max(Margin + 100, PanelSize.x - rightInset - Margin),
                 Mathf.Max(TopInset + 100, PanelSize.y - BottomInset));
 
-            float near = DistanceFor(Vector2.one * (boardSize + 1)), far = DistanceFor((max - min) * 10 + Vector2.one * boardSize);
+            float near = DistanceFor(Vector2.one * (boardSize / .45f)), far = DistanceFor((max - min) * 10 + Vector2.one * boardSize);
+            if (!mayZoomIn) near = Mathf.Max(near, distance);
+            far = Mathf.Max(far, near);
             for (var i = 0; i < 20; i++)
             {
                 distance = (near + far) / 2;
@@ -131,23 +146,23 @@ namespace Caro5D.Game
                 Apply();
                 for (var i = 0; i < 3; i++)
                 {
-                    focus += ToTable(Box().center) - ToTable(area.center);
+                    focus += ToTable(PanelBoxOf(min, max).center) - ToTable(area.center);
                     Apply();
                 }
-                var box = Box();
+                var box = PanelBoxOf(min, max);
                 return box.width <= area.width && box.height <= area.height;
             }
+        }
 
-            Rect Box()
-            {
-                var a = ToPanel(min);
-                var b = ToPanel(max);
-                var c = ToPanel(new Vector2(min.x, max.y));
-                var d = ToPanel(new Vector2(max.x, min.y));
-                var low = Vector2.Min(Vector2.Min(a, b), Vector2.Min(c, d));
-                var high = Vector2.Max(Vector2.Max(a, b), Vector2.Max(c, d));
-                return new Rect(low, high - low);
-            }
+        Rect PanelBoxOf(Vector2 min, Vector2 max)
+        {
+            var a = ToPanel(min);
+            var b = ToPanel(max);
+            var c = ToPanel(new Vector2(min.x, max.y));
+            var d = ToPanel(new Vector2(max.x, min.y));
+            var low = Vector2.Min(Vector2.Min(a, b), Vector2.Min(c, d));
+            var high = Vector2.Max(Vector2.Max(a, b), Vector2.Max(c, d));
+            return new Rect(low, high - low);
         }
 
         void Update()

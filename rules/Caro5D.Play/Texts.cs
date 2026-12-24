@@ -81,6 +81,16 @@ namespace Caro5D.Play
             return cost <= energy ? $"{cost} năng lượng" : $"cần {cost}, còn {energy}";
         }
 
+        public static string Hand(GameState state, Side side)
+        {
+            var energy = (side == Side.X ? state.Setup.X : state.Setup.O).Energy;
+            return $"{side}: năng lượng {state.Energy(side)}/{energy}, mở rộng {state.ExpandCards(side)}, xoay {state.RotateCards(side)}";
+        }
+
+        /// <summary>A card in the preview, with the reason when it cannot be played there.</summary>
+        public static string Choice(Card card, MoveError error, GameState state, Move move) =>
+            error == MoveError.None ? Of(card) : $"{Of(card)}: {Of(error, state, move)}";
+
         public static string Status(GameState state) => state.Result switch
         {
             GameResult.XWins => "X thắng",
@@ -88,6 +98,31 @@ namespace Caro5D.Play
             GameResult.Draw => "Hoà",
             _ => $"{state.ToMove} tới lượt",
         };
+
+        public const string Title = "Caro 5D";
+        public const string Energy = "Năng lượng";
+        public const string ExpandCard = "Thẻ mở rộng";
+        public const string RotateCard = "Thẻ xoay";
+        public const string FirstGame = "Ván đầu (không thẻ)";
+        public const string FullGame = "Đầy đủ";
+        public const string Play = "Chơi";
+
+        public const string UseCard = "Dùng thẻ (C)";
+        public const string MarkNearWins = "Tô hàng sắp thành (H)";
+        public const string Tilt = "Nghiêng (T)";
+        public const string BoardsToPlay = "Bàn cần đánh (Space)";
+        public const string ShowRules = "Luật (L)";
+        public const string NewGame = "Ván mới";
+
+        public const string PreviewTitle = "Xem trước";
+        public const string Confirm = "Xác nhận (Enter)";
+        public const string Cancel = "Huỷ (Esc)";
+
+        public const string RulesTitle = "Luật";
+        public const string Close = "Đóng (Esc)";
+        public const string LeaveGame = "Bỏ ván đang chơi?";
+        public const string KeepPlaying = "Chơi tiếp (Esc)";
+        public const string NotSaved = "Không lưu được ván này.";
 
         public const string Rules =
             "Thắng khi có 5 quân liền một hàng trên một bàn. Hoặc 3 quân ở một timeline nối 2 quân ở timeline kề: " +

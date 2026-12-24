@@ -8,11 +8,13 @@ out=$PWD/out/shots
 rm -rf "$out"
 mkdir -p "$out"
 
+# shot <name> <game> <arguments>. The game "-" is the start screen.
 shot() {
     name=$1
     game=$2
     shift 2
-    "$app" -batchmode -logFile "$out/$name.log" -open "$games/$game.txt" -shot "$out/$name.png" "$@" > "$out/$name.out" 2>&1 && return
+    [ "$game" = - ] || set -- -open "$games/$game.txt" "$@"
+    "$app" -batchmode -logFile "$out/$name.log" -shot "$out/$name.png" "$@" > "$out/$name.out" 2>&1 && return
     echo "FAILED $name"
     grep -hE "^(Error|Exception|Assert)|too slow|Exception:" "$out/$name.log" "$out/$name.out" | sort -u | head -5
     touch "$out/failed"
@@ -27,6 +29,14 @@ shot jump-with-rotation before-jump -preview "0 4 0 2 rot90" &
 shot two-sizes cross -moves 20 -frame "0 9 1 14" &
 wait
 shot not-a-line not-a-line -hover "0 5 2 0" &
+shot start - &
+wait
+shot rules - -rules &
+shot price before-jump -hover "0 2 1 -2" &
+shot rotation-locked before-jump -moves 8 -preview "0 5 2 2" &
+wait
+shot no-near-wins trick -plain &
+shot small-window before-jump -size 900x600 -preview "0 4 0 2 expand" &
 shot long long -moves 202 -time &
 wait
 grep -h "boards:" "$out/long.out" "$out/long.log" | sort -u

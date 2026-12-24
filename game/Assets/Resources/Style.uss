@@ -56,3 +56,174 @@
     background-color: rgba(60, 56, 50, 0.92);
     translate: -50% -100%;
 }
+
+
+/* The boxes around the table. */
+.box {
+    position: absolute;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background-color: rgba(253, 251, 245, 0.95);
+    border-width: 1px;
+    border-color: rgb(208, 200, 184);
+}
+
+.box Label {
+    margin: 0;
+    padding: 0;
+    font-size: 14px;
+    color: rgb(60, 56, 50);
+    white-space: normal;
+}
+
+.box .big {
+    font-size: 22px;
+    -unity-font-style: bold;
+    margin-bottom: 4px;
+}
+
+.box .x {
+    color: rgb(196, 62, 44);
+}
+
+.box .o {
+    color: rgb(32, 92, 170);
+}
+
+.row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.box Button {
+    margin: 3px;
+    padding: 7px 12px;
+    font-size: 14px;
+    color: rgb(60, 56, 50);
+    background-color: rgb(240, 235, 224);
+    border-width: 1px;
+    border-color: rgb(188, 180, 164);
+    border-radius: 6px;
+}
+
+.box Button:hover:enabled {
+    background-color: rgb(226, 219, 203);
+}
+
+.box Button.on {
+    background-color: rgb(250, 219, 150);
+    border-color: rgb(200, 140, 20);
+}
+
+.box Button.main {
+    color: rgb(253, 251, 245);
+    background-color: rgb(60, 56, 50);
+    border-color: rgb(60, 56, 50);
+}
+
+.box Button.main:hover:enabled {
+    background-color: rgb(96, 90, 80);
+}
+
+.box Button:disabled {
+    opacity: 1;
+    color: rgb(140, 132, 118);
+    background-color: rgb(248, 245, 237);
+    border-color: rgb(222, 215, 200);
+}
+
+#status {
+    left: 14px;
+    top: 14px;
+}
+
+#bar {
+    left: 14px;
+    right: 14px;
+    bottom: 12px;
+    padding: 4px 8px;
+}
+
+#bar .message {
+    align-self: center;
+    margin: 4px 0;
+    font-size: 15px;
+    -unity-font-style: bold;
+}
+
+#banner {
+    top: 14px;
+    left: 50%;
+    translate: -50% 0;
+    align-items: center;
+}
+
+#preview {
+    right: 14px;
+    top: 14px;
+    bottom: 80px;
+    width: 312px;
+}
+
+#preview .line {
+    margin-bottom: 4px;
+}
+
+#preview ScrollView {
+    flex-shrink: 1;
+    margin: 6px 0;
+}
+
+#preview .choice {
+    padding: 5px 10px;
+    -unity-text-align: middle-left;
+    white-space: normal;
+}
+
+#preview .answers {
+    flex-shrink: 0;
+}
+
+/* A card in the middle, and nothing behind it can be clicked. */
+.overlay {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(60, 56, 50, 0.45);
+}
+
+#card {
+    position: relative;
+    background-color: rgb(253, 251, 245);
+    max-width: 640px;
+    max-height: 90%;
+    padding: 20px 26px;
+    align-items: center;
+}
+
+#card ScrollView {
+    flex-shrink: 1;
+    margin: 10px 0;
+}
+
+#card .hand {
+    width: 250px;
+    margin: 6px 14px;
+}
+
+#card .hand .big {
+    -unity-text-align: middle-center;
+}
+
+#card #go {
+    margin-top: 10px;
+}
+
+#rules .rules-text {
+    font-size: 15px;
+}

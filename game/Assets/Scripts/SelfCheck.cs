@@ -18,14 +18,15 @@ namespace Caro5D.Game
     /// </summary>
     public sealed class SelfCheck : MonoBehaviour
     {
-        const float PreviewInset = 340;
-
         Camera lens = null!;
         RenderTexture picture = null!, panel = null!;
         bool failed;
 
-        /// <summary>-open game.txt, cut after -moves.</summary>
-        public GameState Game { get; private set; } = GameState.Start(GameSetup.Default);
+        /// <summary>-open game.txt, cut after -moves. Without it the app begins with the start screen.</summary>
+        public GameState? Game { get; private set; }
+
+        /// <summary>-saves: where to save the games, or nothing to save none.</summary>
+        public string? SavesFolder => Argument("-saves");
 
         /// <summary>-scale: pixels per panel point.</summary>
         public float Scale { get; private set; } = 1;
@@ -54,9 +55,10 @@ namespace Caro5D.Game
             panel = new RenderTexture(size[0], size[1], 24);
 
             if (!(Argument("-open") is string file)) return;
-            Game = GameRecord.Read(File.ReadAllText(file));
+            var game = GameRecord.Read(File.ReadAllText(file));
             if (Argument("-moves") is string moves)
-                Game = Game.History.Take(int.Parse(moves)).Aggregate(GameState.Start(Game.Setup), (state, move) => state.TryApply(move).State);
+                game = game.History.Take(int.Parse(moves)).Aggregate(GameState.Start(game.Setup), (state, move) => state.TryApply(move).State);
+            Game = game;
         }
 
         static void Say(string text) => Console.WriteLine(text);
@@ -74,7 +76,11 @@ namespace Caro5D.Game
         public IEnumerator Run(App app)
         {
             app.Rig.Tilted = Has("-tilt");
-            if (Has("-plain")) app.ShowNearWins = false;
+            if (Argument("-replay") is string record) yield return Replay(app, File.ReadAllText(record));
+            if (Has("-drag")) yield return Drag(app);
+
+            if (Has("-plain")) app.ToggleNearWins();
+            if (Has("-rules")) app.Hud.ShowRules();
             var preview = Argument("-preview");
             if (preview != null)
             {
@@ -86,7 +92,7 @@ namespace Caro5D.Game
             }
             app.Refresh();
             if (Argument("-frame") is string corners) FrameBoards(app, corners.Split(' ').Select(int.Parse).ToArray());
-            else app.FrameAll(preview != null ? PreviewInset : 0);
+            else app.LookAtEverything(preview != null ? App.PreviewInset : 0);
 
             Spot? hover = null;
             if (Argument("-hover") is string at)
@@ -101,13 +107,85 @@ namespace Caro5D.Game
             Application.Quit(failed ? 1 : 0);
         }
 
+        /// <summary>Plays a recorded game again with mouse events, and compares the result with the record, move by move.</summary>
+        IEnumerator Replay(App app, string record)
+        {
+            var game = GameRecord.Read(record);
+            app.Hud.Choose(game.Setup);
+            yield return Click(app, "play");
+            int moves = 0, notices = 0;
+            foreach (var move in game.History)
+            {
+                var spot = new Spot(move.Timeline, move.Board, move.Cell);
+                var centre = app.View.Table.Centre(spot.Timeline, spot.Board).ToUnity();
+                var half = Vector2.one * app.View.Table.BoardSize / 2;
+                app.Rig.Frame(centre - half, centre + half, 0, true);
+                if (move.Card != Card.None) yield return Click(app, "use-card");
+                yield return Click(app, app.Rig.ToPanel(app.View.Table.At(spot).ToUnity()));
+                if (move.Card != Card.None) yield return Click(app, $"card-{move.Card}");
+                if (app.Session.Pending != null) yield return Click(app, "confirm");
+
+                if (app.Hud.Message.Contains(Texts.NotSaved)) notices++;
+                var played = app.Session.State.History;
+                if (played.Count == ++moves && played[moves - 1].ToString() == move.ToString()) continue;
+                Debug.LogError($"move {moves}, {move}, was not played. The last one is {(played.Count > 0 ? played[played.Count - 1].ToString() : "none")}. {app.Hud.Message}");
+                yield break;
+            }
+            if (notices != (Has("-expect-notice") ? 1 : 0)) Debug.LogError($"{notices} moves said that the game is not saved");
+            if (GameRecord.Write(app.Session.State) != record) Debug.LogError("the game is different from the record");
+        }
+
+        /// <summary>Presses on a free cell, moves the mouse and lets go: the table moves, and no stone is played.</summary>
+        IEnumerator Drag(App app)
+        {
+            yield return Click(app, "play");
+            var start = app.Rig.ToPanel(app.View.Table.At(new Spot(0, 0, new Cell(0, 0))).ToUnity());
+            var end = start + new Vector2(40, 0);
+            Send(app, EventType.MouseDown, start);
+            for (var i = 1; i <= 8; i++) Send(app, EventType.MouseMove, Vector2.Lerp(start, end, i / 8f));
+            Send(app, EventType.MouseUp, end);
+            yield return null;
+
+            var now = app.Rig.ToPanel(app.View.Table.At(new Spot(0, 0, new Cell(0, 0))).ToUnity());
+            if (app.Session.State.History.Count > 0) Debug.LogError("dragging played a stone");
+            if ((now - end).magnitude > 1) Debug.LogError($"the cell is at {now}, but the mouse is at {end}");
+        }
+
+        /// <summary>Clicks in the middle of a button, if that is what the mouse finds there.</summary>
+        IEnumerator Click(App app, string button)
+        {
+            yield return null;
+            yield return null;
+            var root = app.Rig.Surface.panel.visualTree;
+            var target = root.Q(button);
+            if (target == null) Debug.LogError($"there is no {button}");
+            else if (root.panel.Pick(target.worldBound.center) != target) Debug.LogError($"{button} is covered or outside the window");
+            else yield return Click(app, target.worldBound.center);
+        }
+
+        static IEnumerator Click(App app, Vector2 at)
+        {
+            Send(app, EventType.MouseMove, at);
+            Send(app, EventType.MouseDown, at);
+            Send(app, EventType.MouseUp, at);
+            yield return null;
+        }
+
+        static void Send(App app, EventType type, Vector2 at)
+        {
+            var mouse = new Event { type = type, mousePosition = at, button = 0, clickCount = 1 };
+            using EventBase sent = type == EventType.MouseDown ? PointerDownEvent.GetPooled(mouse)
+                : type == EventType.MouseUp ? PointerUpEvent.GetPooled(mouse) : (EventBase)PointerMoveEvent.GetPooled(mouse);
+            app.Rig.Surface.panel.visualTree.SendEvent(sent);
+        }
+
         /// <summary>-frame "timeline board timeline board": two opposite corners.</summary>
         static void FrameBoards(App app, int[] corners)
         {
             var a = app.View.Table.Centre(corners[0], corners[1]).ToUnity();
             var b = app.View.Table.Centre(corners[2], corners[3]).ToUnity();
             var half = Vector2.one * app.View.Table.BoardSize / 2;
-            app.Rig.Frame(Vector2.Min(a, b) - half, Vector2.Max(a, b) + half, 0);
+            app.Rig.Frame(Vector2.Min(a, b) - half, Vector2.Max(a, b) + half, 0, true);
         }
 
         /// <summary>The second drawing, because code is compiled during the first one, and the slowest cell to point at.</summary>
