@@ -9,6 +9,7 @@
     <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../Caro5D.Lab/Caro5D.Lab.csproj" />
     <ProjectReference Include="../Caro5D.Rules/Caro5D.Rules.csproj" />
   </ItemGroup>
 </Project>

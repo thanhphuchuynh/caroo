@@ -14,6 +14,22 @@ namespace Caro5D.Rules.Tests
             "0 5 -1 0", "0 6 2 2", "0 7 2 -2", "0 8 -3 3", "0 9 -3 -3",
         };
 
+        /// <summary>X jumped to board 2. A row over two boards needs one more stone on each, and O moves on the new board.</summary>
+        public const string Trick = "0 0 0 0, 0 1 0 1, 0 2 1 0, 0 3 1 1, 0 2 -2 0, ";
+
+        /// <summary>X had four in a row on board 8 and played elsewhere, then O closed the row.</summary>
+        public const string Missed = "0 0 -1 0, 0 1 -3 -3, 0 2 0 0, 0 3 -3 -2, 0 4 1 0, 0 5 -3 -1, 0 6 2 0, 0 7 -2 0, 0 8 0 3, 0 9 3 0";
+
+        /// <summary>Plays comma-separated moves. Each hand is "energy,expandCards,rotateCards".</summary>
+        public static GameState PlayWith(string x, string o, string moves) =>
+            Play(GameState.Start(new GameSetup(Hand(x), Hand(o))), moves.Split(','));
+
+        static PlayerSetup Hand(string text)
+        {
+            var parts = text.Split(',').Select(int.Parse).ToArray();
+            return new PlayerSetup(parts[0], parts[1], parts[2]);
+        }
+
         public static GameState Play(params string[] moves) => Play(GameState.Start(GameSetup.Default), moves);
 
         public static GameState Play(GameState from, params string[] moves)

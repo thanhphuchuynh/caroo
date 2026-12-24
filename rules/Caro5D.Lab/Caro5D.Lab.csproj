@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Caro5D.Rules.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Caro5D.Rules/Caro5D.Rules.csproj" />
+  </ItemGroup>
+</Project>
