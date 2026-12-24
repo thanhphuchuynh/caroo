@@ -1,0 +1,73 @@
+using System.Linq;
+using Caro5D.Lab;
+using NUnit.Framework;
+
+namespace Caro5D.Rules.Tests
+{
+    public class LabTests
+    {
+        static readonly GameState Fork = TestGame.PlayWith("0,0,0", "0,0,0", TestGame.Fork);
+
+        [Test]
+        public void Openings_FindAWinThatStartsQuietly()
+        {
+            var found = Openings.Attack(Fork, quiet: 1, turns: 2, budgetPerJob: 1_000_000, threads: 4);
+            Assert.That(found.Verdict, Is.EqualTo(Verdict.Win));
+            Assert.That(found.FirstMove!.ToString(), Is.EqualTo("0 8 0 0"));
+
+            Assert.That(Openings.Attack(Fork, quiet: 0, turns: 2, budgetPerJob: 1_000_000, threads: 4).Verdict, Is.EqualTo(Verdict.No));
+        }
+
+        [Test]
+        public void Openings_SayWhenTheBudgetRanOut() =>
+            Assert.That(Openings.Attack(Fork, quiet: 1, turns: 2, budgetPerJob: 10, threads: 4).Verdict, Is.EqualTo(Verdict.OutOfBudget));
+
+        [Test]
+        public void Openings_DoNotDependOnThreads()
+        {
+            var start = TestGame.PlayWith("6,1,1", "6,1,1", "0 0 0 0, 0 1 1 0");
+            var one = Openings.Attack(start, quiet: 1, turns: 2, budgetPerJob: 1_000_000, threads: 1);
+            var four = Openings.Attack(start, quiet: 1, turns: 2, budgetPerJob: 1_000_000, threads: 4);
+            Assert.That(one.Verdict, Is.EqualTo(Verdict.No));
+            Assert.That((four.Verdict, four.Used), Is.EqualTo((one.Verdict, one.Used)));
+        }
+
+        [Test]
+        public void Play_DoesNotDependOnThreads()
+        {
+            string[] Histories(int threads) =>
+                Match.Play(GameSetup.Default, 8, threads).Select(g => string.Join(", ", g.History)).ToArray();
+
+            var one = Histories(1);
+            Assert.That(Histories(4), Is.EqualTo(one));
+            Assert.That(one.Distinct().Count(), Is.EqualTo(8), "every seed plays its own game");
+        }
+
+        [Test]
+        public void Summary_CountsGames()
+        {
+            var games = new[]
+            {
+                TestGame.Play("0 0 -2 0 expand", "0 1 -3 3", "0 2 -1 0", "0 3 -1 3", "0 4 0 0", "0 5 1 3", "0 6 1 0", "0 7 3 3", "0 8 2 0"),
+                TestGame.PlayWith("6,1,1", "6,1,1", TestGame.Trick + "1 3 3 3, 0 4 2 0, 1 4 -1 0"),
+                TestGame.Play(WinTests.FullBoardMoves()),
+            };
+            Assert.That(Match.Summary(games), Is.EqualTo(
+                "X 6,1,1 | O 6,1,1 | 3 games | X 67% O 0% draw 33% | cross 50% of wins | " +
+                "moves: median 9, shortest tenth 8, longest 49 | timelines 1.3 | used jump 33% expand 33% rotate 0%"));
+            Assert.That(Match.Summary(new[] { games[2] }), Does.Contain("cross 0% of wins"), "no win at all");
+        }
+
+        [TestCase("")]
+        [TestCase("dance")]
+        [TestCase("play x")]
+        [TestCase("play 0 6,1,1 6,1,1")]
+        [TestCase("play 5 9,9,9 6,1,1")]
+        [TestCase("play 5 6,1 6,1,1")]
+        [TestCase("openings 1")]
+        [TestCase("openings -1 2 6,1,1 6,1,1")]
+        [TestCase("openings 1 two 6,1,1 6,1,1")]
+        public void BadArguments_PrintUsage(string arguments) =>
+            Assert.That(Lab.Program.Main(arguments.Split(' ')), Is.EqualTo(2));
+    }
+}

@@ -1,7 +1,108 @@
+using System;
+using System.Diagnostics;
+using System.Linq;
+using Caro5D.Rules;
+
 namespace Caro5D.Lab
 {
     static class Program
     {
-        static int Main() => 2;
+        const long BudgetPerJob = 150_000_000;
+
+        const string Usage =
+            "play <games> <X hand> <O hand>             the bot plays itself\n" +
+            "openings <quiet> <turns> <X hand> <O hand>  looks for forced wins from the first move:\n" +
+            "                                            up to <quiet> quiet moves, then a strike of up to <turns> turns\n" +
+            "A hand is energy,expandCards,rotateCards, for example 6,1,1.";
+
+        static readonly Cell Centre = new Cell(0, 0);
+
+        /// <summary>With the centre, these are all the cells of a 7x7 board that differ by more than a rotation or flip.</summary>
+        static readonly Cell[] OtherCells =
+        {
+            new Cell(1, 0), new Cell(2, 0), new Cell(3, 0), new Cell(1, 1), new Cell(2, 1),
+            new Cell(3, 1), new Cell(2, 2), new Cell(3, 2), new Cell(3, 3),
+        };
+
+        static int Threads => Math.Max(1, Environment.ProcessorCount - 1);
+
+        internal static int Main(string[] args)
+        {
+            if (args.Length == 4 && args[0] == "play" && Number(args[1], 1) is int games && Setup(args[2], args[3]) is GameSetup match)
+            {
+                Console.WriteLine(Match.Summary(Match.Play(match, games, Threads)));
+                return 0;
+            }
+            if (args.Length == 5 && args[0] == "openings" && Number(args[1], 0) is int quiet && Number(args[2], 1) is int turns
+                && Setup(args[3], args[4]) is GameSetup setup)
+                return CheckOpenings(setup, quiet, turns);
+
+            Console.Error.WriteLine(Usage);
+            return 2;
+        }
+
+        static int? Number(string text, int min) => int.TryParse(text, out var number) && number >= min ? number : (int?)null;
+
+        static GameSetup? Setup(string x, string o) =>
+            Hand(x) is PlayerSetup handX && Hand(o) is PlayerSetup handO ? new GameSetup(handX, handO) : null;
+
+        static PlayerSetup? Hand(string text)
+        {
+            var parts = text.Split(',').Select(part => Number(part, 0)).ToList();
+            if (parts.Count != 3 || parts.Contains(null)) return null;
+            try
+            {
+                return new PlayerSetup(parts[0]!.Value, parts[1]!.Value, parts[2]!.Value);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>0 when nobody has a forced win from the first move, 1 when somebody does or when the search was cut short.</summary>
+        static int CheckOpenings(GameSetup setup, int quiet, int turns)
+        {
+            var start = GameState.Start(setup);
+            var clean = true;
+
+            var centre = Play(start, Centre);
+            foreach (var reply in OtherCells) clean &= Search(centre, reply) == Verdict.No;
+
+            // X could still force a win by starting elsewhere, but only if every reply loses.
+            foreach (var first in OtherCells)
+            {
+                var opened = Play(start, first);
+                var board = opened.Timelines[0].Latest;
+                var replies = Enumerable.Range(0, 121).Select(Bits.CellAt)
+                    .Where(c => board.Contains(c) && board[c] == null).OrderBy(c => c.Equals(Centre) ? 0 : 1);
+                clean &= replies.Any(reply => Search(opened, reply) == Verdict.No);
+            }
+
+            // And O, against the most natural first move. One first move that is safe for X is enough.
+            clean &= Report("X opens 0,0, O attacks", centre) == Verdict.No;
+
+            Console.WriteLine($"{(clean ? "No forced win found" : "NOT CLEAN, see above")}: up to {quiet} quiet moves, then up to {turns} turns "
+                + "of threats. The defender was not allowed to jump or play cards.");
+            return clean ? 0 : 1;
+
+            Verdict Search(GameState opened, Cell reply)
+            {
+                var first = opened.History[0].Cell;
+                return Report($"X opens {first.X},{first.Y}, O answers {reply.X},{reply.Y}", Play(opened, reply));
+            }
+
+            Verdict Report(string name, GameState state)
+            {
+                var watch = Stopwatch.StartNew();
+                var (verdict, move, used) = Openings.Attack(state, quiet, turns, BudgetPerJob, Threads);
+                var found = verdict == Verdict.Win ? $" with {move} after {string.Join(", ", state.History)}" : "";
+                Console.WriteLine($"{name}: {verdict}{found} ({used / 1_000_000}M moves tried, {watch.Elapsed.TotalSeconds:F0} s)");
+                return verdict;
+            }
+        }
+
+        static GameState Play(GameState state, Cell cell) =>
+            state.TryApply(new Move(0, state.PresentNumber!.Value, cell)).State;
     }
 }
