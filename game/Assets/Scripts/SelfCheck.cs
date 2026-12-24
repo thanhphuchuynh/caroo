@@ -89,6 +89,7 @@ namespace Caro5D.Game
             if (Has("-orbit")) yield return Orbit(app);
             if (Has("-double")) yield return DoubleClick(app);
             if (Has("-hits")) Hits(app);
+            if (Has("-lights")) yield return Lights(app);
             if (Argument("-cancel") is string cancelled) yield return CancelPreview(app, Move.Parse(cancelled));
 
             if (Has("-plain")) app.ToggleNearWins();
@@ -106,6 +107,8 @@ namespace Caro5D.Game
             if (Argument("-frame") is string corners) FrameBoards(app, corners.Split(' ').Select(int.Parse).ToArray());
             else if (Argument("-look") != null) app.LookFrom(app.Rig.Look);
             else app.LookAtEverything(preview != null ? App.PreviewInset : 0);
+
+            if (Argument("-light") is string times) for (var i = 0; i < int.Parse(times); i++) app.NextLight();
 
             Spot? hover = null;
             if (Argument("-hover") is string at)
@@ -184,7 +187,7 @@ namespace Caro5D.Game
         /// <summary>A person needs a moment before clicking at the same place again. Sooner, it is a double click.</summary>
         IEnumerator Click(App app, Vector2 at)
         {
-            if ((at - lastClick).magnitude < 10) yield return new WaitForSecondsRealtime(App.DoubleClickSeconds);
+            if ((at - lastClick).magnitude < 10) yield return new WaitForSecondsRealtime(App.DoubleClickSeconds + .1f);
             lastClick = at;
             yield return Press(app, at);
         }
@@ -252,6 +255,25 @@ namespace Caro5D.Game
             yield return new WaitForSecondsRealtime(.18f);
             yield return Press(app, at);
             if (app.Session.State.History.Count != 1 || app.Hud.Message != "") Debug.LogError($"{app.Session.State.History.Count} stones were played. {app.Hud.Message}");
+        }
+
+        /// <summary>Lays every pair of boards over each other. A click only turns the light off, and the camera goes back.</summary>
+        IEnumerator Lights(App app)
+        {
+            app.LookAtDueBoards();
+            var (state, at) = (app.Session.State, new Spot(0, app.Session.State.PresentNumber!.Value, new Cell(3, 3)));
+            var place = app.Rig.ToPanel(app.View.InSpace(at));
+            foreach (var pair in Overlay.Of(state))
+            {
+                yield return Click(app, "light");
+                if (!app.View.IsLit || app.Hud.Message != Texts.Of(pair)) Debug.LogError($"{pair.Lower} and {pair.Upper} are not on the light: {app.Hud.Message}");
+            }
+            yield return Click(app, app.Rig.PanelSize / 2);
+            if (app.View.IsLit || app.Session.State != state || app.Session.Pending != null) Debug.LogError("the click did something else than turning the light off");
+            if ((app.Rig.ToPanel(app.View.InSpace(at)) - place).magnitude > 1) Debug.LogError("the camera did not go back");
+
+            for (var i = 0; i <= Overlay.Of(state).Count; i++) app.NextLight();
+            if (app.View.IsLit) Debug.LogError("the light is still on after the last pair");
         }
 
         /// <summary>A preview with a larger board moves all boards apart. Without it the boards to play must be in the window again.</summary>

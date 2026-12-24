@@ -108,6 +108,17 @@ namespace Caro5D.Play
             _ => $"{state.ToMove} tới lượt",
         };
 
+        /// <summary>What there is to see when two boards lie over each other.</summary>
+        public static string Of(Overlay overlay)
+        {
+            var found = overlay.Win != null ? new[] { $"{overlay.Win.Side} thắng, 3 quân nối 2 quân" }
+                : overlay.Rows.GroupBy(r => r.Side).OrderBy(g => g.Key).Select(g => g.Min(r => r.Missing.Count) == 1
+                    ? $"{g.Key} thiếu 1 quân" : $"{g.Key} thiếu 2 quân, mỗi bên một quân").DefaultIfEmpty("chưa có hàng nào sắp thành");
+            return $"Soi timeline {Timeline(overlay.Lower)} và {Timeline(overlay.Upper)}: {string.Join("; ", found)}.";
+        }
+
+        public const string LightTable = "Soi đèn (S)";
+        public const string NothingToLayOver = "Cần ít nhất hai timeline để soi.";
         public const string Title = "Caro 5D";
         public const string Energy = "Năng lượng";
         public const string ExpandCard = "Thẻ mở rộng";
@@ -152,6 +163,7 @@ namespace Caro5D.Play
             "Trục x, y, z ở góc bàn xoay theo bàn. Lật bàn thì z quay ra sau: dấu chấm thành dấu chéo.\n\n" +
             "Quân đậm được đánh ngay trên timeline đó. Quân mảnh là quân có sẵn từ timeline cũ: " +
             "tính cho hàng trên một bàn, không tính cho hàng nối hai timeline.\n\n" +
+            "Phím S soi đèn: áp bàn mới nhất của hai timeline kề nhau để thấy hàng nối. " +
             "Kéo để di chuyển, cuộn để phóng to thu nhỏ, bấm chuột phải để huỷ. " +
             "Giữ chuột phải rồi kéo để xoay góc nhìn, phím T về góc có sẵn.";
     }

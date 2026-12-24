@@ -43,6 +43,7 @@ check cannot-save -replay "$games/cards.txt" -saves /dev/null/games -expect-noti
 wait
 check drag -drag -saves "$out/drag" &
 check orbit -orbit &
+check lights -open "$games/before-jump.txt" -lights &
 check hits -open "$games/cards.txt" -hits &
 check cancel -open "$games/cards.txt" -moves 10 -cancel "0 10 1 -1 expand" &
 wait

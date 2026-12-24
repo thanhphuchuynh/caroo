@@ -41,6 +41,10 @@ shot rotation-locked before-jump -moves 8 -preview "0 5 2 2 expand" &
 shot no-near-wins trick -plain &
 shot small-window before-jump -size 900x640 -preview "0 4 0 2 expand" &
 wait
+shot light-table trick -light 1 &
+shot light-table-in-depth cross -moves 25 -look timelines -light 1 &
+shot light-table-win cross -light 1 &
+wait
 # A jump and a flip, stopped on the way.
 shot moving-1 before-jump -look timelines -preview "0 4 0 2 flipv" -freeze .3 &
 shot moving-2 before-jump -look timelines -preview "0 4 0 2 flipv" -freeze .75 &

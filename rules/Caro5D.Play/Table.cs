@@ -41,8 +41,8 @@ namespace Caro5D.Play
     /// </summary>
     public sealed class Table
     {
-        const float ColumnGap = 4;
-        const float RowGap = 3;
+        const float ColumnGap = 5;
+        const float RowGap = 4;
 
         readonly Dictionary<int, Timeline> timelines;
         readonly Dictionary<(int Timeline, int Board), Axes> axes = new Dictionary<(int, int), Axes>();
@@ -109,7 +109,7 @@ namespace Caro5D.Play
         {
             var sameColumn = jumps.Where(j => j.Move.Board == step.Move.Board).ToList();
             var lane = sameColumn.Count - 1 - sameColumn.IndexOf(step);
-            var x = Centre(0, step.Move.Board).X + BoardSize / 2 + .6f + 1.8f * (lane + .5f) / sameColumn.Count;
+            var x = Centre(0, step.Move.Board).X + BoardSize / 2 + 1.7f + 2f * (lane + .5f) / sameColumn.Count;
 
             // Leaves above or below the middle, where the arrow of the ordinary move is.
             var sameBoard = sameColumn.Where(j => j.Move.Timeline == step.Move.Timeline && j.Side == step.Side).ToList();

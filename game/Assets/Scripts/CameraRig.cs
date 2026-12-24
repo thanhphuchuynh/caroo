@@ -74,6 +74,7 @@ namespace Caro5D.Game
         Camera lens = null!;
         Pose now = new Pose { Size = 10, Pitch = 90 };
         Pose from, to;
+        Pose? remembered;
         float glide = 1;
         float? zoomTo;
 
@@ -250,6 +251,16 @@ namespace Caro5D.Game
         }
 
         public void Shift(Vector2 way) => now.Focus += way;
+
+        /// <summary>Keeps where the camera is, or is going to, for <see cref="GoBack"/>.</summary>
+        public void Remember() => remembered = glide < 1 ? to : now;
+
+        /// <summary>Only inside <see cref="Glide"/>.</summary>
+        public void GoBack()
+        {
+            if (remembered is Pose pose) (now.Focus, now.Size) = (pose.Focus, pose.Size);
+            remembered = null;
+        }
 
         /// <summary>
         /// Shows these points in the free area, as large as possible, but a board never takes more than about half of the

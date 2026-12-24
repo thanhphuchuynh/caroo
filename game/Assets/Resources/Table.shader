@@ -8,8 +8,8 @@ Shader "Caro5D/Table" {
     _Alpha ("Alpha", Float) = 1
     _Nudge ("Closer to the viewer", Float) = 0
     _IsShadow ("Lie on the desk as a shadow", Float) = 0
-    _Tile ("Size of the two-coloured squares, or 0", Vector) = (0, 0, 0, 0)
-    _Other ("Their other colour", Color) = (0, 0, 0, 1)
+    _Plank ("Length and width of a wooden plank, or 0", Vector) = (0, 0, 0, 0)
+    _Other ("The other colour of the wood", Color) = (0, 0, 0, 1)
     _Ref ("Stencil", Float) = 0
     _StencilComp ("Stencil comparison", Float) = 8
     _StencilPass ("Stencil operation", Float) = 0
@@ -23,7 +23,7 @@ Shader "Caro5D/Table" {
       #pragma vertex vert
       #pragma fragment frag
       #include "UnityCG.cginc"
-      float4 _BoardRight, _BoardUp, _BoardFront, _BoardShadow, _Tile;
+      float4 _BoardRight, _BoardUp, _BoardFront, _BoardShadow, _Plank;
       fixed4 _Other;
       float _BoardLift, _Alpha, _Nudge, _IsShadow;
       struct v { float4 p : POSITION; fixed4 c : COLOR; float4 t : TEXCOORD0; };
@@ -39,9 +39,21 @@ Shader "Caro5D/Table" {
         return o;
       }
       fixed4 frag(f i) : SV_Target {
-        if (_Tile.x == 0) return i.c;
-        float2 t = floor(i.t / _Tile.xy + .5);
-        return fmod(abs(t.x + t.y), 2) < .5 ? i.c : _Other;
+        if (_Plank.x == 0) return i.c;
+
+        // Every row of planks starts somewhere else, and every plank has its own shade.
+        float row = floor(i.t.y / _Plank.y);
+        float x = i.t.x / _Plank.x + 7 * frac(sin(row * 12.9898) * 43758.5);
+        float shade = frac(sin(dot(float2(row, floor(x)), float2(12.9898, 78.233))) * 43758.5);
+        float3 wood = lerp(i.c.rgb, _Other.rgb, shade);
+
+        // The grain and the gaps fade away before they are thinner than a pixel.
+        float blur = fwidth(i.t.y);
+        float grain = sin(i.t.y * 7 + 1.6 * sin(i.t.x * .21 + shade * 40) + .7 * sin(i.t.x * .83 + row));
+        wood *= 1 + .035 * grain * saturate(1 - 2.5 * blur);
+        float2 edge = float2(min(frac(x), 1 - frac(x)) * _Plank.x, min(frac(i.t.y / _Plank.y), 1 - frac(i.t.y / _Plank.y)) * _Plank.y);
+        float gap = 1 - smoothstep(.04, .04 + 1.5 * blur, min(edge.x, edge.y));
+        return fixed4(wood * (1 - .4 * gap * saturate(1 - .8 * blur)), i.c.a);
       }
       ENDCG
     }

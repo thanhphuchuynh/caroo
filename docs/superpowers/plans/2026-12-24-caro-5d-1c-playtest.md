@@ -466,6 +466,15 @@ Người dùng chơi thử 8 nước rồi báo: khó điều khiển, khó nhì
 - [x] Lỗi do agent review tìm thấy: bấm đúp đánh thêm quân, huỷ xem trước thì mất bàn, và các lỗi nhỏ.
 - [x] `check.sh`: thêm ván chơi ở hai góc xiên, ván có chuyển động, bấm đúp, huỷ xem trước, và mọi ô bấm trúng chỗ nó được vẽ ở cả ba góc.
 
+### Task 9: Vở ô ly và Soi đèn
+
+Người dùng thấy bản này giống 5D Chess, xem 11 mockup rồi chọn giữ bố cục, đổi chất liệu và thêm Soi đèn. Chi tiết ở mục 4 của thiết kế.
+
+- [x] `Caro5D.Play/Overlay.cs`: thứ tự các cặp timeline để soi, và câu chữ cho từng cặp. Có kiểm thử.
+- [x] Giấy vở, nét bút, dạ quang, mặt gỗ, giấy nhớ.
+- [x] Soi đèn: nút và phím S, giấy trượt vào nhau, camera về chỗ cũ khi tắt.
+- [x] `check.sh`: soi đèn không đánh quân nào, bấm chuột chỉ tắt đèn.
+
 ---
 
 ## Đối chiếu với thiết kế

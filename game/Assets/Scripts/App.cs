@@ -38,6 +38,9 @@ namespace Caro5D.Game
         SavedGames? saves;
         string notice = "";
 
+        /// <summary>Which pair of boards is on the light table.</summary>
+        int light;
+
         /// <summary>How often in a row the player asked for the boards to play.</summary>
         int looks;
 
@@ -127,6 +130,7 @@ namespace Caro5D.Game
         /// <summary>Does something to the session, then draws what changed and saves the game.</summary>
         public void Act(Action action)
         {
+            LightOff();
             View.Finish();
             var (state, pending) = (Session.State, Session.Pending);
             action();
@@ -154,6 +158,37 @@ namespace Caro5D.Game
             Hud.Refresh(notice);
         }
 
+        /// <summary>Lays two boards over each other, then the next two. After the last pair everything is as it was.</summary>
+        public void NextLight()
+        {
+            View.Finish();
+            var pairs = Overlay.Of(Session.Shown);
+            if (!View.IsLit) Rig.Remember();
+            light = View.IsLit ? light + 1 : 0;
+            if (light == pairs.Count && View.IsLit)
+            {
+                LightOff();
+                return;
+            }
+            notice = pairs.Count == 0 ? Texts.NothingToLayOver : Texts.Of(pairs[light]);
+            if (pairs.Count > 0)
+            {
+                View.Light(pairs[light]);
+                var lower = Session.Shown.Timelines.Single(t => t.Id == pairs[light].Lower);
+                LookAt(new[] { (lower.Id, lower.Latest.Number) }, Session.Pending != null ? PreviewInset : 0, true);
+            }
+            Hud.Refresh(notice);
+        }
+
+        public void LightOff()
+        {
+            if (!View.IsLit) return;
+            View.Light(null);
+            Rig.Glide(Rig.GoBack);
+            notice = "";
+            Hud.Refresh(notice);
+        }
+
         public void ToggleNearWins()
         {
             ShowNearWins = !ShowNearWins;
@@ -162,13 +197,14 @@ namespace Caro5D.Game
 
         public void NextLook() => LookFrom((Look)(((int)Rig.Look + 1) % 3));
 
-        /// <summary>Turns the camera, and shows how the boards to play came about: some boards before them, and their neighbours.</summary>
+        /// <summary>Turns the camera, and shows how the boards to play came about: some boards before them, one after, and their neighbours.</summary>
         public void LookFrom(Look look)
         {
             const int Before = 3;
+            LightOff();
             var due = DueBoards();
             var boards = Session.Shown.Timelines.SelectMany(t => t.Boards.Select(b => (t.Id, b.Number)))
-                .Where(b => due.Any(d => Math.Abs(d.Timeline - b.Id) <= 1 && b.Number <= d.Board && b.Number >= d.Board - Before)).ToList();
+                .Where(b => due.Any(d => Math.Abs(d.Timeline - b.Id) <= 1 && b.Number <= d.Board + 1 && b.Number >= d.Board - Before)).ToList();
             Rig.Glide(() =>
             {
                 Rig.Turn(look);
@@ -181,13 +217,18 @@ namespace Caro5D.Game
         /// <summary>All boards to play. Asked again, one after the other.</summary>
         public void LookAtDueBoards()
         {
+            LightOff();
             var due = DueBoards();
             var one = looks % (due.Count + 1);
             looks = due.Count > 1 ? looks + 1 : 0;
             LookAt(one == 0 ? due : due.GetRange(one - 1, 1), 0, true);
         }
 
-        public void LookAtEverything() => LookAtEverything(0);
+        public void LookAtEverything()
+        {
+            LightOff();
+            LookAtEverything(0);
+        }
 
         public void LookAtEverything(float rightInset) =>
             LookAt(Session.Shown.Timelines.SelectMany(t => t.Boards.Select(b => (t.Id, b.Number))).ToList(), rightInset, true);
@@ -268,7 +309,7 @@ namespace Caro5D.Game
             {
                 if (!(pressedAt is Vector2 start))
                 {
-                    View.Hover(View.SpotAt(e.position));
+                    View.Hover(View.IsLit ? null : View.SpotAt(e.position));
                     return;
                 }
                 isDragging |= ((Vector2)e.position - start).magnitude >= DragFrom;
@@ -285,7 +326,8 @@ namespace Caro5D.Game
                 pressedAt = null;
                 surface.ReleasePointer(e.pointerId);
                 if (!isClick) return;
-                if (button == 1) Act(Session.Cancel);
+                if (View.IsLit) LightOff();
+                else if (button == 1) Act(Session.Cancel);
                 else if (button == 0 && View.SpotAt(e.position) is Spot spot) Act(() => Session.Click(spot));
             });
             surface.RegisterCallback<PointerCaptureOutEvent>(_ => pressedAt = null);

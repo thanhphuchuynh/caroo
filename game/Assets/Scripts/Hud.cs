@@ -100,7 +100,7 @@ namespace Caro5D.Game
         readonly Hand[] hands;
         readonly VisualElement game, turn, preview, start, rules, leave;
         readonly Label status, todo, message;
-        readonly Button nearWins, look, again;
+        readonly Button nearWins, look, light, again;
         readonly Dictionary<KeyCode, Action> keys;
 
         public Hud(VisualElement root, App app)
@@ -124,6 +124,7 @@ namespace Caro5D.Game
             Button(tools, "due", Texts.BoardsToPlay, app.LookAtDueBoards);
             Button(tools, "everything", Texts.Everything, app.LookAtEverything);
             look = Button(tools, "look", Texts.NextLook, app.NextLook);
+            light = Button(tools, "light", Texts.LightTable, app.NextLight);
             nearWins = Button(tools, "near-wins", Texts.MarkNearWins, app.ToggleNearWins);
             Button(tools, "show-rules", Texts.ShowRules, ShowRules);
             Button(tools, "new-game", Texts.NewGame, AskNewGame);
@@ -176,12 +177,17 @@ namespace Caro5D.Game
                 [KeyCode.Keypad2] = () => TakeCard(Card.Rotate90),
                 [KeyCode.Space] = app.LookAtDueBoards,
                 [KeyCode.F] = app.LookAtEverything,
+                [KeyCode.S] = app.NextLight,
                 [KeyCode.T] = app.NextLook,
                 [KeyCode.H] = app.ToggleNearWins,
                 [KeyCode.L] = ShowRules,
                 [KeyCode.Return] = () => app.Act(app.Session.Confirm),
                 [KeyCode.KeypadEnter] = () => app.Act(app.Session.Confirm),
-                [KeyCode.Escape] = () => app.Act(app.Session.Cancel),
+                [KeyCode.Escape] = () =>
+                {
+                    if (app.View.IsLit) app.LightOff();
+                    else app.Act(app.Session.Cancel);
+                },
             };
         }
 
@@ -296,6 +302,7 @@ namespace Caro5D.Game
             message.text = string.Join(" ", new[] { session.Message, notice, help }.Where(t => t != ""));
             Show(message, message.text != "");
             nearWins.EnableInClassList("on", app.ShowNearWins);
+            light.EnableInClassList("on", app.View.IsLit);
             look.EnableInClassList("on", !app.Rig.IsStraight);
 
             Show(preview, session.Pending != null);

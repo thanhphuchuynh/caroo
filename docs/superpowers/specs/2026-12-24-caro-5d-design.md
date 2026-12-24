@@ -273,7 +273,16 @@ Phần này là chuẩn để viết code. Nếu câu chữ ở trên gây hiể
   - **Theo lịch sử:** bàn dựng đứng ngang dòng thời gian, xếp nối nhau như thẻ trong hộp.
 - Học từ 5D Chess **[Bạn yêu cầu]**: dải thời gian to nằm sau các bàn, cột "Hiện tại" mang màu của bên phải đánh, bàn mới trượt ra từ bàn cũ, camera trượt theo để cột "Hiện tại" đứng yên trên màn hình, ít nút.
 - Chuyển động ngắn: nước thường 0,43 giây, nhảy 0,63 giây, xoay hoặc lật thêm 0,45 giây. Bấm tiếp thì chuyển động dừng ngay, không phải chờ. Người chơi 5D Chess chê chuyển động khi nhảy quá chậm.
-- Phong cách riêng, không sao chép 5D Chess: giấy ô ly trên mặt bàn tối, bút đỏ cho X và bút xanh cho O. Đang là đề xuất, chốt sau khi bạn xem.
+- **Chất liệu: vở ô ly** **[Bạn chọn]**. Bố cục giữ như trên, còn hình khối thì khác hẳn 5D Chess:
+  - Mỗi bàn là một tờ giấy vở, có dải lỗ gáy và vạch lề đỏ ở cạnh trên của tờ giấy lúc đầu. Tờ giấy xoay thì dải lỗ xoay theo.
+  - Quân là nét bút tay, hơi lệch nhau, không quân nào giống hệt quân nào.
+  - Dải thời gian là nét bút dạ quang, không có đầu mũi tên. Chiều thời gian là dấu `>` viết tay giữa hai bàn.
+  - Mặt bàn gỗ thay cho nền ô vuông. Cột "Hiện tại" là hai đường gạch đứt và một tờ giấy nhớ.
+- **Soi đèn** **[Bạn chọn]**: phím S. Hai tờ giấy mới nhất của hai timeline kề nhau áp lên đèn, quân của cả hai cùng hiện, nên hàng xuyên bàn thành một hàng thẳng.
+  - Quân đánh trực tiếp hiện rõ, quân thừa kế hiện mờ, vì chỉ quân trực tiếp mới tính cho hàng xuyên bàn.
+  - Bấm S tiếp thì sang cặp khác. Cặp đang có hàng thắng hoặc sắp thành được soi trước. Hết cặp thì tắt đèn, camera về chỗ cũ.
+  - Lúc soi không đánh được: bấm chuột hay Esc chỉ tắt đèn. Đang xem trước một nước vẫn soi được.
+- Đã thử 11 cách trình bày khác bằng mockup chơi được (vở, lớp kính, quỹ đạo, tàu điện, đèn kéo quân, tháp kính 3D, cây, tivi, bàn DJ, đường hầm, truyện tranh). Bạn chọn giữ bố cục hiện tại.
 
 ```
  X tới lượt   X: năng lượng 3/6, mở rộng 1, xoay 0   O: năng lượng 6/6, mở rộng 0, xoay 1

@@ -52,18 +52,20 @@ namespace Caro5D.Game
                 centre + new Vector2(half, half), centre + new Vector2(-half, half), color);
         }
 
-        /// <summary>A square with round corners.</summary>
-        public void Card(Vector2 centre, float size, float corner, Color32 color)
+        public void Card(Vector2 centre, float size, float corner, Color32 color) => Card(centre, new Vector2(size, size), corner, color);
+
+        /// <summary>A rectangle with round corners.</summary>
+        public void Card(Vector2 centre, Vector2 size, float corner, Color32 color)
         {
             const int Points = 4 * (CornerParts + 1);
-            var inner = size / 2 - corner;
+            var inner = size / 2 - new Vector2(corner, corner);
             var first = vertices.Count;
             Add(centre, color);
             for (var i = 0; i < Points; i++)
             {
                 var quarter = i / (CornerParts + 1);
                 var angle = (quarter + (float)(i % (CornerParts + 1)) / CornerParts) * Mathf.PI / 2;
-                var middle = new Vector2(quarter == 0 || quarter == 3 ? inner : -inner, quarter < 2 ? inner : -inner);
+                var middle = new Vector2(quarter == 0 || quarter == 3 ? inner.x : -inner.x, quarter < 2 ? inner.y : -inner.y);
                 Add(centre + middle + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * corner, color);
                 triangles.Add(first);
                 triangles.Add(first + 1 + i);
@@ -95,6 +97,40 @@ namespace Caro5D.Game
                 Add(to.At + across, color);
                 Add(to.At - across, color);
                 triangles.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3 });
+            }
+        }
+
+        /// <summary>Light that gets weaker from the middle to the edge.</summary>
+        public void Glow(Vector2 centre, float radius, Color32 color)
+        {
+            const int Points = 48;
+            var first = vertices.Count;
+            Add(centre, color);
+            for (var i = 0; i < Points; i++)
+            {
+                var angle = i * 2 * Mathf.PI / Points;
+                Add(centre + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius, new Color32(color.r, color.g, color.b, 0));
+                triangles.AddRange(new[] { first, first + 1 + i, first + 1 + (i + 1) % Points });
+            }
+        }
+
+        /// <summary>A stroke of a pen through these points. It is thinner where the pen comes down and where it leaves the paper.</summary>
+        /// <param name="part">How much of the way is drawn, from 0 to 1.</param>
+        public void Stroke(IReadOnlyList<Vector2> points, float width, Color32 color, float part = 1, float ends = .55f)
+        {
+            var last = (points.Count - 1) * Mathf.Clamp01(part);
+            if (last <= 0) return;
+            var count = Mathf.CeilToInt(last) + 1;
+            for (var i = 0; i < count; i++)
+            {
+                var at = i < last ? points[i] : Vector2.Lerp(points[i - 1], points[i], last - (i - 1));
+                var way = (points[Mathf.Min(i + 1, points.Count - 1)] - points[Mathf.Max(i - 1, 0)]).normalized;
+                var across = Vector2.Perpendicular(way) * (width / 2 * (i == 0 || i == points.Count - 1 ? ends : 1));
+                Add(at - across, color);
+                Add(at + across, color);
+                if (i == 0) continue;
+                var first = vertices.Count - 4;
+                triangles.AddRange(new[] { first, first + 1, first + 3, first, first + 3, first + 2 });
             }
         }
 
