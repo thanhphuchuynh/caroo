@@ -21,6 +21,7 @@ namespace Caro5D.Game
         public static readonly Color32 Played = new Color32(250, 226, 150, 255);
         public static readonly Color32 Gold = new Color32(246, 184, 44, 255);
         public static readonly Color32 Grey = new Color32(74, 80, 96, 255);
+        public static readonly Color32 AxisX = new Color32(255, 158, 66, 255), AxisY = new Color32(112, 222, 128, 255), AxisZ = new Color32(204, 150, 255, 255);
         static readonly Color32 ribbon = new Color32(120, 132, 160, 255);
         static readonly Color32 x = new Color32(212, 54, 42, 255), o = new Color32(26, 92, 196, 255);
         static readonly Color32 xOnDesk = new Color32(255, 140, 122, 255), oOnDesk = new Color32(132, 184, 255, 255);
@@ -54,6 +55,9 @@ namespace Caro5D.Game
         /// <summary>Between a board and the text above or below it, so that the text clears the coloured frame.</summary>
         const float TextGap = 1.1f;
 
+        /// <summary>The same for the name of a timeline, which also clears the x axis.</summary>
+        const float NameGap = 1.6f;
+
         const float RibbonWidth = 2.2f, JumpWidth = .8f;
         const float RibbonHeight = .35f;
 
@@ -76,11 +80,8 @@ namespace Caro5D.Game
             /// <summary>Only visible while a 7x7 board is this wide on the panel.</summary>
             public float From, To = float.MaxValue;
 
-            /// <summary>
-            /// Between two boards of a timeline. When the boards stand across the time that is somewhere else, so the text that
-            /// takes over at To is used at any size.
-            /// </summary>
-            public bool IsInGap;
+            /// <summary>True for the look where the boards stand across the time, false for the others, null for all.</summary>
+            public bool? Across;
         }
 
         CameraRig rig = null!;
@@ -197,7 +198,7 @@ namespace Caro5D.Game
             foreach (var timeline in shown.Timelines)
             {
                 var half = Half(timeline.Boards[0]);
-                AddPin(Centre(timeline.Id, timeline.FirstNumber), new Vector2(-half, half + TextGap), Texts.Timeline(timeline.Id), "timeline", 0,
+                AddPin(Centre(timeline.Id, timeline.FirstNumber), new Vector2(-half, half + NameGap), Texts.Timeline(timeline.Id), "timeline", 0,
                     timeline.Id == 0 ? (Color32)Color.white : Palette.Light(timeline.Id > 0 ? Side.X : Side.O));
                 foreach (var board in timeline.Boards)
                 {
@@ -214,7 +215,7 @@ namespace Caro5D.Game
 
             foreach (var arrow in Table.Arrows.Where(a => a.Turn != Card.None)) AddTurn(arrow);
             if (shown.ToMove is Side mover)
-                AddPin(null, new Vector2(Centre(0, shown.PresentNumber!.Value).x, max.Y + 3.4f), Texts.Present, "present", 0, Palette.Light(mover)).Behind = Table.BoardSize;
+                AddPin(null, new Vector2(Centre(0, shown.PresentNumber!.Value).x, max.Y + 4.6f), Texts.Present, "present", 0, Palette.Light(mover)).Behind = Table.BoardSize;
 
             DrawMarks(nearWins);
             Hover(null);
@@ -352,9 +353,13 @@ namespace Caro5D.Game
             var isUp = arrow.Jumper == Side.X;
             var above = arrow.Jumper == Side.O ? -1 : 1;
             var board = Centre(arrow.ToTimeline, arrow.FromBoard + 1);
-            AddPin(board, new Vector2(-Table.BoardSize / 2 - 2, 2.1f * above), Texts.Of(arrow.Turn), "turn", TurnsOnArrowsFrom).IsInGap = true;
+            AddPin(board, new Vector2(-Table.BoardSize / 2 - 2, 2.1f * above), Texts.Of(arrow.Turn), "turn", TurnsOnArrowsFrom).Across = false;
             var pin = AddPin(board, new Vector2(-1, isUp ? 1 : -1) * (Table.BoardSize / 2 + TextGap), Texts.Of(arrow.Turn), isUp ? "turn-above" : "turn-below", TurnsFrom);
-            pin.To = TurnsOnArrowsFrom;
+            (pin.To, pin.Across) = (TurnsOnArrowsFrom, false);
+
+            // There the space between two columns is behind the board, so the text goes below the axes.
+            var half = Half(shown.Timelines.Single(t => t.Id == arrow.Stone.Timeline).BoardAt(arrow.Stone.Board)!);
+            AddPin(board, new Vector2(-half, -half - 1.9f), Texts.Of(arrow.Turn), "turn-below", TurnsFrom).Across = true;
         }
 
         /// <summary>True when the latest board of this timeline is only there because of the preview.</summary>
@@ -389,6 +394,48 @@ namespace Caro5D.Game
             sketch.Sheet = Sheet.Stone;
             foreach (var stone in board.Stones)
                 DrawStone(sketch, stone.Key, stone.Value.Side, stone.Value.Timeline == timeline.Id, paper, isBright ? 1 : .85f, stone.Key.Equals(played) ? stoneDrawn : 1);
+
+            // Without rotation cards all boards stay as they are.
+            if (shown.Setup.X.RotateCards + shown.Setup.O.RotateCards > 0)
+                DrawAxes(sketch, half, Table.AxesOf(timeline.Id, board.Number), isLatest && IsPreviewed(timeline));
+        }
+
+        /// <summary>
+        /// The axes start at the corner that was at the top left on the very first board, and turn with it: x and y along the
+        /// edges, z out of the front. After a flip z is behind the board. They are bright on boards that were turned.
+        /// </summary>
+        void DrawAxes(Sketch sketch, float half, Axes axes, bool hasFrame)
+        {
+            const float Length = 2.3f, Width = .2f;
+            var strength = axes.Equals(Axes.Straight) ? .5f : 1;
+            Vector2 x = At(axes.X), y = At(axes.Y);
+            var corner = -(x + y) * (half + (hasFrame ? 1.5f : .95f));
+
+            sketch.Sheet = Sheet.Pointer;
+            Axis(x, Palette.AxisX.Fade(strength), new Vector2(-1, 1), new Vector2(1, -1), new Vector2(1, 1), new Vector2(-1, -1));
+            Axis(y, Palette.AxisY.Fade(strength), new Vector2(-1, 1), new Vector2(0, 0), new Vector2(1, 1), new Vector2(-1, -1));
+
+            // Seen from the front an arrow is a dot, and from behind it is a cross.
+            var z = Palette.AxisZ.Fade(strength);
+            sketch.Spike(corner, axes.IsFlipped ? -Length : Length, Width, z);
+            sketch.Ring(corner, .42f, .11f, z);
+            if (axes.IsFlipped)
+            {
+                sketch.Line(corner + new Vector2(-.24f, -.24f), corner + new Vector2(.24f, .24f), .11f, z);
+                sketch.Line(corner + new Vector2(-.24f, .24f), corner + new Vector2(.24f, -.24f), .11f, z);
+            }
+            else sketch.Square(corner, .24f, z);
+
+            // The strokes of the letter are drawn upright, whichever way the axis points.
+            void Axis(Vector2 way, Color32 color, params Vector2[] strokes)
+            {
+                var tip = corner + way * Length;
+                var side = Vector2.Perpendicular(way) * .36f;
+                sketch.Line(corner + way * .42f, tip - way * .5f, Width, color);
+                sketch.Triangle(tip - way * .6f + side, tip - way * .6f - side, tip, color);
+                for (var i = 0; i < strokes.Length; i += 2)
+                    sketch.Line(tip + way * .45f + strokes[i] * new Vector2(.18f, .26f), tip + way * .45f + strokes[i + 1] * new Vector2(.18f, .26f), .1f, color);
+            }
         }
 
         /// <summary>Stones that were played on their timeline are thick. Inherited ones are thin and paler.</summary>
@@ -480,7 +527,7 @@ namespace Caro5D.Game
             var turn = motion.TurnAt(clock);
             var half = motion.HalfAt(clock);
             // In front of the board it slides out of.
-            if (IsMoving) turn ??= p => new Vector3(p.x, p.y, .5f);
+            if (IsMoving) turn ??= p => p + new Vector3(0, 0, .5f);
             DrawBoard(sketch.OnBoard(place, turn), half, timeline, timeline.Latest, motion.Stone.Cell, motion.StoneAt(clock));
             dark.OnBoard(place, turn).Card(Vector2.zero, 2 * half + .4f, .3f, Palette.Shadow);
             sketch.CopyTo(newBoard);
@@ -621,7 +668,7 @@ namespace Caro5D.Game
             var isAcross = rig.Look == Look.History;
             foreach (var pin in pins)
             {
-                var isShown = width >= pin.From && (width < pin.To || isAcross) && !(pin.IsInGap && isAcross);
+                var isShown = width >= pin.From && width < pin.To && pin.Across != !isAcross;
                 pin.Element.style.display = isShown ? DisplayStyle.Flex : DisplayStyle.None;
                 Place(pin);
             }

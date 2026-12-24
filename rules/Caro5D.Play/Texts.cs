@@ -147,7 +147,8 @@ namespace Caro5D.Play
             "Quân đó mở ra một timeline mới, timeline cũ giữ nguyên. Năng lượng không hồi.\n\n" +
             "Dùng thẻ: bấm thẻ, bấm ô, xem trước rồi xác nhận. Mỗi nước tối đa một thẻ.\n\n" +
             "Thẻ mở rộng: bàn mới rộng thêm một vòng ô. Đối thủ được đánh vào vòng mới trước.\n\n" +
-            "Thẻ xoay: đánh xong thì xoay hoặc lật bàn mới. Hàng trên bàn đó không đổi, hàng nối sang timeline khác thì đổi.\n\n" +
+            "Thẻ xoay: đánh xong thì xoay hoặc lật bàn mới. Hàng trên bàn đó không đổi, hàng nối sang timeline khác thì đổi. " +
+            "Trục x, y, z ở góc bàn xoay theo bàn. Lật bàn thì z quay ra sau: dấu chấm thành dấu chéo.\n\n" +
             "Quân đậm được đánh ngay trên timeline đó. Quân mảnh là quân có sẵn từ timeline cũ: " +
             "tính cho hàng trên một bàn, không tính cho hàng nối hai timeline.\n\n" +
             "Kéo để di chuyển, cuộn để phóng to thu nhỏ, chuột phải để huỷ. Phím T đổi góc nhìn.";

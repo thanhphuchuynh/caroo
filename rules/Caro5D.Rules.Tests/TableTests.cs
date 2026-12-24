@@ -108,6 +108,50 @@ namespace Caro5D.Rules.Tests
             Assert.That((won.Turn, won.Stone), Is.EqualTo((Card.None, new Spot(1, 9, new Cell(3, 0)))), "a win does not rotate");
         }
 
+        [Test]
+        public void Axes_TurnWithTheBoard()
+        {
+            static (Cell, Cell, bool) AxesAfter(string card)
+            {
+                var axes = new Table(TestGame.Play(TestGame.Play(TestGame.Ten), "0 8 3 0 " + card)).AxesOf(1, 9);
+                return (axes.X, axes.Y, axes.IsFlipped);
+            }
+
+            // Straight: x to the right, y down.
+            Cell right = new Cell(1, 0), down = new Cell(0, 1), left = new Cell(-1, 0), up = new Cell(0, -1);
+            Assert.That(AxesAfter("expand"), Is.EqualTo((right, down, false)));
+            Assert.That(AxesAfter("rot90"), Is.EqualTo((down, left, false)));
+            Assert.That(AxesAfter("rot180"), Is.EqualTo((left, up, false)));
+            Assert.That(AxesAfter("fliph"), Is.EqualTo((left, down, true)));
+            Assert.That(AxesAfter("flipv"), Is.EqualTo((right, up, true)));
+        }
+
+        /// <summary>The axes say where every old stone went, over many rotations and jumps.</summary>
+        [Test]
+        public void Axes_MoveTheStonesToWhereTheyAre()
+        {
+            var turned = 0;
+            foreach (var state in Games.Value)
+            {
+                var table = new Table(state);
+                Assert.That(table.AxesOf(0, 0), Is.EqualTo(new Axes(new Cell(1, 0), new Cell(0, 1))));
+                foreach (var arrow in table.Arrows)
+                {
+                    var (from, to) = (table.AxesOf(arrow.FromTimeline, arrow.FromBoard), table.AxesOf(arrow.Stone.Timeline, arrow.Stone.Board));
+                    var after = TestGame.Timeline(state, arrow.Stone.Timeline).BoardAt(arrow.Stone.Board)!;
+                    foreach (var stone in TestGame.Timeline(state, arrow.FromTimeline).BoardAt(arrow.FromBoard)!.Stones)
+                    {
+                        // How far the stone is along the old axes, and then the same way along the new ones.
+                        int x = stone.Key.X * from.X.X + stone.Key.Y * from.X.Y, y = stone.Key.X * from.Y.X + stone.Key.Y * from.Y.Y;
+                        var cell = new Cell(x * to.X.X + y * to.Y.X, x * to.X.Y + y * to.Y.Y);
+                        if (after[cell]?.Side != stone.Value.Side) Assert.Fail($"the stone at {stone.Key} is not at {cell} after {arrow.Turn}\n{GameRecord.Write(state)}");
+                    }
+                    if (!to.Equals(from)) turned++;
+                }
+            }
+            Assert.That(turned, Is.GreaterThan(20));
+        }
+
         static IEnumerable<(Vector2 From, Vector2 To)> Segments(Arrow arrow) => arrow.Points.Zip(arrow.Points.Skip(1), (a, b) => (a, b));
 
         [Test]

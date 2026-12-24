@@ -61,7 +61,7 @@ namespace Caro5D.Game
         /// Where a point of the new board is while the card turns it, or null when nothing turns. The board is drawn as it is in
         /// the end, so it starts turned back. A flip turns it over in space.
         /// </summary>
-        public Func<Vector2, Vector3>? TurnAt(float clock)
+        public Func<Vector3, Vector3>? TurnAt(float clock)
         {
             var left = 1 - Part(clock, CardStart, card);
             return left == 0 ? null : turn switch
@@ -77,21 +77,21 @@ namespace Caro5D.Game
             };
 
             // The card turns clockwise, so what is left of it is taken back anticlockwise.
-            Func<Vector2, Vector3> Rotate(float degrees)
+            Func<Vector3, Vector3> Rotate(float degrees)
             {
                 var back = Quaternion.Euler(0, 0, degrees * left);
                 return p => back * p;
             }
 
-            Func<Vector2, Vector3> Flip(Vector2 axis)
+            Func<Vector3, Vector3> Flip(Vector2 axis)
             {
                 var across = Vector2.Perpendicular(axis);
                 var (cos, sin) = (Mathf.Cos(Mathf.PI * left), Mathf.Sin(Mathf.PI * left));
                 return p =>
                 {
                     var away = Vector2.Dot(p, across);
-                    var flat = axis * Vector2.Dot(p, axis) + across * (away * cos);
-                    return new Vector3(flat.x, flat.y, away * sin);
+                    var flat = axis * Vector2.Dot(p, axis) + across * (away * cos - p.z * sin);
+                    return new Vector3(flat.x, flat.y, away * sin + p.z * cos);
                 };
             }
         }

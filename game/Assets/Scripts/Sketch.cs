@@ -26,7 +26,7 @@ namespace Caro5D.Game
 
         Vector2? board;
         float height;
-        Func<Vector2, Vector3>? turn;
+        Func<Vector3, Vector3>? turn;
 
         /// <summary>From here on points are on the desk, or at a height above it.</summary>
         public Sketch OnDesk(float height)
@@ -37,7 +37,7 @@ namespace Caro5D.Game
 
         /// <summary>From here on points are on the board with this middle.</summary>
         /// <param name="turn">Moves the points of a board that is turning, also towards the viewer.</param>
-        public Sketch OnBoard(Vector2 centre, Func<Vector2, Vector3>? turn = null)
+        public Sketch OnBoard(Vector2 centre, Func<Vector3, Vector3>? turn = null)
         {
             (board, this.turn) = (centre, turn);
             return this;
@@ -111,6 +111,24 @@ namespace Caro5D.Game
             }
         }
 
+        /// <summary>An arrow that sticks out of the front of the board, or out of its back when it is shorter than nothing.</summary>
+        public void Spike(Vector2 at, float length, float width, Color32 color)
+        {
+            // Two flat arrows across each other, so that one of them is seen from every side.
+            foreach (var across in new[] { new Vector2(width / 2, 0), new Vector2(0, width / 2) })
+            {
+                var first = vertices.Count;
+                Add(at - across, color);
+                Add(at + across, color);
+                Add(at + across, color, length * .7f);
+                Add(at - across, color, length * .7f);
+                Add(at + across * 3, color, length * .7f);
+                Add(at - across * 3, color, length * .7f);
+                Add(at, color, length);
+                triangles.AddRange(new[] { first, first + 1, first + 2, first, first + 2, first + 3, first + 4, first + 5, first + 6 });
+            }
+        }
+
         public void Triangle(Vector2 a, Vector2 b, Vector2 c, Color32 color)
         {
             var first = vertices.Count;
@@ -132,11 +150,13 @@ namespace Caro5D.Game
             triangles.Add(first + 3);
         }
 
-        void Add(Vector2 point, Color32 color)
+        /// <param name="front">How far in front of the board.</param>
+        void Add(Vector2 point, Color32 color, float front = 0)
         {
             if (board is Vector2 centre)
             {
-                var place = turn != null ? turn(point) : (Vector3)point;
+                var place = new Vector3(point.x, point.y, front);
+                if (turn != null) place = turn(place);
                 vertices.Add(new Vector3(centre.x, 0, centre.y));
                 places.Add(new Vector4(place.x, place.y, place.z + (int)Sheet * SheetGap, 1));
             }

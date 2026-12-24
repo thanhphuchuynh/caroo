@@ -29,6 +29,7 @@ shot history cards -moves 36 -look history &
 shot cross-win-in-depth cross -look timelines &
 wait
 shot jump-with-rotation before-jump -preview "0 4 0 2 rot90" &
+shot flipped-axes before-jump -look timelines -preview "0 4 0 2 fliph" &
 shot two-sizes cross -moves 20 -frame "0 9 1 14" &
 shot not-a-line not-a-line -hover "0 5 2 0" &
 wait

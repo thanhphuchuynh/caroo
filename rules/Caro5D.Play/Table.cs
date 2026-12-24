@@ -45,6 +45,7 @@ namespace Caro5D.Play
         const float RowGap = 3;
 
         readonly Dictionary<int, Timeline> timelines;
+        readonly Dictionary<(int Timeline, int Board), Axes> axes = new Dictionary<(int, int), Axes>();
 
         /// <summary>The width of the widest board of the game, in cells.</summary>
         public float BoardSize { get; }
@@ -77,7 +78,14 @@ namespace Caro5D.Play
             }
             var jumps = steps.Where(s => s.IsJump).ToList();
             Arrows = steps.Select(s => s.IsJump ? Jump(s, jumps) : new Arrow(s, Start(s, 0), End(s))).ToList();
+
+            axes[(0, 0)] = Axes.Straight;
+            foreach (var step in steps)
+                axes[(step.Stone.Timeline, step.Stone.Board)] = axes[(step.Move.Timeline, step.Move.Board)].After(step.Turn);
         }
+
+        /// <summary>How the board was turned by all the cards that led to it.</summary>
+        public Axes AxesOf(int timeline, int board) => axes[(timeline, board)];
 
         public Vector2 Centre(int timeline, int board) => new Vector2(board * (BoardSize + ColumnGap), timeline * (BoardSize + RowGap));
 

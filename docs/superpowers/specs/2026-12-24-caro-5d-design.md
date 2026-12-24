@@ -289,6 +289,7 @@ Bắt buộc có, kể cả ở bản chơi thử **[Đề xuất]**:
 - **Xem trước** mọi nước nhảy và nước dùng thẻ, trước khi xác nhận: bàn mới trông ra sao, timeline mới nằm ở đâu và kề timeline nào, còn bao nhiêu năng lượng, ai đi tiếp, và các hàng sắp thành của cả hai bên. Cách xoay không hợp lệ thì khoá và ghi lý do.
 - **Vì sao hàng này chưa tính**: khi 5 quân nhìn như một hàng xuyên bàn mà không thắng, hiện lý do ngắn, ví dụ "có quân thừa kế" hoặc "O chặn ở timeline 0".
 - Bàn vừa bị xoay có ký hiệu cách xoay trên mũi tên, để đối thủ hiểu vì sao quân đổi chỗ.
+- **Trục x, y, z ở mỗi bàn** **[Bạn yêu cầu]**: gốc trục nằm ở góc vốn là góc trái trên của bàn đầu tiên, và xoay theo bàn. Xoay thì x và y đổi hướng. Lật thì z quay ra sau bàn, ký hiệu từ dấu chấm thành dấu chéo. Bàn đã xoay có trục sáng, bàn chưa xoay có trục mờ. Ván không có thẻ xoay thì không vẽ trục.
 - Khi thắng, camera đưa tới hàng thắng và tô sáng đủ 5 ô, kể cả khi nằm trên hai bàn.
 - Nhảy và dùng thẻ cần bấm xác nhận, vì không hồi lại được. Không có nút đi lại nước trước.
 
