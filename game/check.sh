@@ -45,6 +45,7 @@ wait
 check drag -drag -saves "$out/drag" &
 check orbit -orbit &
 check start -start &
+check start-small -start -size 900x640 &
 check lesson -lesson &
 check undo -undo &
 check computer -computer X -saves "$out/computer" &

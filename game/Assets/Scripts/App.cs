@@ -143,6 +143,7 @@ namespace Caro5D.Game
             around.StretchToParentSize();
             root.Add(around);
             Hud = new Hud(around, this);
+            around.RegisterCallback<GeometryChangedEvent>(e => Hud.FitInto(e.newRect.size));
             Hud.ShowStart(check?.Game == null);
 
             while (!(Rig.PanelSize.x > 0)) yield return null;

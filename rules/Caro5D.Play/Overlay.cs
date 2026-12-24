@@ -33,7 +33,8 @@ namespace Caro5D.Play
                     bool IsSplit(Func<Timeline, Cell, bool> counts) => new[] { 2, 3 }.Any(first =>
                         cells.Select((c, i) => counts(i < first ? lower : upper, c)).All(b => b) || cells.Select((c, i) => counts(i < first ? upper : lower, c)).All(b => b));
 
-                    if (!cells.All(c => Has(lower, c) || Has(upper, c))) continue;
+                    // Five on one board alone won the game, and the other board has nothing to do with it.
+                    if (!cells.All(c => Has(lower, c) || Has(upper, c)) || cells.All(c => Has(lower, c)) || cells.All(c => Has(upper, c))) continue;
                     found.Add(new Five(side, cells, !IsSplit(Has) ? Obstacle.Split : cells.Any(c => IsEnemy(lower, c) || IsEnemy(upper, c)) ? Obstacle.Blocked : Obstacle.Inherited));
                 }
             return found.OrderBy(f => f.Obstacle).FirstOrDefault();

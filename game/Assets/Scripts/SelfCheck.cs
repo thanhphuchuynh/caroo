@@ -339,6 +339,11 @@ namespace Caro5D.Game
             if (app.Level != Level.Normal) Debug.LogError($"the computer plays {app.Level}");
             if (got != "4,0,0 7,0,1" || setup.Timelines != 2) Debug.LogError($"the game starts with {got} and {setup.Timelines} timelines");
             var turn = app.Rig.Surface.panel.visualTree.Q("turn").Q<Label>().text;
+
+            // The ruler stays as low as the camera takes for granted, or it lies over the boards. The panel needs some frames for its layout.
+            for (var i = 0; i < 4; i++) yield return null;
+            var ruler = app.Rig.Surface.panel.visualTree.Q("ruler").worldBound;
+            if (ruler.yMin < app.Rig.Bottom) Debug.LogError($"the ruler begins at {ruler.yMin}, and boards are shown down to {app.Rig.Bottom}");
             if (turn != "Tới lượt bạn" || app.Session.State.History.Count != 2) Debug.LogError($"it says {turn} after {app.Session.State.History.Count} moves");
         }
 

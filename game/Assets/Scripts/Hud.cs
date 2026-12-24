@@ -145,12 +145,7 @@ namespace Caro5D.Game
             game = Box(root, "game", "cover");
             game.pickingMode = PickingMode.Ignore;
 
-            // The ruler stays one row, and the preview ends above it.
-            root.RegisterCallback<GeometryChangedEvent>(e =>
-            {
-                game.EnableInClassList("narrow", e.newRect.width < 1200);
-                game.EnableInClassList("low", e.newRect.height < 720);
-            });
+            FitInto(root.layout.size);
             hands = new[] { new Hand(game, Side.X, app), new Hand(game, Side.O, app) };
 
             var middle = Box(game, "middle", "column");
@@ -274,6 +269,13 @@ namespace Caro5D.Game
                     else app.Act(app.Session.Cancel);
                 },
             };
+        }
+
+        /// <summary>In a small window the ruler stays one row, and the preview ends above it.</summary>
+        public void FitInto(Vector2 size)
+        {
+            game.EnableInClassList("narrow", size.x < 1200);
+            game.EnableInClassList("low", size.y < 720);
         }
 
         static string ClassOf(Side side) => side == Side.X ? "x" : "o";

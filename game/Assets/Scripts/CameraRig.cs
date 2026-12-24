@@ -103,6 +103,9 @@ namespace Caro5D.Game
 
         public Vector2 PanelSize => Surface.layout.size;
 
+        /// <summary>Down to here boards are shown. The ruler is below.</summary>
+        public float Bottom => PanelSize.y - BottomInset;
+
         /// <summary>The last look that was chosen. The player may have turned the camera since then.</summary>
         public Look Look { get; private set; }
 
@@ -316,7 +319,7 @@ namespace Caro5D.Game
         /// </summary>
         IEnumerable<Rect> FreeAreas(float rightInset)
         {
-            var bottom = PanelSize.y - BottomInset;
+            var bottom = Bottom;
             var (top, middle) = (Mathf.Max(TopInset, NoteInset), Mathf.Max(TurnInset, NoteInset));
             yield return Rect.MinMaxRect(Margin, top, Mathf.Max(Margin + 100, PanelSize.x - rightInset - Margin), Mathf.Max(top + 100, bottom));
             var right = PanelSize.x - Mathf.Max(PlayerInset, rightInset + Margin);
