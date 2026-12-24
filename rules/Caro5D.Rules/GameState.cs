@@ -88,7 +88,8 @@ namespace Caro5D.Rules
         }
 
         public static GameState Start(GameSetup setup) =>
-            new GameState(setup, setup.X, setup.O, new[] { new Timeline(0, Board.Empty(StartRadius)) }, new Move[0], null);
+            new GameState(setup, setup.X, setup.O,
+                Enumerable.Range(0, setup.Timelines).Select(id => new Timeline(id, Board.Empty(StartRadius))).ToArray(), new Move[0], null);
 
         public int Energy(Side side) => HandOf(side).Energy;
         public int ExpandCards(Side side) => HandOf(side).ExpandCards;

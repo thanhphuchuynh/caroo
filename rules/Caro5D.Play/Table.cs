@@ -88,7 +88,7 @@ namespace Caro5D.Play
             var jumps = steps.Where(s => s.IsJump).ToList();
             Arrows = steps.Select((s, i) => s.IsJump ? Jump(s, origins[i], jumps) : new Arrow(s, origins[i], Start(s, 0), End(s))).ToList();
 
-            axes[(0, 0)] = Axes.Straight;
+            for (var id = 0; id < state.Setup.Timelines; id++) axes[(id, 0)] = Axes.Straight;
             foreach (var step in steps)
                 axes[(step.Stone.Timeline, step.Stone.Board)] = axes[(step.Move.Timeline, step.Move.Board)].After(step.Turn);
         }

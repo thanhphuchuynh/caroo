@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Caro5D.Rules
 {
-    /// <summary>A chain of boards. X's timelines have positive ids, O's have negative ids, the first one is 0.</summary>
+    /// <summary>A chain of boards. The first one is 0, or the first two are 0 and 1. X adds timelines after the highest id, O before the lowest.</summary>
     public sealed class Timeline
     {
         // playedFrom[i] holds the cells already played from Boards[i], by a normal move or a jump, as they were

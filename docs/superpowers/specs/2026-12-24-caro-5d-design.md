@@ -43,6 +43,7 @@ Game caro có du hành thời gian và nhiều timeline, lấy cảm hứng từ
 ### 3.2. Bắt đầu ván
 
 - Một timeline, bàn 7x7 trống. **[Bạn chọn]**
+- Hoặc hai timeline 0 và +1, mỗi timeline một bàn 7x7 trống. Khi đó mỗi lượt đánh hai bàn ngay từ đầu, và quân trên cả hai đều là quân đánh trực tiếp. Chọn ở màn bắt đầu, chưa phải mặc định. **[Đề xuất, số liệu ở mục 3.10]**
 - Mỗi người có 6 năng lượng, không hồi. **[Bạn chọn]**
 - Mỗi người có 1 thẻ mở rộng. **[Bạn chọn]**
 - Mỗi người có 1 thẻ xoay. **[Bạn chọn có thẻ, số lượng là đề xuất]**
@@ -224,6 +225,26 @@ Giới hạn:
 - Đòn dài hơn hoặc bắt đầu muộn hơn các mức trên thì chưa biết.
 - Máy đánh còn đơn giản. Số liệu dùng để so các thiết lập với nhau, chưa cho biết người chơi giỏi sẽ ra sao.
 
+#### Mở đầu bằng hai timeline (ngày 2026-12-24)
+
+Lý do thử: với luật một timeline, khoảng 14 lượt đầu chỉ là caro thường. Máy tự đánh, chạy bằng `play <số ván> <X> <O> [timelines]`. Lượt là một lần một bên đánh hết các bàn của mình.
+
+| | Một timeline | Hai timeline |
+|---|---|---|
+| Hàng xuyên bàn đầu tiên còn thiếu tối đa hai quân, ở giữa bảng xếp | lượt 16 | lượt 4 |
+| Số lượt có một hàng như vậy trên bàn | 19% | 45% |
+| Độ dài ván, ở giữa bảng xếp | 21 lượt, 25 nước | 13 lượt, 29 nước |
+| X thắng / O thắng, đủ thẻ | 51 / 49%, 300 ván | 52 / 48%, 800 ván |
+| X thắng / O thắng / hoà, không thẻ | 42 / 48 / 9%, 200 ván | 60 / 40 / 0%, 600 ván |
+| Thắng bằng hàng xuyên bàn, đủ thẻ | 21% | 27% |
+| Tỷ lệ thắng sau khi nhảy, so với nước thường tốt nhất, 100 thế cờ | kém 7 điểm, sai số 7 | kém 1 điểm, sai số 7 |
+
+- Phần 5D đến sớm hơn hẳn, và ván không dài thêm.
+- Đủ thẻ thì cân bằng. **Không thẻ thì X lợi 20 điểm.** Đã thử bù cho O: timeline thứ hai có sẵn một quân X ở góc, và X mở đầu bằng một quân. X còn thắng 53% trong 400 ván. Chưa đưa vào luật.
+- Nhảy vẫn là một lựa chọn thật: tốt hơn nước thường ở 39% số thế cờ với hai timeline, 34% với một timeline.
+- Đã thử thêm ba timeline: X thắng 60%, và lượt nào cũng ba bàn. Hai bàn 5x5: dài hơn, 17 lượt và 36 nước. Cả hai chỉ chạy 60 ván.
+- Đòn thắng chắc: cả 490 kiểu lượt đầu của X đều có nước đáp chặn được đòn dài 2 lượt. Dò đòn 3 lượt không xong trong thời gian cho phép, nên **chưa biết**. Trong 800 ván, ván ngắn nhất kết thúc ở lượt 8.
+
 ### 3.11. Định nghĩa chính xác
 
 Phần này là chuẩn để viết code. Nếu câu chữ ở trên gây hiểu khác, theo phần này.
@@ -238,7 +259,7 @@ Phần này là chuẩn để viết code. Nếu câu chữ ở trên gây hiể
 - Phép xoay đổi thẳng toạ độ các quân khi sinh ra bàn mới, một lần duy nhất. Bàn không mang góc xoay hay ma trận nào. Vì vậy bước kiểm tra thắng không cần biết bàn từng bị xoay.
 
 **Timeline**
-- Mỗi timeline có một số nguyên cố định. Gốc là 0. X tạo timeline mới thì lấy số lớn nhất cộng 1, O tạo thì lấy số nhỏ nhất trừ 1.
+- Mỗi timeline có một số nguyên cố định. Gốc là 0, hoặc 0 và 1 khi ván mở đầu bằng hai timeline. X tạo timeline mới thì lấy số lớn nhất cộng 1, O tạo thì lấy số nhỏ nhất trừ 1.
 - Hai timeline kề nhau khi số của chúng hơn kém nhau đúng 1.
 
 **Lượt đi**
@@ -259,7 +280,7 @@ Phần này là chuẩn để viết code. Nếu câu chữ ở trên gây hiể
 
 **Tính chất luôn đúng**
 - Không bao giờ kẹt: còn timeline mở thì bàn có số `m` còn ít nhất một ô trống, nên luôn có nước đi.
-- Ván luôn kết thúc: tối đa 13 timeline, mỗi timeline tối đa 121 quân.
+- Ván luôn kết thúc: tối đa 13 timeline (14 khi mở đầu bằng hai), mỗi timeline tối đa 121 quân.
 - Hai timeline đã kề nhau thì không bao giờ hết kề nhau.
 
 ## 4. Giao diện

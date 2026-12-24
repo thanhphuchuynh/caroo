@@ -35,8 +35,8 @@ namespace Caro5D.Game
         /// <summary>For text on the desk.</summary>
         public static Color32 Light(Side side) => side == Side.X ? xOnDesk : oOnDesk;
 
-        /// <summary>The highlighter for a timeline: yellow for the first one, else the colour of the side that made it.</summary>
-        public static Color32 Marker(int timeline) => (timeline == 0 ? yellow : timeline > 0 ? pink : sky).Fade(.8f);
+        /// <summary>The highlighter for a timeline: yellow when it was there from the start, else the colour of the side that made it.</summary>
+        public static Color32 Marker(Side? maker) => (maker == null ? yellow : maker == Side.X ? pink : sky).Fade(.8f);
 
         public static Color32 Fade(this Color32 color, float alpha) => new Color32(color.r, color.g, color.b, (byte)(color.a * alpha));
         public static Color32 Over(this Color32 color, Color32 below, float alpha) => Color32.Lerp(below, color, alpha);
@@ -225,7 +225,7 @@ namespace Caro5D.Game
             {
                 var half = Half(timeline.Boards[0]);
                 AddPin(Centre(timeline.Id, timeline.FirstNumber), new Vector2(-half - 1.9f, half + 1.4f), Texts.Timeline(timeline.Id), "timeline", 0,
-                    timeline.Id == 0 ? (Color32)Color.white : Palette.Light(timeline.Id > 0 ? Side.X : Side.O));
+                    MakerOf(timeline.Id) is Side maker ? Palette.Light(maker) : (Color32)Color.white);
                 foreach (var board in timeline.Boards)
                 {
                     var centre = Centre(timeline.Id, board.Number);
@@ -287,6 +287,9 @@ namespace Caro5D.Game
             clock = seconds;
             Animate();
         }
+
+        /// <summary>Who made this timeline with a jump, or null when the game began with it.</summary>
+        Side? MakerOf(int timeline) => timeline < 0 ? Side.O : timeline < shown.Setup.Timelines ? (Side?)null : Side.X;
 
         Board LatestOf(int timeline) => shown.Timelines.Single(t => t.Id == timeline).Latest;
         Vector2 Centre(int timeline, int board) => Table.Centre(timeline, board).ToUnity();
@@ -350,7 +353,7 @@ namespace Caro5D.Game
         /// <summary>The time runs along the line, which goes on behind the last board while more can come.</summary>
         void DrawTime(Sketch sketch, Timeline timeline, Vector2 from, Vector2 to, bool isEnd)
         {
-            var color = Palette.Marker(timeline.Id);
+            var color = Palette.Marker(MakerOf(timeline.Id));
             var step = Centre(0, 1).x;
             var end = isEnd && timeline.IsOpen ? to + new Vector2(Half(timeline.Latest) + 3.1f, 0) : to;
             if (end != from)
@@ -371,7 +374,7 @@ namespace Caro5D.Game
             sketch.Stroke(new[] { at + new Vector2(-.35f, .5f), at + new Vector2(.02f, .27f), at + new Vector2(.35f, 0), at + new Vector2(0, -.25f), at + new Vector2(-.38f, -.48f) }, .17f, Palette.Ink);
 
         /// <param name="part">How much of the way is drawn, from 0 to 1.</param>
-        static void DrawJump(Sketch sketch, Arrow arrow, float part)
+        void DrawJump(Sketch sketch, Arrow arrow, float part)
         {
             var corners = arrow.Points.Select(p => p.ToUnity()).ToArray();
             var points = new List<Vector2> { corners[0] };
@@ -393,7 +396,7 @@ namespace Caro5D.Game
                     points.Add(corners[i] - way * (turn * (1 - Mathf.Sin(angle))) + next * (turn * (1 - Mathf.Cos(angle))));
                 }
             }
-            sketch.Stroke(points, JumpWidth, Palette.Marker(arrow.Stone.Timeline), part, 1);
+            sketch.Stroke(points, JumpWidth, Palette.Marker(MakerOf(arrow.Stone.Timeline)), part, 1);
             if (part == 1) DrawChevron(sketch, corners[corners.Length - 1] - new Vector2(1.3f, 0));
         }
 
@@ -752,7 +755,7 @@ namespace Caro5D.Game
             {
                 var (half, axes) = (Half(timeline.Latest), Table.AxesOf(timeline.Id, timeline.Latest.Number));
                 var paper = new Color32(255, 250, 226, 255);
-                DrawPaper(sketch.OnBoard(at), half, axes, .08f, .15f, Palette.Of(timeline.Id > 0 ? Side.X : Side.O).Over(paper, timeline.Id == 0 ? 0 : .6f).Fade(strength));
+                DrawPaper(sketch.OnBoard(at), half, axes, .08f, .15f, (MakerOf(timeline.Id) is Side maker ? Palette.Of(maker).Over(paper, .6f) : paper).Fade(strength));
                 DrawPaper(sketch, half, axes, 0, .12f, paper.Fade(strength));
                 DrawHoles(sketch, half, axes, paper);
                 for (var i = -half; i <= half; i++)

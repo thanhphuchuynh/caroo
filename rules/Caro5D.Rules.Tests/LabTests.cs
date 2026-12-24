@@ -92,6 +92,8 @@ namespace Caro5D.Rules.Tests
         [TestCase("record x 6,1,1 6,1,1")]
         [TestCase("record -1 6,1,1 6,1,1")]
         [TestCase("record 3 6,1,1 6,1")]
+        [TestCase("record 3 6,1,1 6,1,1 3")]
+        [TestCase("play 3 6,1,1 6,1,1 x")]
         [TestCase("openings 1")]
         [TestCase("openings -1 2 6,1,1 6,1,1")]
         [TestCase("openings 1 two 6,1,1 6,1,1")]

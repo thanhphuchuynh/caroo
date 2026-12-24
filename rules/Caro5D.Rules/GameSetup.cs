@@ -16,10 +16,15 @@ namespace Caro5D.Rules
             RotateCards = InRange(rotateCards, 1, nameof(rotateCards));
         }
 
-        static int InRange(int value, int max, string name) =>
-            value >= 0 && value <= max
+        static int InRange(int value, int max, string name) => Limits.InRange(value, 0, max, name);
+    }
+
+    static class Limits
+    {
+        public static int InRange(int value, int min, int max, string name) =>
+            value >= min && value <= max
                 ? value
-                : throw new ArgumentOutOfRangeException(name, value, $"Must be between 0 and {max}.");
+                : throw new ArgumentOutOfRangeException(name, value, $"Must be between {min} and {max}.");
     }
 
     public sealed class GameSetup
@@ -29,10 +34,14 @@ namespace Caro5D.Rules
         public PlayerSetup X { get; }
         public PlayerSetup O { get; }
 
-        public GameSetup(PlayerSetup x, PlayerSetup o)
+        /// <summary>How many timelines there are before the first move: 0, or 0 and 1. They belong to nobody.</summary>
+        public int Timelines { get; }
+
+        public GameSetup(PlayerSetup x, PlayerSetup o, int timelines = 1)
         {
             X = x;
             O = o;
+            Timelines = Limits.InRange(timelines, 1, 2, nameof(timelines));
         }
     }
 }

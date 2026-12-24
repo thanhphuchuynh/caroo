@@ -34,6 +34,7 @@ replay cards cards &
 replay cross cross &
 replay long long &
 replay tall cards -size 900x1200 &
+replay two two-timelines &
 wait
 replay retina cards -size 2560x1600 -scale 2 &
 replay timelines cards -look timelines &
@@ -48,13 +49,14 @@ check lesson -lesson &
 check undo -undo &
 check computer -computer X -saves "$out/computer" &
 check computer-first -computer O &
+check computer-two -computer X -two &
 check lights -open "$games/before-jump.txt" -lights &
 check hits -open "$games/cards.txt" -hits &
 check cancel -open "$games/cards.txt" -moves 10 -cancel "0 10 1 -1 expand" &
 wait
 
 # Nobody touches the camera, and still every move can be made.
-for game in cards cross long; do check camera-$game -follow "$games/$game.txt" & done
+for game in cards cross long two-timelines; do check camera-$game -follow "$games/$game.txt" & done
 check camera-small -size 900x640 -follow "$games/cards.txt" &
 wait
 

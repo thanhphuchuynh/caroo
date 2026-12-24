@@ -484,7 +484,10 @@ namespace Caro5D.Game
             var isHelping = IsHelping;
             var lines = new[] { Texts.Todo(state), isHelping ? Texts.Chance(state) : "", isHelping ? Texts.Danger(state) : "" }.Count(t => t != "");
             var hasNote = lesson != null || Session.Message != "" || (View.IsLit && !isWon);
-            Rig.NoteInset = (isWon ? 168 : 74 + 17 * lines) + (hasNote ? 84 : 0) + (View.IsLit ? 42 : 0);
+
+            // Room for the word NOW between the strip and the boards, but three boards need the height themselves.
+            var now = state.PlayableTimelines.Count < 3 ? 28 : 0;
+            Rig.NoteInset = (isWon ? 168 : 74 + now + 17 * lines) + (hasNote ? 84 : 0) + (View.IsLit ? 42 : 0);
         }
 
         void Frame(IReadOnlyCollection<(int Timeline, int Board)> boards, float rightInset, bool mayZoomIn) =>

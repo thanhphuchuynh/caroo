@@ -486,6 +486,16 @@ Người dùng hỏi và duyệt sau đợt sửa đầu tiên. Chi tiết ở m
 - [x] Màn bắt đầu chọn đối thủ. Máy nghĩ ở luồng riêng.
 - [x] `check.sh`: chuột giả lập đánh trọn ván với máy ở cả hai bên, và một ván có chuyển động.
 
+### Task 12: Phần 5D đến sớm hơn
+
+Người dùng duyệt đợt 2. Thử sáu cách mở đầu bằng máy trước, số liệu ở mục 3.10 của thiết kế.
+
+- [x] `GameSetup.Timelines` là 1 hoặc 2. File ván có thêm dòng `timelines 2`, file cũ vẫn đọc được.
+- [x] Nút "Start with two timelines" ở màn bắt đầu. Mặc định vẫn là một timeline.
+- [x] Hai timeline có sẵn cùng màu vàng, vì không bên nào tạo ra chúng.
+- [x] Chừa chỗ cho nhãn NOW dưới tờ giấy báo lượt khi chỉ có một hoặc hai bàn phải đánh.
+- [ ] Chọn cách mở đầu nào làm mặc định, sau khi người thật chơi thử cả hai.
+
 ---
 
 ## Đối chiếu với thiết kế

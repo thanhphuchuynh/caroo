@@ -38,18 +38,20 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test, Parallelizable(ParallelScope.All)]
-        public void RandomGames_KeepTheRulesSound([Range(0, 7)] int seed)
+        public void RandomGames_KeepTheRulesSound([Range(0, 7)] int seed, [Values(1, 2)] int timelines)
         {
             var random = new Random(seed);
+            var setup = new GameSetup(GameSetup.Default.X, GameSetup.Default.O, timelines);
+            var most = timelines + 12;
             int jumps = 0, expansions = 0, rotations = 0, crossWins = 0, singleWins = 0;
 
             for (var game = 0; game < 40; game++)
             {
-                var state = GameState.Start(GameSetup.Default);
+                var state = GameState.Start(setup);
                 while (state.Result == GameResult.InProgress)
                 {
                     var step = state.History.Count;
-                    Check(state, step < 13 * 121, "the game goes on for too long");
+                    Check(state, step < most * 121, "the game goes on for too long");
                     Check(state, state.LegalMoves().Any(), "no legal move in an unfinished game");
 
                     var before = step % 10 == 0 ? TestGame.Dump(state) : null;
@@ -59,7 +61,7 @@ namespace Caro5D.Rules.Tests
                     if (before != null) Check(state, TestGame.Dump(state) == before, "an old state changed");
 
                     var ids = TestGame.Ids(next).ToList();
-                    Check(next, ids.Count <= 13, "too many timelines");
+                    Check(next, ids.Count <= most, "too many timelines");
                     Check(next, ids.SequenceEqual(Enumerable.Range(ids[0], ids.Count)), "a gap between timelines");
                     Check(next, TestGame.Ids(state).All(ids.Contains), "a timeline disappeared");
                     Check(next, next.Timelines.All(t => t.Latest.Radius >= 3 && t.Latest.Radius <= 5), "wrong board size");

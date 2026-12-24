@@ -46,6 +46,7 @@ shot lesson-back - -lesson -steps 2 &
 shot lesson-end - -lesson &
 shot waiting-threats before-jump -preview "0 0 1 1" &
 shot computer-jumped - -computer O -steps 7 &
+shot two-timelines two-timelines -moves 8 -frame "0 2 1 4" &
 wait
 shot light-table trick -light 1 &
 shot light-table-in-depth cross -moves 25 -look timelines -light 1 &

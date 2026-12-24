@@ -16,12 +16,16 @@ namespace Caro5D.Rules
         const string Footer = "end";
         const int FirstMoveLine = 3;
 
+        /// <summary>Comes before the first move, but only when there is more than one timeline.</summary>
+        const string TimelinesWord = "timelines ";
+
         public static string Write(GameState state)
         {
             var text = new StringBuilder();
             text.Append(Header).Append('\n');
             text.Append(PlayerLine(Side.X, state.Setup.X)).Append('\n');
             text.Append(PlayerLine(Side.O, state.Setup.O)).Append('\n');
+            if (state.Setup.Timelines > 1) text.Append(TimelinesWord).Append(state.Setup.Timelines).Append('\n');
             foreach (var move in state.History) text.Append(move).Append('\n');
             text.Append(Footer).Append('\n');
             return text.ToString();
@@ -33,8 +37,10 @@ namespace Caro5D.Rules
             var lines = text.Replace("\r\n", "\n").TrimEnd().Split('\n');
             if (lines[0] != Header) throw Bad(0, $"expected \"{Header}\" but got \"{lines[0]}\".");
 
-            var state = GameState.Start(new GameSetup(ReadPlayer(lines, 1, Side.X), ReadPlayer(lines, 2, Side.O)));
-            for (var i = FirstMoveLine; i < lines.Length; i++)
+            var (x, o) = (ReadPlayer(lines, 1, Side.X), ReadPlayer(lines, 2, Side.O));
+            var saysTimelines = lines.Length > FirstMoveLine && lines[FirstMoveLine].StartsWith(TimelinesWord.TrimEnd(), StringComparison.Ordinal);
+            var state = GameState.Start(saysTimelines ? ReadTimelines(x, o, lines[FirstMoveLine]) : new GameSetup(x, o));
+            for (var i = saysTimelines ? FirstMoveLine + 1 : FirstMoveLine; i < lines.Length; i++)
             {
                 if (lines[i] == Footer)
                     return i == lines.Length - 1 ? state : throw Bad(i + 1, $"unexpected text after \"{Footer}\".");
@@ -60,6 +66,18 @@ namespace Caro5D.Rules
             catch (Exception e) when (e is FormatException || e is ArgumentOutOfRangeException)
             {
                 throw Bad(index, e.Message, e);
+            }
+        }
+
+        static GameSetup ReadTimelines(PlayerSetup x, PlayerSetup o, string line)
+        {
+            try
+            {
+                return new GameSetup(x, o, Move.Number(line.StartsWith(TimelinesWord, StringComparison.Ordinal) ? line.Substring(TimelinesWord.Length) : line));
+            }
+            catch (Exception e) when (e is FormatException || e is ArgumentOutOfRangeException)
+            {
+                throw Bad(FirstMoveLine, e.Message, e);
             }
         }
 

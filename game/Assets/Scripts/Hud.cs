@@ -128,7 +128,8 @@ namespace Caro5D.Game
         readonly VisualElement signs;
         readonly VisualElement legend;
         readonly Label lowerSheet, upperSheet;
-        readonly Button nearWins, look, light, undo, again, firstGame, fullGame;
+        readonly Button nearWins, look, light, undo, again, firstGame, fullGame, twoTimelines;
+        bool hasTwoTimelines;
 
         /// <summary>The buttons for who plays, with the side of the computer that each one stands for.</summary>
         readonly List<(Button Button, Side? Computer)> opponents = new List<(Button, Side?)>();
@@ -207,7 +208,12 @@ namespace Caro5D.Game
                 x.TakeCards();
                 o.TakeCards();
             });
-            fullGame = Button(sets, "full-game", Texts.FullGame, () => Choose(GameSetup.Default));
+            fullGame = Button(sets, "full-game", Texts.FullGame, () =>
+            {
+                x.Value = GameSetup.Default.X;
+                o.Value = GameSetup.Default.O;
+            });
+            twoTimelines = Button(sets, "two-timelines", Texts.TwoTimelines, () => StartWith(hasTwoTimelines ? 1 : 2));
             x.Changed = o.Changed = MarkChosen;
             var go = Box(card, "go", "row");
             Button(go, "play", Texts.Play, Play, App.IsNew ? null : "main");
@@ -336,6 +342,13 @@ namespace Caro5D.Game
         {
             x.Value = setup.X;
             o.Value = setup.O;
+            StartWith(setup.Timelines);
+        }
+
+        void StartWith(int timelines)
+        {
+            hasTwoTimelines = timelines == 2;
+            twoTimelines.EnableInClassList("on", hasTwoTimelines);
         }
 
         /// <summary>Shows which of the two usual games is chosen, if it is one of them.</summary>
@@ -361,7 +374,7 @@ namespace Caro5D.Game
             app.StartLesson();
         }
 
-        public GameSetup Chosen => new GameSetup(x.Value, o.Value);
+        public GameSetup Chosen => new GameSetup(x.Value, o.Value, hasTwoTimelines ? 2 : 1);
 
         void Play()
         {

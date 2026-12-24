@@ -11,11 +11,11 @@ namespace Caro5D.Lab
         const long BudgetPerJob = 150_000_000;
 
         const string Usage =
-            "play <games> <X hand> <O hand>             the bot plays itself\n" +
-            "record <seed> <X hand> <O hand>            prints one game of the bot against itself, as a saved game\n" +
+            "play <games> <X hand> <O hand> [timelines]  the bot plays itself\n" +
+            "record <seed> <X hand> <O hand> [timelines] prints one game of the bot against itself, as a saved game\n" +
             "openings <quiet> <turns> <X hand> <O hand>  looks for forced wins from the first move:\n" +
             "                                            up to <quiet> quiet moves, then a strike of up to <turns> turns\n" +
-            "A hand is energy,expandCards,rotateCards, for example 6,1,1.";
+            "A hand is energy,expandCards,rotateCards, for example 6,1,1. A game begins with 1 timeline, or with 2.";
 
         static readonly Cell Centre = new Cell(0, 0);
 
@@ -30,12 +30,14 @@ namespace Caro5D.Lab
 
         internal static int Main(string[] args)
         {
-            if (args.Length == 4 && args[0] == "play" && Number(args[1], 1) is int games && Setup(args[2], args[3]) is GameSetup match)
+            var isPlay = args.Length == 4 || (args.Length == 5 && (args[4] == "1" || args[4] == "2"));
+            var timelines = isPlay && args.Length == 5 ? int.Parse(args[4]) : 1;
+            if (isPlay && args[0] == "play" && Number(args[1], 1) is int games && Setup(args[2], args[3], timelines) is GameSetup match)
             {
                 Console.WriteLine(Match.Summary(Match.Play(match, games, Threads)));
                 return 0;
             }
-            if (args.Length == 4 && args[0] == "record" && Number(args[1], 0) is int seed && Setup(args[2], args[3]) is GameSetup hands)
+            if (isPlay && args[0] == "record" && Number(args[1], 0) is int seed && Setup(args[2], args[3], timelines) is GameSetup hands)
             {
                 Console.Write(GameRecord.Write(Match.Play(hands, seed)));
                 return 0;
@@ -50,8 +52,8 @@ namespace Caro5D.Lab
 
         static int? Number(string text, int min) => int.TryParse(text, out var number) && number >= min ? number : (int?)null;
 
-        static GameSetup? Setup(string x, string o) =>
-            Hand(x) is PlayerSetup handX && Hand(o) is PlayerSetup handO ? new GameSetup(handX, handO) : null;
+        static GameSetup? Setup(string x, string o, int timelines = 1) =>
+            Hand(x) is PlayerSetup handX && Hand(o) is PlayerSetup handO ? new GameSetup(handX, handO, timelines) : null;
 
         static PlayerSetup? Hand(string text)
         {
