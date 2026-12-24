@@ -186,10 +186,43 @@ Giới hạn của kiểm tra này:
 
 Rút ra:
 - Bàn 7x7 thường là hoà, khớp với kết quả đã chứng minh: caro 5 quân trên bàn 7x7 và 8x8 hoà nếu hai bên đánh đúng ([m,n,k-game](https://en.wikipedia.org/wiki/M,n,k-game)). Nhảy và thẻ là thứ làm ván có thắng thua.
-- **Rủi ro 1**: X đi trước có lợi thế, 48% so với 42% khi có thẻ xoay. Bản chơi thử cần cho chỉnh năng lượng từng bên, để thử bù cho O.
-- **Rủi ro 2**: hàng xuyên bàn vẫn có thể hiếm, 19% ván thắng. Cần để ý khi chơi thử.
-- **Rủi ro 3**: thẻ xoay làm ván dài hơn, 31 nước so với 17, và khoảng 10% ván hoà. Nếu ván thấy lê thê thì xem lại thẻ này trước.
+- **Rủi ro 1**: X đi trước có lợi thế. Với đủ thẻ thì nhỏ, 52% so với 48%. Bỏ thẻ xoay hoặc bỏ hết thẻ thì lệch trên 10 điểm. Bản chơi thử vẫn cần cho chỉnh năng lượng và số thẻ từng bên.
+- **Rủi ro 2**: hàng xuyên bàn vẫn có thể hiếm, 18% ván thắng khi đủ thẻ. Cần để ý khi chơi thử.
+- **Rủi ro 3**: ván không thẻ có thể lê thê: 13% hoà, ván dài nhất 203 nước. Lo ngại cũ là thẻ xoay làm ván dài hơn không còn thấy khi có cả thẻ mở rộng: 24 nước có thẻ xoay, 23 nước không có.
 - Nhảy vẫn có thể thắng ngay bằng hàng một bàn, nếu trước đó người chơi bỏ lỡ nước thắng. Đây là chủ ý: quay lại sửa sai.
+
+#### Kiểm tra lại bằng bộ luật thật (bước 1b, ngày 2026-12-24)
+
+Chạy bằng `rules/Caro5D.Lab` ở commit `38ea701`, đủ luật, cả hai loại thẻ.
+
+**Đòn thắng chắc từ khai cuộc: không thấy, ở cả ba mức.** Mỗi mức gồm X mở ở tâm với đủ 9 nước đáp của O, chín ô mở khác của X, và O tấn công sau khi X mở ở tâm.
+
+| Lệnh | Nước thường trước đòn | Đòn dài nhất | Thẻ | Kết quả |
+|---|---|---|---|---|
+| `openings 3 2 6,1,1 6,1,1` | 3 | 2 lượt | đủ hai loại | 19/19 `No` |
+| `openings 2 3 6,0,0 6,0,0` | 2 | 3 lượt | không | 19/19 `No` |
+| `openings 1 3 6,1,1 6,1,1` | 1 | 3 lượt | đủ hai loại | 19/19 `No` |
+
+Bên thủ không được nhảy hay dùng thẻ. Như vậy chỉ có lợi cho bên tấn công, nên kết quả `No` vẫn đúng khi bên thủ được dùng đủ.
+
+**Máy tự đánh**, 600 ván mỗi dòng, sai số khoảng ±2 điểm phần trăm cho mỗi tỷ lệ thắng, khoảng ±4 cho độ lệch giữa hai bên. Thiết lập ghi theo thứ tự năng lượng, thẻ mở rộng, thẻ xoay:
+
+| X | O | X thắng / O thắng / hoà | Xuyên bàn, trên số ván thắng | Số nước, ở giữa bảng xếp / dài nhất |
+|---|---|---|---|---|
+| 6,1,1 | 6,1,1 | 52 / 48 / 0% | 18% | 24 / 76 |
+| 6,1,0 | 6,1,0 | 56 / 44 / 0% | 47% | 23 / 89 |
+| 6,0,0 | 6,0,0 | 49 / 38 / 13% | 23% | 31 / 203 |
+| 6,1,1 | 7,1,1 | 52 / 48 / 0% | 18% | 24 / 61 |
+
+- Luật mặc định nằm trong mọi ngưỡng cần báo.
+- Hai thiết lập vượt ngưỡng lệch 10 điểm, đều nghiêng về X: không thẻ xoay lệch 12, không thẻ nào lệch 11.
+- Cho O thêm một năng lượng không thay đổi gì với máy đánh này. Chưa thể kết luận cách bù này vô ích với người chơi.
+- Thẻ xoay làm hàng xuyên bàn ít đi, từ 47% còn 18% số ván thắng.
+
+Giới hạn:
+- Chỉ dò đòn mà lượt nào cũng doạ thắng ngay. Trước đòn, bên tấn công chỉ đánh nước thường, không nhảy, không dùng thẻ.
+- Đòn dài hơn hoặc bắt đầu muộn hơn các mức trên thì chưa biết.
+- Máy đánh còn đơn giản. Số liệu dùng để so các thiết lập với nhau, chưa cho biết người chơi giỏi sẽ ra sao.
 
 ### 3.11. Định nghĩa chính xác
 
