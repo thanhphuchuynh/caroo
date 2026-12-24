@@ -42,6 +42,11 @@ namespace Caro5D.Game
             var check = Application.isBatchMode ? gameObject.AddComponent<SelfCheck>() : null;
             savesFolder = check != null ? check.SavesFolder : Path.Combine(Application.persistentDataPath, "games");
 
+            // The size in the build settings and the size of the last time are in pixels. On a Retina screen, and after somebody
+            // made the window tiny, the buttons would not fit.
+            var scale = check != null ? check.Scale : ScreenScale();
+            if (check == null && Screen.width < 900 * scale) Screen.SetResolution((int)(1280 * scale), (int)(800 * scale), false);
+
             QualitySettings.antiAliasing = 4;
             var lens = new GameObject("Camera").AddComponent<Camera>();
             lens.clearFlags = CameraClearFlags.SolidColor;
@@ -50,7 +55,7 @@ namespace Caro5D.Game
             var settings = ScriptableObject.CreateInstance<PanelSettings>();
             settings.themeStyleSheet = Resources.Load<ThemeStyleSheet>("Theme");
             settings.scaleMode = PanelScaleMode.ConstantPixelSize;
-            settings.scale = check != null ? check.Scale : ScreenScale();
+            settings.scale = scale;
             var document = new GameObject("Panel").AddComponent<UIDocument>();
             document.panelSettings = settings;
             var root = document.rootVisualElement;

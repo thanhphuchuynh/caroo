@@ -311,6 +311,8 @@ Mỗi giai đoạn có kế hoạch riêng. Chỉ sang giai đoạn sau khi giai
    - **1a. Bộ luật.** Đủ luật ở mục 3, lưu và chạy lại ván. Chưa có giao diện. Đạt khi qua hết kiểm thử ở mục 7.
    - **1b. Dò lỗ hổng.** Máy đánh ngẫu nhiên để bắt lỗi luật. Máy đánh có chiến thuật: biết chặn, tìm hàng 4, tìm hàng xuyên bàn, dùng năng lượng và cả hai loại thẻ. Máy dò nước thắng chắc, tính cả nước nhảy của O. Đạt khi không còn thấy đòn thắng chắc quá sớm. Nếu thấy thì sửa luật trước khi làm giao diện.
    - **1c. Giao diện chơi thử.** Phần bắt buộc ở mục 4, hình khối đơn giản, 2 người chung máy, chạy trên macOS. Chưa làm hiệu ứng hay chuyển cảnh. Có một trang luật ngắn. Trước ván chỉnh được năng lượng và số thẻ của từng bên, để người mới chơi ván đầu không có thẻ, và để so ván có thẻ xoay với ván không có.
+     - Đã làm, ngày 2026-12-24: app ở `game/`, phần quy tắc hiển thị ở `rules/Caro5D.Play`. `game/check.sh` đánh lại ba ván mẫu bằng chuột giả lập, ở nhiều cỡ cửa sổ, và so với file ván. Cách tổ chức chơi thử nằm ở `docs/playtest/huong-dan.md`.
+     - Chưa làm: chơi thử với người thật.
    - Cho người khác chơi thử và hỏi: ván dài bao lâu, có hiểu vì sao mình thắng hoặc thua không, có học được đòn mới không, có muốn chơi lại ngay không. Đạt khi người mới chơi trọn một ván mà không cần hỏi luật giữa chừng, và phần lớn muốn chơi lại. Chưa đạt thì sửa luật, chưa sang giai đoạn 2.
 2. **Bản caro hoàn chỉnh cho Steam.** Hướng dẫn chơi, đồ họa riêng, âm thanh, cài đặt, tiếng Việt và tiếng Anh, bản Windows và macOS. Chơi từ xa qua Steam Remote Play Together, không cần server riêng. Xem lại ván theo cây timeline, chỉ ra nước bước ngoặt và cơ hội bị bỏ lỡ. **[Đề xuất]**
 3. **Lớp Balatro.** Thiết kế riêng sau khi luật caro đã ổn.
