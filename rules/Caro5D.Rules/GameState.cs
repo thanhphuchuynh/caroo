@@ -94,6 +94,16 @@ namespace Caro5D.Rules
         public int ExpandCards(Side side) => HandOf(side).ExpandCards;
         public int RotateCards(Side side) => HandOf(side).RotateCards;
 
+        /// <summary>X plays on even boards, O on odd ones.</summary>
+        public static Side MoverOf(int boardNumber) => boardNumber % 2 == 0 ? Side.X : Side.O;
+
+        /// <summary>What playing on this board costs: 0 on a latest board, null when there is no such board.</summary>
+        public int? JumpCost(int timeline, int board)
+        {
+            var index = IndexOf(timeline);
+            return index < 0 || Timelines[index].BoardAt(board) == null ? (int?)null : CostOf(Timelines[index], board);
+        }
+
         public MoveResult TryApply(Move move)
         {
             MoveResult Fail(MoveError error) => new MoveResult(error, this);
@@ -113,8 +123,7 @@ namespace Caro5D.Rules
             if ((board.Taken & Bits.Of(move.Cell)).Any) return Fail(MoveError.CellOccupied);
             if ((source.PlayedFrom(move.Board) & Bits.Of(move.Cell)).Any) return Fail(MoveError.CellAlreadyPlayed);
 
-            // Rounded up: the timeline may have stopped on the opponent's turn.
-            var cost = (source.Latest.Number - move.Board + 1) / 2;
+            var cost = CostOf(source, move.Board);
             var hand = HandOf(side);
             if (cost > hand.Energy) return Fail(MoveError.NotEnoughEnergy);
 
@@ -211,6 +220,7 @@ namespace Caro5D.Rules
 
         PlayerSetup HandOf(Side side) => side == Side.X ? x : o;
 
-        static Side MoverOf(int boardNumber) => boardNumber % 2 == 0 ? Side.X : Side.O;
+        /// <summary>One energy for each of the player's own turns, rounded up: the timeline may have stopped on the opponent's.</summary>
+        static int CostOf(Timeline timeline, int board) => (timeline.Latest.Number - board + 1) / 2;
     }
 }

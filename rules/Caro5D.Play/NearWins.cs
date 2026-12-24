@@ -1,0 +1,100 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Caro5D.Rules;
+
+namespace Caro5D.Play
+{
+    /// <summary>A line that a side can finish in its next turn.</summary>
+    public sealed class NearWin
+    {
+        public Side Side { get; }
+
+        /// <summary>The five cells, in order.</summary>
+        public IReadOnlyList<Spot> Cells { get; }
+
+        /// <summary>One cell, or one on each of two boards.</summary>
+        public IReadOnlyList<Spot> Missing { get; }
+
+        internal NearWin(Side side, IReadOnlyList<Spot> cells, IReadOnlyList<Spot> missing)
+        {
+            Side = side;
+            Cells = cells;
+            Missing = missing;
+        }
+    }
+
+    public static class NearWins
+    {
+        /// <summary>Every line the side can finish in its next turn if nobody stops it. Empty when the game is over.</summary>
+        public static IReadOnlyList<NearWin> Of(GameState state, Side side)
+        {
+            var found = new List<NearWin>();
+            if (!(state.PresentNumber is int present) || state.ToMove == null) return found;
+
+            // The other side plays after the boards that are due now have moved on, so it reaches one number further.
+            var last = side == state.ToMove ? present : present + 1;
+
+            for (var i = 0; i < state.Timelines.Count; i++)
+            {
+                var timeline = state.Timelines[i];
+                foreach (var board in timeline.Boards)
+                    if (board == timeline.Latest ? board.Number <= last : CanJumpTo(timeline.Id, board.Number))
+                        AddOnOneBoard(timeline.Id, board);
+
+                if (i + 1 == state.Timelines.Count) break;
+                AddAcross(timeline, state.Timelines[i + 1]);
+                AddAcross(state.Timelines[i + 1], timeline);
+            }
+            return found;
+
+            bool CanJumpTo(int timeline, int board) =>
+                GameState.MoverOf(board) == side && state.JumpCost(timeline, board) <= state.Energy(side);
+
+            void AddOnOneBoard(int timeline, Board board)
+            {
+                foreach (var cells in Windows.On(board.Radius))
+                {
+                    if (cells.Count(c => board[c]?.Side == side) != Windows.Length - 1) continue;
+                    var gap = cells.Single(c => board[c]?.Side != side);
+                    if (board[gap] == null) Add(cells.Select(c => new Spot(timeline, board.Number, c)), new Spot(timeline, board.Number, gap));
+                }
+            }
+
+            // Lines that start on the first timeline and end on the second one.
+            void AddAcross(Timeline first, Timeline second)
+            {
+                foreach (var cells in Windows.On(Math.Max(first.Latest.Radius, second.Latest.Radius)))
+                {
+                    if (cells.Any(c => IsEnemy(first.Latest[c]) || IsEnemy(second.Latest[c]))) continue;
+                    AddSplit(first, second, cells, 2);
+                    AddSplit(first, second, cells, 3);
+                }
+            }
+
+            void AddSplit(Timeline first, Timeline second, Cell[] cells, int onFirst)
+            {
+                var missing = new List<Spot>();
+                for (var i = 0; i < cells.Length; i++)
+                {
+                    var timeline = i < onFirst ? first : second;
+                    if (timeline.Latest[cells[i]] is Stone stone)
+                    {
+                        if (stone.Timeline != timeline.Id) return; // inherited, and in the way of a stone that would count
+                        continue;
+                    }
+                    if (!timeline.Latest.Contains(cells[i]) || timeline.Latest.Number > last) return;
+                    if (missing.Any(m => m.Timeline == timeline.Id)) return;
+                    missing.Add(On(timeline, cells[i]));
+                }
+                Add(cells.Select((c, i) => On(i < onFirst ? first : second, c)), missing.ToArray());
+            }
+
+            bool IsEnemy(Stone? stone) => stone is Stone other && other.Side != side;
+
+            static Spot On(Timeline timeline, Cell cell) => new Spot(timeline.Id, timeline.Latest.Number, cell);
+
+            void Add(IEnumerable<Spot> cells, params Spot[] missing) => found.Add(new NearWin(side, cells.ToArray(), missing));
+        }
+    }
+}

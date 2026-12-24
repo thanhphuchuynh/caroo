@@ -1,0 +1,152 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Caro5D.Lab;
+using Caro5D.Play;
+using NUnit.Framework;
+
+namespace Caro5D.Rules.Tests
+{
+    public class NearWinTests
+    {
+        /// <summary>The missing cells of each line, for example "1:3(3, 0) 0:4(-1, 0)", lines and cells in a fixed order.</summary>
+        static IEnumerable<string> Missing(GameState state, Side side) =>
+            NearWins.Of(state, side).Select(n => string.Join(" ", n.Missing.Select(Name).OrderBy(m => m, StringComparer.Ordinal)))
+                .OrderBy(m => m, StringComparer.Ordinal);
+
+        static string Name(Spot spot) => $"{spot.Timeline}:{spot.Board}{spot.Cell}";
+
+        [Test]
+        public void OpenThree_IsNotNear()
+        {
+            var state = TestGame.PlayWith("6,1,1", "6,1,1", TestGame.OpenThree);
+            Assert.That(NearWins.Of(state, Side.X), Is.Empty);
+            Assert.That(NearWins.Of(state, Side.O), Is.Empty);
+        }
+
+        [Test]
+        public void Four_IsNear_WhileTheOpponentMoves()
+        {
+            var state = TestGame.PlayWith("6,1,1", "6,1,1", TestGame.FourToBlock);
+            Assert.That(state.ToMove, Is.EqualTo(Side.O));
+            Assert.That(Missing(state, Side.X), Is.EqualTo(new[] { "0:7(3, 0)" }));
+
+            var line = NearWins.Of(state, Side.X).Single();
+            Assert.That(line.Side, Is.EqualTo(Side.X));
+            Assert.That(line.Cells.Select(Name), Is.EqualTo(new[] { "0:7(-1, 0)", "0:7(0, 0)", "0:7(1, 0)", "0:7(2, 0)", "0:7(3, 0)" }));
+        }
+
+        [Test]
+        public void OneStoneOnEachBoard_IsNear()
+        {
+            var state = TestGame.Play(TestGame.Trick.TrimEnd(',', ' ').Split(','));
+            Assert.That(state.ToMove, Is.EqualTo(Side.O));
+            Assert.That(Missing(state, Side.X).Count(), Is.EqualTo(2));
+            Assert.That(NearWins.Of(state, Side.X).Select(n => n.Missing.Select(m => (m.Timeline, m.Board))),
+                Is.All.EquivalentTo(new[] { (1, 3), (0, 4) }));
+        }
+
+        [Test]
+        public void MissedWin_IsNear_WhenTheJumpCanBePaid()
+        {
+            Assert.That(Missing(TestGame.PlayWith("6,1,1", "6,1,1", TestGame.Missed), Side.X), Is.EqualTo(new[] { "0:8(3, 0)" }));
+            Assert.That(Missing(TestGame.PlayWith("0,1,1", "6,1,1", TestGame.Missed), Side.X), Is.Empty, "no energy");
+        }
+
+        [Test]
+        public void FinishedGame_HasNoNearWins()
+        {
+            var state = TestGame.PlayWith("6,1,1", "6,1,1", TestGame.Missed + ", 0 8 3 0");
+            Assert.That(state.Result, Is.EqualTo(GameResult.XWins));
+            Assert.That(NearWins.Of(state, Side.X), Is.Empty);
+            Assert.That(NearWins.Of(state, Side.O), Is.Empty);
+        }
+
+        /// <summary>Every position of 60 games: the bot plays the even ones, the odd ones are random.</summary>
+        static readonly Lazy<GameState[]> Positions = new Lazy<GameState[]>(() =>
+            ParallelEnumerable.Range(0, 60).SelectMany(PositionsOfGame).ToArray());
+
+        static IEnumerable<GameState> PositionsOfGame(int seed)
+        {
+            var bot = new Bot(seed);
+            var random = new Random(seed);
+            for (var state = GameState.Start(GameSetup.Default); state.Result == GameResult.InProgress;
+                state = state.TryApply(seed % 2 == 0 ? bot.Choose(state) : RandomPlayTests.Pick(state, random)).State)
+                yield return state;
+        }
+
+        [Test]
+        public void NearWins_MatchTheLab()
+        {
+            int across = 0, twoStones = 0;
+            Parallel.ForEach(Positions.Value, state =>
+            {
+                foreach (var side in new[] { Side.X, Side.O })
+                {
+                    var present = state.PresentNumber!.Value;
+                    var last = side == state.ToMove ? present : present + 1;
+                    var expected = Threats.Of(state, side).Where(t => Threats.IsReady(state, t, present, last)).Select(t => Describe(
+                        t.Second >= 0, CellsOf(t.Cells),
+                        OnBoard(t.First, t.MissingOnFirst).Concat(t.Second < 0 ? new string[0] : OnBoard(t.Second, t.MissingOnSecond))));
+
+                    var lines = NearWins.Of(state, side)
+                        .Where(n => n.Missing.All(m => m.Board == TestGame.Timeline(state, m.Timeline).Latest.Number)).ToList();
+                    var actual = lines.Select(n => Describe(IsAcross(n), n.Cells.Select(c => c.Cell), n.Missing.Select(Name)));
+
+                    if (!Sorted(actual).SequenceEqual(Sorted(expected)))
+                        Assert.Fail($"{side}: found {string.Join(" / ", actual)}\nbut the lab finds {string.Join(" / ", expected)}\n{GameRecord.Write(state)}");
+                    Interlocked.Add(ref across, lines.Count(IsAcross));
+                    Interlocked.Add(ref twoStones, lines.Count(n => n.Missing.Count == 2));
+                }
+
+                IEnumerable<string> OnBoard(int index, Bits cells) =>
+                    CellsOf(cells).Select(c => Name(new Spot(state.Timelines[index].Id, state.Timelines[index].Latest.Number, c)));
+            });
+
+            // Guards against games that never reach the interesting positions.
+            Assert.That(across, Is.GreaterThanOrEqualTo(200));
+            Assert.That(twoStones, Is.GreaterThanOrEqualTo(100));
+
+            static bool IsAcross(NearWin line) => line.Cells.Select(c => c.Timeline).Distinct().Count() == 2;
+
+            static string Describe(bool isAcross, IEnumerable<Cell> cells, IEnumerable<string> missing) =>
+                $"{(isAcross ? "across" : "one board")} {string.Join("", cells.OrderBy(Bits.Index))} needs {string.Join(" ", Sorted(missing))}";
+
+            static IEnumerable<Cell> CellsOf(Bits cells)
+            {
+                for (; cells.Any; cells = cells.WithoutFirst()) yield return cells.FirstCell();
+            }
+
+            static IEnumerable<string> Sorted(IEnumerable<string> texts) => texts.OrderBy(t => t, StringComparer.Ordinal);
+        }
+
+        [Test]
+        public void NearWins_FinishTheGame()
+        {
+            int now = 0, byJumping = 0;
+            Parallel.ForEach(Positions.Value, state =>
+            {
+                var side = state.ToMove!.Value;
+                foreach (var spot in NearWins.Of(state, side).Where(n => n.Missing.Count == 1).Select(n => n.Missing[0]))
+                {
+                    var next = state.TryApply(new Move(spot.Timeline, spot.Board, spot.Cell));
+                    if (next.State.WinningLine?.Side != side) Assert.Fail($"{Name(spot)} gives {next.Error}, no win\n{GameRecord.Write(state)}");
+                    if (state.JumpCost(spot.Timeline, spot.Board) > 0) Interlocked.Increment(ref byJumping);
+                    else Interlocked.Increment(ref now);
+                }
+            });
+            Assert.That(now, Is.GreaterThan(20));
+            Assert.That(byJumping, Is.GreaterThan(5));
+        }
+
+        [Test]
+        public void JumpCost_IsWhatAJumpCosts()
+        {
+            var state = TestGame.Play(TestGame.Ten);
+            Assert.That(new[] { 0, 2, 8, 10, 11 }.Select(board => state.JumpCost(0, board)), Is.EqualTo(new int?[] { 5, 4, 1, 0, null }));
+            Assert.That(state.JumpCost(1, 0), Is.Null);
+        }
+    }
+}
