@@ -172,5 +172,63 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void WhenNobodyIsToMove_ThereIsNothingToAdvise() =>
             Assert.Throws<ArgumentException>(() => Advice.For(TestGame.Play((TestGame.FourToBlock + ", 0 7 -3 -3, 0 8 3 0").Split(','))));
+
+        static Advice Of(AdviceKind kind, params string[] moves) => new Advice(kind, moves.Select(Move.Parse).ToArray());
+
+        [Test]
+        public void EveryKindOfAdvice_SaysWhatItIs() =>
+            Assert.That(new[]
+            {
+                Texts.Of(Of(AdviceKind.Wins, "0 6 2 0")), Texts.Of(Of(AdviceKind.Wins, "0 6 2 0", "1 6 0 0")),
+                Texts.Of(Of(AdviceKind.Holds, "0 7 3 0")), Texts.Of(Of(AdviceKind.Unsure, "0 9 1 1")),
+            }, Is.EqualTo(new[]
+            {
+                "This stone wins by force.", "These stones win by force.",
+                "This holds: after it nothing can be forced against you.", "Nothing is certain here. This is what the hard level would play.",
+            }));
+
+        [Test]
+        public void AStoneWithACard_NamesTheCard()
+        {
+            Assert.That(Texts.Of(Of(AdviceKind.Wins, "0 6 2 0 expand")), Is.EqualTo("This stone wins by force. Play it with the card Expand."));
+            Assert.That(Texts.Of(Of(AdviceKind.Holds, "0 6 2 0", "1 6 0 0 rot90", "2 6 0 0 expand")),
+                Is.EqualTo("This holds: after it nothing can be forced against you. Play it with the card Rotate 90°."), "the first card");
+        }
+
+        [Test]
+        public void TheEraser_SaysThatItIsUsedUp() =>
+            Assert.That(Texts.Erased, Is.EqualTo("Your last turn is taken back. The eraser is used up."));
+    }
+
+    /// <summary>The same texts in Vietnamese. Nothing else runs at the same time, because the language is the same for everybody.</summary>
+    [NonParallelizable]
+    public class VietnameseAdviceTests
+    {
+        [OneTimeSetUp]
+        public void SpeakVietnamese() => Texts.Language = Language.Vietnamese;
+
+        [OneTimeTearDown]
+        public void SpeakEnglishAgain() => Texts.Language = Language.English;
+
+        static Advice Of(AdviceKind kind, params string[] moves) => new Advice(kind, moves.Select(Move.Parse).ToArray());
+
+        [Test]
+        public void EveryKindOfAdvice_SaysWhatItIs() =>
+            Assert.That(new[]
+            {
+                Texts.Of(Of(AdviceKind.Wins, "0 6 2 0")), Texts.Of(Of(AdviceKind.Wins, "0 6 2 0", "1 6 0 0")),
+                Texts.Of(Of(AdviceKind.Holds, "0 7 3 0")), Texts.Of(Of(AdviceKind.Unsure, "0 9 1 1")),
+            }, Is.EqualTo(new[]
+            {
+                "Quân này thắng chắc.", "Các quân này thắng chắc.",
+                "Đi thế này thì giữ được: sau đó không ai ép được bạn.", "Ở đây không có gì chắc. Mức khó sẽ đi thế này.",
+            }));
+
+        [Test]
+        public void AStoneWithACard_NamesTheCard() =>
+            Assert.That(Texts.Of(Of(AdviceKind.Wins, "0 6 2 0 expand")), Is.EqualTo("Quân này thắng chắc. Đánh kèm thẻ Mở rộng."));
+
+        [Test]
+        public void TheEraser_SaysThatItIsUsedUp() => Assert.That(Texts.Erased, Is.EqualTo("Đã xóa lượt vừa rồi. Cục tẩy đã dùng hết."));
     }
 }
