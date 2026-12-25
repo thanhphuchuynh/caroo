@@ -29,7 +29,51 @@ namespace Caro5D.Play
         internal Opponent(int number, Level level, double slips, PlayerSetup hand, Twist twist = Twist.None, bool isBoss = false) =>
             (Number, Level, Slips, Hand, Twist, IsBoss) = (number, level, slips, hand, twist, isBoss);
 
-        public Move Choose(GameState state, int seed) => throw new NotImplementedException();
+        /// <summary>
+        /// The computer's stone. A win at once is always taken, also by going back, so that a slip never gives a won game
+        /// away. Otherwise the stone is a slip with the chance <see cref="Slips"/>, and else what the level plays. The same
+        /// state and seed give the same stone.
+        /// </summary>
+        public Move Choose(GameState state, int seed)
+        {
+            if (Threats.WinningMove(state, allowJumps: true) is Move winning) return winning;
+
+            // The number of stones is part of the chance: whoever plays a whole game with one seed gets a slip now and then,
+            // not with every stone or with none.
+            var dice = new Dice(seed, state.History.Count);
+            return dice.Chance() < Slips ? Slip(state, dice) : new Bot(seed, Level).Choose(state);
+        }
+
+        /// <summary>
+        /// What a careless hand does: an ordinary stone on a free cell next to a stone, on a board to play. On empty boards
+        /// it is any free cell.
+        /// </summary>
+        static Move Slip(GameState state, Dice dice)
+        {
+            var (free, near) = (new List<Move>(), new List<Move>());
+            foreach (var timeline in state.Timelines)
+            {
+                if (!state.PlayableTimelines.Contains(timeline.Id)) continue;
+                var board = timeline.Latest;
+                for (var cells = timeline.FreeCells(board); cells.Any; cells = cells.WithoutFirst())
+                {
+                    var move = new Move(timeline.Id, board.Number, cells.FirstCell());
+                    if (state.TryApply(move).Error != MoveError.None) continue;
+                    free.Add(move);
+                    if (IsNextToAStone(board, move.Cell)) near.Add(move);
+                }
+            }
+            var from = near.Count > 0 ? near : free;
+            return from[dice.Below(from.Count)];
+        }
+
+        static bool IsNextToAStone(Board board, Cell cell)
+        {
+            for (var y = cell.Y - 1; y <= cell.Y + 1; y++)
+                for (var x = cell.X - 1; x <= cell.X + 1; x++)
+                    if (board[new Cell(x, y)] != null) return true;
+            return false;
+        }
     }
 
     public enum RunPhase { Game, Shop, Over, Cleared }
@@ -374,6 +418,12 @@ namespace Caro5D.Play
             mixed = (mixed ^ (mixed >> 27)) * 0x94D049BB133111EB;
             return mixed ^ (mixed >> 31);
         }
+
+        /// <summary>From 0 up to 1, and never 1.</summary>
+        public double Chance() => (Next() >> 11) / (double)(1UL << 53);
+
+        /// <summary>From 0 up to the count, and never the count.</summary>
+        public int Below(int count) => (int)(Next() % (ulong)count);
     }
 
     /// <summary>

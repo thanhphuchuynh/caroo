@@ -795,5 +795,98 @@ namespace Caro5D.Rules.Tests
             Assert.That(Game(Won(Holding(1))), Is.EqualTo(Game(third)), "in the shop, the one to play next");
             Assert.Throws<InvalidOperationException>(() => Game(Won(Holding(7))), "a cleared run has no game");
         }
+
+        /// <summary>An opponent of the easy level that slips with every stone.</summary>
+        static readonly Opponent Clumsy = new Opponent(1, Level.Easy, 1, new PlayerSetup(6, 1, 1));
+
+        /// <summary>Two timelines with four stones on each. Nobody is close to a row, and X plays both boards next.</summary>
+        static readonly GameState MiddleGame = TestGame.Play(GameState.Start(GameSetup.Default),
+            "0 0 0 0", "1 0 1 1", "0 1 -1 0", "1 1 2 2", "0 2 0 1", "1 2 -2 -2", "0 3 3 3", "1 3 3 -3");
+
+        static bool IsNextToAStone(GameState state, Move move) => TestGame.Timeline(state, move.Timeline).Latest.Stones
+            .Any(stone => Math.Abs(stone.Key.X - move.Cell.X) <= 1 && Math.Abs(stone.Key.Y - move.Cell.Y) <= 1);
+
+        [Test]
+        public void AnOpponent_TakesAWinAtOnce_HoweverOftenItSlips([Range(0, 9)] int seed)
+        {
+            var four = TestGame.PlayWith("0,0,0", "0,0,0", string.Join(",", TestGame.Missed.Split(',').Take(8)));
+            Assert.That(Clumsy.Choose(four, seed).ToString(), Is.EqualTo("0 8 3 0"));
+
+            var missed = TestGame.PlayWith("6,1,1", "6,1,1", TestGame.Missed);
+            Assert.That(Clumsy.Choose(missed, seed).ToString(), Is.EqualTo("0 8 3 0"), "also by going back, which the easy level does not do on its own");
+            Assert.That(new Bot(seed, Level.Easy).Choose(missed).Board, Is.EqualTo(10));
+        }
+
+        [Test]
+        public void ASlip_IsAnOrdinaryStone_NextToAStone()
+        {
+            var moves = Enumerable.Range(0, 200).Select(seed => Clumsy.Choose(MiddleGame, seed)).ToList();
+            foreach (var move in moves)
+            {
+                Assert.That(MiddleGame.TryApply(move).Error, Is.EqualTo(MoveError.None), $"{move}");
+                Assert.That((move.Card, move.Board), Is.EqualTo((Card.None, 4)), $"{move}: no card, and no going back");
+                Assert.That(IsNextToAStone(MiddleGame, move), $"{move} is far from every stone");
+            }
+            Assert.That(moves.Select(move => move.Timeline).Distinct(), Is.EquivalentTo(new[] { 0, 1 }), "on any board to play");
+            Assert.That(moves.Select(move => $"{move}").Distinct().Count(), Is.GreaterThan(20), "and it is chance where");
+        }
+
+        [Test]
+        public void OnEmptyBoards_ASlipIsAnyFreeCell()
+        {
+            var start = GameState.Start(GameSetup.Default);
+            var moves = Enumerable.Range(0, 300).Select(seed => Clumsy.Choose(start, seed)).ToList();
+            Assert.That(moves.Select(move => start.TryApply(move).Error), Is.All.EqualTo(MoveError.None));
+            Assert.That(moves.Select(move => (move.Card, move.Board)), Is.All.EqualTo((Card.None, 0)));
+            Assert.That(moves.Select(move => move.Timeline).Distinct(), Is.EquivalentTo(new[] { 0, 1 }));
+            Assert.That(moves.Select(move => move.Cell).Distinct().Count(), Is.GreaterThan(40), "of 49 cells");
+
+            // The second stone of the turn has to go to the board that is still empty.
+            var one = TestGame.Play(start, "0 0 0 0");
+            moves = Enumerable.Range(0, 300).Select(seed => Clumsy.Choose(one, seed)).ToList();
+            Assert.That(moves.Select(move => one.TryApply(move).Error), Is.All.EqualTo(MoveError.None));
+            Assert.That(moves.Select(move => (move.Card, move.Timeline, move.Board)), Is.All.EqualTo((Card.None, 1, 0)));
+            Assert.That(moves.Select(move => move.Cell).Distinct().Count(), Is.GreaterThan(40), "of 49 cells");
+        }
+
+        [Test]
+        public void TheFirstOpponent_SlipsAboutAsOftenAsItSays()
+        {
+            var first = Run.Ladder[0];
+            var slips = Enumerable.Range(0, 2000).AsParallel().Count(seed => $"{first.Choose(MiddleGame, seed)}" != $"{new Bot(seed, first.Level).Choose(MiddleGame)}");
+            Assert.That(slips / 2000.0, Is.InRange(first.Slips - 0.05, first.Slips + 0.05), "a stone that is not what the level plays is a slip");
+        }
+
+        [Test]
+        public void AnOpponentThatNeverSlips_PlaysWhatItsLevelPlays([Values(Level.Easy, Level.Normal, Level.Hard)] Level level)
+        {
+            var steady = new Opponent(1, level, 0, new PlayerSetup(6, 1, 1));
+            for (var seed = 0; seed < 2; seed++)
+                Assert.That($"{steady.Choose(MiddleGame, seed)}", Is.EqualTo($"{new Bot(seed, level).Choose(MiddleGame)}"), $"seed {seed}");
+        }
+
+        /// <summary>Whoever plays a whole game with one seed must not get an opponent that slips with every stone, or with none.</summary>
+        [Test]
+        public void WithOneSeedForAWholeGame_SomeStonesAreSlips([Range(0, 5)] int seed)
+        {
+            var (first, level, slips, stones) = (Run.Ladder[0], new Bot(1, Level.Easy), 0, 0);
+            for (var state = GameState.Start(GameSetup.First); state.Result == GameResult.InProgress && stones < 40; stones++)
+            {
+                if ($"{first.Choose(state, seed)}" != $"{new Bot(seed, first.Level).Choose(state)}") slips++;
+                state = state.TryApply(level.Choose(state)).State;
+            }
+            Assert.That(stones, Is.GreaterThan(15), "the game was long enough to tell");
+            Assert.That(slips, Is.InRange(1, stones - 1));
+        }
+
+        [Test]
+        public void TheSameStateAndSeed_GiveTheSameStone()
+        {
+            // One opponent of every level, with a seed that slips and one that does not where it slips at all.
+            foreach (var opponent in Run.Ladder.GroupBy(o => o.Level).Select(level => level.First()).Append(Clumsy))
+                for (var seed = 0; seed < 2; seed++)
+                    Assert.That($"{opponent.Choose(MiddleGame, seed)}", Is.EqualTo($"{opponent.Choose(MiddleGame, seed)}"), $"opponent {opponent.Number}, seed {seed}");
+            Assert.That(Enumerable.Range(0, 20).Select(seed => $"{Clumsy.Choose(MiddleGame, seed)}").Distinct().Count(), Is.GreaterThan(5), "and another seed gives another stone");
+        }
     }
 }
