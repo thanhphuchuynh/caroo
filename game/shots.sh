@@ -68,6 +68,22 @@ for number in 1 2 3 4; do shot puzzle-$number - -puzzle $number & done
 wait
 for number in 5 6 7 8 9 10 11 12; do shot puzzle-$number - -puzzle $number & done
 wait
+# Points and a run: what a turn paid, the shop, the end of a run, the boss as O, the Magnifier, and every item.
+shot points-turn - -points -stop turn &
+shot points-win - -points -stop win &
+shot points-win-small - -points -stop win -vietnamese -size 900x640 &
+shot shop - -run -stop bought &
+wait
+shot shop-small - -run -stop bought -vietnamese -size 900x640 &
+shot run-lost - -run -stop lost &
+shot run-end - -run -stop end &
+shot run-end-small - -run -stop end -vietnamese -size 900x640 &
+wait
+shot boss - -boss &
+shot advice - -help -stop advice &
+shot items cards -items &
+shot rules-small - -rules -vietnamese -size 900x640 &
+wait
 grep -h "boards:" "$out/long.out" "$out/long.log" | sort -u
 
 [ ! -e "$out/failed" ]
