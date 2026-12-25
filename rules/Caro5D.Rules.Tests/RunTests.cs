@@ -888,5 +888,50 @@ namespace Caro5D.Rules.Tests
                     Assert.That($"{opponent.Choose(MiddleGame, seed)}", Is.EqualTo($"{opponent.Choose(MiddleGame, seed)}"), $"opponent {opponent.Number}, seed {seed}");
             Assert.That(Enumerable.Range(0, 20).Select(seed => $"{Clumsy.Choose(MiddleGame, seed)}").Distinct().Count(), Is.GreaterThan(5), "and another seed gives another stone");
         }
+
+        static readonly Item[][] ItemsOfAGame =
+        {
+            new Item[0],
+            new[] { Item.Battery, Item.Tape, Item.Compass, Item.OldPhoto },
+            new[] { Item.Hourglass, Item.BigSheet, Item.ThirdNotebook },
+        };
+
+        /// <summary>
+        /// The seed of the game against every opponent, down, with every set of items, across. Any seed would do for what the
+        /// test asks. These are the ones whose games were the shortest of a dozen, because a long game of the hard level on
+        /// three big boards takes most of a minute. When the ladder or the computer changes, other seeds may be the quick ones.
+        /// </summary>
+        static readonly int[,] QuickGames =
+        {
+            { 1, 1, 3 },
+            { 3, 3, 3 },
+            { 0, 0, 2 },
+            { 3, 3, 11 },
+            { 0, 0, 2 },
+            { 5, 5, 6 },
+            { 2, 5, 8 },
+            { 4, 4, 8 },
+        };
+
+        /// <summary>
+        /// The rules and the computer's search have to agree on every game that a run can set up: boards of 9 by 9, three
+        /// timelines, two cards of a kind, going back for one energy. One game for each, because the hard level is slow.
+        /// </summary>
+        [Test]
+        public void AWholeGame_AgainstEveryOpponent_WithEveryKindOfItem_Ends([Range(1, 8)] int number, [Range(0, 2)] int items)
+        {
+            var run = Holding(number - 1, ItemsOfAGame[items]);
+            var seed = QuickGames[number - 1, items];
+            var (opponent, player) = (run.Opponent!, new Bot(seed, Level.Normal));
+            var state = GameState.Start(run.Setup);
+            while (state.Result == GameResult.InProgress)
+            {
+                Assert.That(state.History.Count, Is.LessThan(400), GameRecord.Write(state));
+                var move = state.ToMove == run.Player ? player.Choose(state) : opponent.Choose(state, 1000 * seed + state.History.Count);
+                var result = state.TryApply(move);
+                Assert.That(result.Error, Is.EqualTo(MoveError.None), $"{move} after\n{GameRecord.Write(state)}");
+                state = result.State;
+            }
+        }
     }
 }
