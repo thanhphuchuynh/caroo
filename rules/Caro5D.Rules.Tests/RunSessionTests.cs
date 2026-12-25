@@ -422,6 +422,26 @@ namespace Caro5D.Rules.Tests
             AssertReadsBackAtEveryStep(start, computer, items, steps);
         }
 
+        /// <summary>Lines that players have saved must still read after an update, so this is how one looks.</summary>
+        [Test]
+        public void ALine_IsTheStones_AndTheHelpThatWasUsed()
+        {
+            var session = Run(TestGame.OneTimeline, Side.O, Both);
+            Play(session, "0 0 0 0");
+            Assert.That(session.Write(), Is.EqualTo("0 0 0 0"));
+            Play(session, "0 1 1 1, 0 2 1 0 expand, 0 3 2 2");
+            Assert.That(session.Write(), Is.EqualTo("0 0 0 0, 0 1 1 1, stays, 0 2 1 0 expand, 0 3 2 2"), "the first turn cannot come back any more");
+            session.TakeAdvice();
+            Assert.That(session.Write(), Is.EqualTo("0 0 0 0, 0 1 1 1, stays, 0 2 1 0 expand, 0 3 2 2, advised"));
+            session.Erase();
+            Assert.That(session.Write(), Is.EqualTo("0 0 0 0, 0 1 1 1, stays, erased, advised"));
+
+            var free = new Session(GameState.Start(TestGame.OneTimeline), Side.O);
+            Play(free, "0 0 0 0, 0 1 1 1");
+            free.Undo();
+            Assert.That(free.Write(), Is.EqualTo("practice"));
+        }
+
         [Test]
         public void AnEmptyLine_IsAGameWithoutStones()
         {
