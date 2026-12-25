@@ -788,3 +788,148 @@ Button.solved {
 .still .pop {
     transition-duration: 0s;
 }
+
+/* A run on the start screen: the button that leads into it, and what is left of the runs before. */
+#runs {
+    margin-top: 4px;
+    align-items: center;
+    justify-content: center;
+}
+
+#card #run {
+    padding: 9px 30px;
+}
+
+.cover #card #run .caption {
+    font-size: 17px;
+}
+
+Button.quiet {
+    padding: 2px 9px;
+    background-color: rgba(250, 240, 212, 0.6);
+    border-width: 1px;
+}
+
+.cover .quiet .caption {
+    font-size: 12px;
+}
+
+/* In a game of a run: the things of the player, and which opponent this is. */
+.hand #items-X, .hand #items-O {
+    margin-top: 4px;
+}
+
+Button.chip {
+    margin: 0 4px 0 0;
+    padding: 2px;
+}
+
+.chip-picture {
+    width: 26px;
+    height: 26px;
+}
+
+.cover .hand .small {
+    margin-top: 4px;
+}
+
+/* The shop: three slips of paper, and what the player has already. */
+#shop #card, #run-end #card {
+    min-width: 620px;
+}
+
+.cover .coins {
+    margin: 2px 0 6px 0;
+    font-size: 20px;
+    -unity-font-definition: resource("Mali-Bold");
+    color: rgb(150, 100, 10);
+}
+
+#offers {
+    justify-content: center;
+    flex-wrap: nowrap;
+    margin-bottom: 10px;
+}
+
+Button.offer {
+    width: 180px;
+    min-height: 196px;
+    margin: 0 6px;
+    padding: 10px 10px 8px 10px;
+    flex-direction: column;
+    justify-content: flex-start;
+    background-color: rgb(255, 253, 244);
+    border-radius: 3px 5px 3px 6px;
+}
+
+/* A thing that costs too much stays readable: it is what the next game is played for. Only its price is crossed out. */
+Button.offer:disabled {
+    opacity: 1;
+    background-color: rgb(244, 240, 228);
+}
+
+.cover .offer:disabled .price {
+    color: rgb(150, 132, 112);
+    background-color: rgb(226, 220, 204);
+}
+
+Button.offer.sold {
+    opacity: 0.2;
+}
+
+.item-picture {
+    width: 62px;
+    height: 62px;
+    margin-bottom: 4px;
+}
+
+.cover .item-name {
+    font-size: 16px;
+    -unity-font-definition: resource("Mali-Bold");
+}
+
+.cover .offer .small {
+    flex-grow: 1;
+    margin-top: 3px;
+    -unity-text-align: upper-center;
+}
+
+.cover .price {
+    margin-top: 6px;
+    padding: 1px 10px;
+    font-size: 15px;
+    -unity-font-definition: resource("Mali-Bold");
+    background-color: rgb(255, 236, 130);
+}
+
+#held, #new-items {
+    justify-content: center;
+    min-height: 40px;
+}
+
+.held {
+    flex-direction: row;
+    align-items: center;
+    margin: 3px 5px;
+    padding: 2px 4px 2px 6px;
+    background-color: rgba(255, 236, 130, 0.55);
+    border-radius: 4px;
+}
+
+.held .chip-picture {
+    margin-right: 5px;
+}
+
+.words {
+    align-items: flex-start;
+}
+
+#leaving, #after-run {
+    margin-top: 12px;
+    align-items: center;
+    justify-content: center;
+}
+
+.cover #run-end .coins {
+    margin-top: 6px;
+}

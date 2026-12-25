@@ -129,6 +129,7 @@ namespace Caro5D.Game
             if (Has("-win-drawn")) yield return WinDrawn(app);
             if (Has("-puzzles")) yield return SolvePuzzles(app);
             if (Has("-points")) yield return Points(app);
+            if (Has("-run")) yield return PlayARun(app);
             if (Argument("-cancel") is string cancelled) yield return CancelPreview(app, Move.Parse(cancelled));
 
             // For pictures: a puzzle at its start, or the list of them.
@@ -150,7 +151,7 @@ namespace Caro5D.Game
                 app.Session.ChooseCard(move.Card);
                 if (app.Session.Pending == null || app.Session.Message != "") Debug.LogError($"cannot preview {preview}: {app.Session.Message}");
             }
-            if (Argument("-puzzle") != null || Has("-puzzle-list") || Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds") || Has("-win-drawn") || Has("-puzzles") || Has("-points"))
+            if (Argument("-puzzle") != null || Has("-puzzle-list") || Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds") || Has("-win-drawn") || Has("-puzzles") || Has("-points") || Has("-run"))
             {
                 app.View.Finish();
                 if (Argument("-shot") is string picture) yield return Shoot(picture);
@@ -825,8 +826,8 @@ namespace Caro5D.Game
             yield return WaitUntil(() => app.IsResultShown, "the row that won");
             yield return null;
             yield return null;
-            if (app.Points == 0 || score.text != Texts.Score(app.Points, app.Points) || app.BestOf(app.Level) != app.Points)
-                Debug.LogError($"the strip of a game that counts says \"{score.text}\"; it was worth {app.Points}, and the best is {app.BestOf(app.Level)}");
+            if (app.Points == 0 || score!.text != Texts.Score(app.Points, app.Points) || app.BestOf(app.Level) != app.Points)
+                Debug.LogError($"the strip of a game that counts says \"{score!.text}\"; it was worth {app.Points}, and the best is {app.BestOf(app.Level)}");
 
             // Where nothing is paid, nothing about points is seen.
             yield return Click(app, "new-game");
@@ -842,6 +843,183 @@ namespace Caro5D.Game
             app.StartPuzzle(1);
             yield return null;
             if (Label() != "(none)" || IsShown(root.Q("score-O"))) Debug.LogError($"in a puzzle the label says \"{Label()}\"");
+        }
+
+        /// <summary>A computer that makes a row on the first board it has to play, from left to right, and wins when nobody stops it.</summary>
+        static Move InARow(GameState state)
+        {
+            var timeline = state.Timelines.First(t => state.PlayableTimelines.Contains(t.Id));
+            return Enumerable.Range(-2, 5).Select(x => new Move(timeline.Id, timeline.Latest.Number, new Cell(x, -2))).Concat(Ordinary(state))
+                .First(move => state.TryApply(move).Error == MoveError.None);
+        }
+
+        /// <summary>
+        /// A run from the start screen: a game that is won pays coins and opens the shop, where things are bought, dropped and
+        /// drawn again; the app can be closed in a game and in the shop, and goes on where it was; a game that is lost ends
+        /// the run, with its page and its records; and a run can be given up.
+        /// </summary>
+        IEnumerator PlayARun(App app)
+        {
+            var root = app.Rig.Surface.panel.visualTree;
+            string TextOf(string name) => root.Q(name) is VisualElement element && IsShown(element) ? string.Join(" ", element.Query<Label>().ToList().Select(l => l.text).Where(t => t != "")) : "(none)";
+            string Caption(string name) => root.Q(name) is VisualElement element && IsShown(element) ? element.Q<Label>().text : "(none)";
+            List<string> Offers() => Enumerable.Range(0, 3).Select(i => TextOf($"offer-{i}")).ToList();
+            IEnumerator Stone(Move move)
+            {
+                yield return Play(app, move);
+                yield return WaitUntil(() => !app.IsBusy && (!app.Session.IsComputersTurn || app.Session.State.Result != GameResult.InProgress), "the computer");
+                yield return null;
+                yield return null;
+            }
+            Move On(int timeline, int x) => new Move(timeline, app.Session.State.Timelines.Single(t => t.Id == timeline).Latest.Number, new Cell(x, 0));
+            // Three stones on one timeline and two on the other: a row over both, against a computer that plays far away.
+            IEnumerator Win(int from = 0)
+            {
+                var row = new[] { (0, -1), (1, 2), (0, 0), (1, 3), (0, 1) };
+                for (var i = from; i < row.Length; i++) yield return Stone(On(row[i].Item1, row[i].Item2));
+                yield return WaitUntil(() => app.IsResultShown, "the row that won");
+                yield return null;
+                yield return null;
+            }
+
+            // The start screen leads into a run.
+            app.Think = (seed, level, state) => FarAway(state);
+            if (Caption("run") != Texts.Run || IsShown(root.Q("give-up"))) Debug.LogError($"before any run the start screen says \"{Caption("run")}\"");
+            yield return Click(app, "run");
+            var run = app.Run;
+            if (run == null || run.Phase != RunPhase.Game || run.Stage != 0 || !app.Session.IsRun || app.Hud.IsCovering || app.Session.State.Setup.Timelines != 2
+                || app.Session.State.Setup.X.ExpandCards != 0 || app.Session.Computer != Side.O)
+            {
+                Debug.LogError($"the run did not begin with its first game: {run?.Phase} at {run?.Stage}");
+                yield break;
+            }
+            if (!TextOf("hand-O").Contains(Texts.OpponentOf(run)) || !TextOf("hand-O").Contains(Texts.About(run.Opponent!)))
+                Debug.LogError($"the label of the opponent says \"{TextOf("hand-O")}\"");
+            if (Caption("score-X") != Texts.Coins(0)) Debug.LogError($"the label of the player says \"{Caption("score-X")}\"");
+
+            // A stone comes back before the computer answers, and not after.
+            yield return Stone(On(0, -1));
+            if (!root.Q("undo").enabledSelf) Debug.LogError("in a run a stone of the turn that goes on cannot be taken back");
+            yield return Stone(On(1, 2));
+            if (root.Q("undo").enabledSelf) Debug.LogError("in a run a turn that the computer answered can be taken back");
+
+            // The app is closed in the middle of the game. The run waits, and the game goes on where it was.
+            var played = string.Join(", ", app.Session.State.History);
+            app.Reopen();
+            yield return null;
+            if (!IsShown(root.Q("start")) || Caption("run") != Texts.ContinueRun(app.Run!) || !IsShown(root.Q("give-up")))
+                Debug.LogError($"with a run that goes on the start screen says \"{Caption("run")}\"");
+            yield return Click(app, "run");
+            if (string.Join(", ", app.Session.State.History) != played || !app.Session.IsRun || app.Hud.IsCovering)
+                Debug.LogError($"after closing the app the game is \"{string.Join(", ", app.Session.State.History)}\", and was \"{played}\"");
+            yield return Win(2);
+
+            // A win pays its points as coins, at once, and leads to the shop. Nothing of free play is there.
+            run = app.Run!;
+            if (run.Phase != RunPhase.Shop || run.Stage != 1 || run.Coins != app.Points || run.Coins == 0)
+                Debug.LogError($"after a win the run is in {run.Phase} at {run.Stage} with {run.Coins} coins; the game was worth {app.Points}");
+            if (!IsShown(root.Q("to-shop")) || IsShown(root.Q("play-again")) || IsShown(root.Q("tally")) || IsShown(root.Q("again")) || app.TallyOf(Level.Easy).Wins != 0)
+                Debug.LogError("after a win in a run the strip does not lead to the shop only");
+            yield return Click(app, "to-shop");
+            if (Argument("-stop") == "shop") yield break;
+            if (!IsShown(root.Q("shop")) || Caption("shop-title") != Texts.ShopBefore(run) || Caption("shop-coins") != Texts.Coins(run.Coins)
+                || !TextOf("shop-opponent").Contains(Texts.About(run.Opponent!)))
+                Debug.LogError($"the shop says \"{Caption("shop-title")}\", \"{Caption("shop-coins")}\", \"{TextOf("shop-opponent")}\"");
+            for (var i = 0; i < 3; i++)
+                if (!(run.Offers[i] is Item offered) || !TextOf($"offer-{i}").Contains(Texts.NameOf(offered)) || !TextOf($"offer-{i}").Contains(Texts.About(offered))
+                    || !TextOf($"offer-{i}").Contains(Texts.Coins(run.Price(i))) || root.Q($"offer-{i}").enabledSelf != run.CanBuy(i))
+                    Debug.LogError($"place {i} of the shop says \"{TextOf($"offer-{i}")}\" for {run.Offers[i]}");
+
+            // Three other things cost coins, and more the next time.
+            var (shown, coins) = (Offers(), run.Coins);
+            if (Caption("reroll") != Texts.OtherThree(50)) Debug.LogError($"the button for three other things says \"{Caption("reroll")}\"");
+            if (run.CanReroll)
+            {
+                yield return Click(app, "reroll");
+                run = app.Run!;
+                if (run.Coins != coins - 50 || Caption("reroll") != Texts.OtherThree(100) || Caption("shop-coins") != Texts.Coins(run.Coins) || Offers().SequenceEqual(shown))
+                    Debug.LogError($"after asking for three others: {run.Coins} coins, \"{Caption("reroll")}\", {string.Join(" | ", Offers())}");
+            }
+
+            // On to the second opponent, and a second win.
+            yield return Click(app, "next-opponent");
+            run = app.Run!;
+            if (IsShown(root.Q("shop")) || run.Phase != RunPhase.Game || run.Stage != 1 || app.Session.State.History.Count != 0 || !TextOf("hand-O").Contains(Texts.OpponentOf(run)))
+                Debug.LogError($"after the shop: {run.Phase} at {run.Stage}, \"{TextOf("hand-O")}\"");
+            yield return Win();
+            yield return Click(app, "to-shop");
+            run = app.Run!;
+
+            // Buying: the coins go, the thing is the player's, and its place is empty.
+            var place = Enumerable.Range(0, 3).Where(run.CanBuy).OrderBy(run.Price).Cast<int?>().FirstOrDefault();
+            if (place == null)
+            {
+                Debug.LogError($"after two wins nothing can be bought with {run.Coins} coins: {string.Join(" | ", Offers())}");
+                yield break;
+            }
+            var (bought, price) = (run.Offers[place.Value]!.Value, run.Price(place.Value));
+            coins = run.Coins;
+            yield return Click(app, $"offer-{place}");
+            run = app.Run!;
+            if (run.Coins != coins - price || !run.Items.SequenceEqual(new[] { bought }) || run.Offers[place.Value] != null || root.Q($"offer-{place}").enabledSelf
+                || !IsShown(root.Q($"held-{bought}")) || Caption("yours") != Texts.Yours(1, Caro5D.Play.Run.MostItems) || Caption("shop-coins") != Texts.Coins(run.Coins))
+                Debug.LogError($"after buying {bought} for {price}: {run.Coins} coins, {run.Items.Count} things, \"{Caption("yours")}\"");
+
+            if (Argument("-stop") == "bought") yield break;
+
+            // The app is closed in the shop. It opens in the same shop.
+            shown = Offers();
+            app.Reopen();
+            yield return null;
+            yield return Click(app, "run");
+            if (!IsShown(root.Q("shop")) || !Offers().SequenceEqual(shown) || app.Run!.Coins != run.Coins || !app.Run.Items.SequenceEqual(run.Items))
+                Debug.LogError($"after closing the app in the shop: {string.Join(" | ", Offers())}, and before: {string.Join(" | ", shown)}");
+
+            // Dropping asks once more, and gives nothing back.
+            coins = app.Run!.Coins;
+            yield return Click(app, $"drop-{bought}");
+            if (app.Run.Items.Count != 1 || Caption($"drop-{bought}") == Texts.Drop) Debug.LogError("one click drops a thing, without asking");
+            yield return Click(app, $"drop-{bought}");
+            if (app.Run.Items.Count != 0 || app.Run.Coins != coins || IsShown(root.Q($"held-{bought}"))) Debug.LogError($"after dropping: {app.Run.Items.Count} things and {app.Run.Coins} coins");
+
+            // The third game is lost. That ends the run, once the player has seen it.
+            yield return Click(app, "next-opponent");
+            app.Think = (seed, level, state) => InARow(state);
+            for (var stone = 0; stone < 40 && app.Session.State.Result == GameResult.InProgress; stone++) yield return Stone(FarAway(app.Session.State));
+            yield return WaitUntil(() => app.IsResultShown, "the row that won");
+            yield return null;
+            yield return null;
+            run = app.Run!;
+            if (Argument("-stop") == "lost") yield break;
+            if (app.Session.State.WinningLine?.Side != Side.O || run.Phase != RunPhase.Game || !IsShown(root.Q("end-run")) || IsShown(root.Q("to-shop")) || IsShown(root.Q("play-again"))
+                || IsShown(root.Q("back-to-slip")))
+                Debug.LogError($"after a lost game the run is in {run.Phase}; {app.Session.State.WinningLine?.Side} won; on the strip: end-run {IsShown(root.Q("end-run"))}, to-shop {IsShown(root.Q("to-shop"))}, play-again {IsShown(root.Q("play-again"))}, back-to-slip {IsShown(root.Q("back-to-slip"))}");
+            var score = run.Score;
+            yield return Click(app, "end-run");
+            if (!IsShown(root.Q("run-end")) || Caption("run-end-title") != Texts.RunOver(3) || Caption("run-end-score") != Texts.RunScore(score, 0)
+                || Caption("run-end-furthest") != Texts.Furthest(3) || app.Book.Best != score || app.Book.Furthest != 3 || score == 0)
+                Debug.LogError($"the end of the run says \"{Caption("run-end-title")}\", \"{Caption("run-end-score")}\", \"{Caption("run-end-furthest")}\"; the book has {app.Book.Best} and {app.Book.Furthest}");
+
+            if (Argument("-stop") == "end") yield break;
+
+            // A new run begins at nothing. It can be given up from the start screen, which asks once more.
+            app.Think = (seed, level, state) => FarAway(state);
+            yield return Click(app, "new-run");
+            run = app.Run!;
+            if (IsShown(root.Q("run-end")) || run.Phase != RunPhase.Game || run.Stage != 0 || run.Coins != 0 || run.Items.Count != 0 || app.Session.State.History.Count != 0)
+                Debug.LogError($"a new run begins in {run.Phase} at {run.Stage} with {run.Coins} coins");
+            yield return Stone(On(0, -1));
+            yield return Click(app, "new-game");
+            if (!IsShown(root.Q("start")) || IsShown(root.Q("leave")) || Caption("run") != Texts.ContinueRun(run)) Debug.LogError("leaving a game of a run does not lead to the start screen, where the run waits");
+            yield return Click(app, "give-up");
+            if (app.Run == null || app.Run.Phase != RunPhase.Game || Caption("give-up") != Texts.GiveUpSure) Debug.LogError("one click gives a run up, without asking");
+            yield return Click(app, "give-up");
+            if (!IsShown(root.Q("run-end")) || Caption("run-end-title") != Texts.RunOver(1) || Caption("run-end-score") != Texts.RunScore(0, score) || app.Book.Best != score)
+                Debug.LogError($"after giving up: \"{Caption("run-end-title")}\", \"{Caption("run-end-score")}\"");
+            yield return Click(app, "close-run-end");
+            if (IsShown(root.Q("run-end")) || !IsShown(root.Q("start")) || Caption("run") != Texts.Run || IsShown(root.Q("give-up")))
+                Debug.LogError($"after the end of a run the start screen says \"{Caption("run")}\"");
+            if (Caption("run-records") != string.Join(" · ", Texts.BestRun(score), Texts.Furthest(3))) Debug.LogError($"the records on the start screen say \"{Caption("run-records")}\"");
         }
 
         static IEnumerable<Move> Ordinary(GameState state) =>

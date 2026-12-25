@@ -70,9 +70,11 @@ namespace Caro5D.Game
             readonly App app;
             readonly VisualElement box;
             readonly Drawing dots;
-            readonly Label energy, score;
+            readonly Label energy, score, opponent;
+            readonly VisualElement items;
             readonly Button expand, rotate;
             int atStart, left, after;
+            Run? shown;
 
             /// <summary>Where the label ends, on the panel.</summary>
             public float Bottom => box.layout.yMax;
@@ -94,14 +96,35 @@ namespace Caro5D.Game
                 rotate = CardButton(cards, $"rotate-{side}", Card.Rotate90, Texts.Rotate, "R", () => app.Act(() => app.Session.Want(Card.Rotate90)));
                 score = Text(box, "", "score");
                 score.name = $"score-{side}";
+                items = Box(box, $"items-{side}", "row");
+                opponent = Text(box, "", "small");
+                opponent.name = $"opponent-{side}";
             }
 
             public void Refresh(Session session)
             {
                 // What the game has paid so far stands on the label of the one who is paid.
                 var isPaid = app.IsScored && session.Computer == side.Opponent();
+                var (faced, run) = (app.Faced, app.Run);
                 Show(score, isPaid);
-                if (isPaid) score.text = Texts.ScoreOf(app.Points);
+                // In a run the points of a game are coins, and belong to the run once the game is won.
+                if (isPaid) score.text = faced == null || run == null ? Texts.ScoreOf(app.Points)
+                    : Texts.CoinsAnd(run.Coins, run.Phase == RunPhase.Game ? app.Points : 0);
+
+                // The player has the things that were bought, and the computer says which of the eight it is.
+                Show(items, isPaid && faced != null && faced.Items.Count > 0);
+                Show(opponent, faced != null && session.Computer == side);
+                if (faced != null && session.Computer == side) opponent.text = $"{Texts.OpponentOf(faced)}\n{Texts.About(faced.Opponent!)}";
+                if (shown != faced)
+                {
+                    shown = faced;
+                    items.Clear();
+                    foreach (var item in isPaid && faced != null ? faced.Items : new Item[0])
+                    {
+                        var chip = Button(items, $"item-{item}", "", () => app.Say($"{Texts.NameOf(item)}: {Texts.About(item)}"), "chip");
+                        chip.Add(Drawings.Of(item, "chip-picture"));
+                    }
+                }
 
                 var state = session.State;
                 var setup = side == Side.X ? state.Setup.X : state.Setup.O;
@@ -138,7 +161,10 @@ namespace Caro5D.Game
         readonly VisualElement pops;
         int popped;
         readonly VisualElement results;
-        readonly Button playAgain, tryNext, backToSlip, hint, retry, nextPuzzle;
+        readonly Button playAgain, tryNext, backToSlip, hint, retry, nextPuzzle, toShop, endRun;
+        readonly Button run, giveUp, reroll;
+        readonly Label runRecords, shopTitle, shopOpponent, shopCoins, yours, shopFull, endTitle, endScore, endFurthest, endCleared;
+        readonly VisualElement shop, offers, held, runEnd, newItems;
         readonly VisualElement puzzleList;
         readonly Label solvedCount;
         readonly Button chance, danger;
@@ -193,6 +219,8 @@ namespace Caro5D.Game
             tryNext = Button(results, "try-next", Texts.Try(Level.Normal), app.TryNextLevel);
             retry = Button(results, "retry", Texts.Retry, app.RetryPuzzle, "main");
             nextPuzzle = Button(results, "next-puzzle", Texts.NextPuzzle, app.NextPuzzle, "main");
+            toShop = Key(Button(results, "to-shop", Texts.ToTheShop, app.GoOnWithRun, "main"), "Enter");
+            endRun = Button(results, "end-run", Texts.EndRun, app.EndRun, "main");
             again = Button(results, "again", Texts.NewGame, () => ShowStart(true));
             message = Text(middle, "", "message");
             var helps = Box(middle, "helps", "row");
@@ -232,6 +260,12 @@ namespace Caro5D.Game
             var card = start.Q("card");
             Text(card, Texts.Title, "title");
             Text(card, Texts.Subtitle, "subtitle");
+            // The run comes first: it is what the game is played for. Somebody new learns the game before.
+            var runs = Box(card, "runs", "row");
+            run = Button(runs, "run", Texts.Run, app.StartRun, App.IsNew ? null : "main");
+            giveUp = Button(runs, "give-up", Texts.GiveUp, AskGiveUp, "quiet");
+            runRecords = Text(card, "", "small");
+            runRecords.name = "run-records";
             var who = Box(card, "who", "row");
             Opponent("two-players", Texts.TwoPlayers, null);
             Opponent("play-X", Texts.AgainstComputer(Side.X), Side.O);
@@ -255,7 +289,7 @@ namespace Caro5D.Game
             twoTimelines = Button(sets, "two-timelines", Texts.TwoTimelines, () => StartWith(hasTwoTimelines ? 1 : 2));
             x.Changed = o.Changed = MarkChosen;
             var go = Box(card, "go", "row");
-            Button(go, "play", Texts.Play, Play, App.IsNew ? null : "main");
+            Button(go, "play", Texts.Play, Play);
             Button(go, "learn", Texts.Learn, Learn, App.IsNew ? "main" : null);
             Button(go, "start-rules", Texts.ShowRules, ShowRules);
             Button(go, "puzzles", Texts.Puzzles, ShowPuzzles);
@@ -299,6 +333,38 @@ namespace Caro5D.Game
             Key(Button(list, "close-puzzles", Texts.Close, () => Show(puzzleList!, false), "main"), "Esc");
             Show(puzzleList, false);
 
+            // The shop between two games of a run: three things on slips of paper, and what the player has.
+            shop = Overlay(root, "shop", true);
+            var counter = shop.Q("card");
+            shopTitle = Named(Text(counter, "", "big"), "shop-title");
+            shopOpponent = Named(Text(counter, "", "small"), "shop-opponent");
+            shopCoins = Named(Text(counter, "", "coins"), "shop-coins");
+            offers = Box(counter, "offers", "row");
+            yours = Named(Text(counter, "", "small"), "yours");
+            held = Box(counter, "held", "row");
+            shopFull = Named(Text(counter, Texts.Full, "small"), "shop-full");
+            var leaving = Box(counter, "leaving", "row");
+            reroll = Button(leaving, "reroll", " ", app.Reroll);
+            Key(Button(leaving, "next-opponent", Texts.NextOpponent, app.NextOpponent, "main"), "Enter");
+            Show(shop, false);
+
+            // The end of a run: how far it got, the records, and what it unlocked.
+            runEnd = Overlay(root, "run-end", true);
+            var last = runEnd.Q("card");
+            endTitle = Named(Text(last, "", "title"), "run-end-title");
+            endScore = Named(Text(last, "", "coins"), "run-end-score");
+            endFurthest = Named(Text(last, "", "small"), "run-end-furthest");
+            endCleared = Named(Text(last, "", "small"), "run-end-cleared");
+            newItems = Box(last, "new-items", "column");
+            var after = Box(last, "after-run", "row");
+            Key(Button(after, "new-run", Texts.NewRun, () =>
+            {
+                Show(runEnd!, false);
+                app.StartRun();
+            }, "main"), "Enter");
+            Key(Button(after, "close-run-end", Texts.Close, CloseRunEnd), "Esc");
+            Show(runEnd, false);
+
             rules = Overlay(root, "rules", false);
             Text(rules.Q("card"), Texts.RulesTitle, "big");
             var scroll = new ScrollView { focusable = false };
@@ -331,9 +397,106 @@ namespace Caro5D.Game
             };
         }
 
+        static Label Named(Label label, string name)
+        {
+            label.name = name;
+            return label;
+        }
+
+        /// <summary>Giving up ends a run for good, so the button asks once more.</summary>
+        void AskGiveUp()
+        {
+            var caption = giveUp.Q<Label>();
+            if (caption.text == Texts.GiveUp) caption.text = Texts.GiveUpSure;
+            else app.GiveUp();
+        }
+
+        void CloseRunEnd()
+        {
+            Show(runEnd, false);
+            ShowStart(true);
+        }
+
+        /// <summary>The shop of the run as it is now. Called again after everything that changes it.</summary>
+        public void ShowShop()
+        {
+            var bought = app.Run!;
+            shopTitle.text = Texts.ShopBefore(bought);
+            shopOpponent.text = $"{Texts.OpponentOf(bought)} · {Texts.About(bought.Opponent!)}";
+            shopCoins.text = Texts.Coins(bought.Coins);
+
+            offers.Clear();
+            for (var i = 0; i < 3; i++)
+            {
+                var place = i;
+                var slip = Button(offers, $"offer-{i}", "", () => app.Buy(place), "offer");
+                if (i < bought.Offers.Count && bought.Offers[i] is Item item)
+                {
+                    slip.Add(Drawings.Of(item, "item-picture"));
+                    Text(slip, Texts.NameOf(item), "item-name");
+                    Text(slip, Texts.About(item), "small");
+                    Text(slip, Texts.Coins(bought.Price(i)), "price");
+                }
+                else slip.AddToClassList("sold");
+                slip.SetEnabled(bought.CanBuy(i));
+            }
+
+            yours.text = Texts.Yours(bought.Items.Count, Run.MostItems);
+            held.Clear();
+            foreach (var item in bought.Items)
+            {
+                var chip = Box(held, $"held-{item}", "held");
+                chip.Add(Drawings.Of(item, "chip-picture"));
+                Text(chip, Texts.NameOf(item), "item-name");
+                // Dropping gives nothing back, so the button asks once more.
+                Button? drop = null;
+                drop = Button(chip, $"drop-{item}", Texts.Drop, () =>
+                {
+                    var caption = drop!.Q<Label>();
+                    if (caption.text == Texts.Drop) caption.text = Texts.DropSure;
+                    else app.Drop(item);
+                }, "quiet");
+            }
+            Show(shopFull, bought.Items.Count >= Run.MostItems);
+            reroll.Q<Label>().text = Texts.OtherThree(bought.RerollPrice);
+            reroll.SetEnabled(bought.CanReroll);
+            Show(shop, true);
+        }
+
+        public void HideShop() => Show(shop, false);
+
+        /// <summary>The page of a run that has ended.</summary>
+        public void ShowRunEnd()
+        {
+            var (ended, book) = (app.Run!, app.Book);
+            endTitle.text = ended.Phase == RunPhase.Cleared ? Texts.RunCleared : Texts.RunOver(ended.Stage + 1);
+            endScore.text = Texts.RunScore(ended.Score, app.BestBefore);
+            endFurthest.text = Texts.Furthest(book.Furthest);
+            endCleared.text = Texts.RunsCleared(book.Cleared);
+            Show(endCleared, book.Cleared > 0);
+            newItems.Clear();
+            foreach (var item in app.NewItems)
+            {
+                var row = Box(newItems, $"new-item-{item}", "held");
+                row.Add(Drawings.Of(item, "chip-picture"));
+                var words = Box(row, "words", "words");
+                Text(words, Texts.NewItem(item), "item-name");
+                Text(words, Texts.About(item), "small");
+            }
+            Show(shop, false);
+            Show(runEnd, true);
+        }
+
         /// <summary>Confirms a preview. After the game there is none, and Enter starts the next one.</summary>
         void Enter()
         {
+            if (app.IsRunGame && app.Session.State.Result != GameResult.InProgress)
+            {
+                // A run does not end by a key that was meant for something else.
+                if (app.Session.State.Result == GameResult.Draw) app.PlayAgain();
+                else app.GoOnWithRun();
+                return;
+            }
             if (app.Verdict == PuzzleState.Solved) app.NextPuzzle();
             else if (app.Verdict == PuzzleState.Refuted) app.RetryPuzzle();
             else if (app.Puzzle == null && app.Session.State.Result != GameResult.InProgress) app.PlayAgain();
@@ -423,6 +586,14 @@ namespace Caro5D.Game
             Show(start, visible);
             Show(game, !visible);
             ShowLevelTally();
+
+            // A run that goes on waits here, and one that has ended leaves its records.
+            run.Q<Label>().text = app.HasRun ? Texts.ContinueRun(app.Run!) : Texts.Run;
+            giveUp.Q<Label>().text = Texts.GiveUp;
+            Show(giveUp, app.HasRun);
+            var book = app.Book;
+            runRecords.text = book.Furthest == 0 ? "" : string.Join(" · ", new[] { Texts.BestRun(book.Best), Texts.Furthest(book.Furthest), book.Cleared > 0 ? Texts.RunsCleared(book.Cleared) : "" }.Where(t => t != ""));
+            Show(runRecords, runRecords.text != "");
         }
 
         /// <summary>Under the levels: what the player has won and lost against the chosen one, once there is something to say.</summary>
@@ -505,7 +676,8 @@ namespace Caro5D.Game
         void AskNewGame()
         {
             var state = app.Session.State;
-            if (state.Result == GameResult.InProgress && state.History.Count > 0 && !isLesson && app.Puzzle == null) Show(leave, true);
+            // A game of a run is not left for good: the run waits on the start screen, with the game as it is.
+            if (state.Result == GameResult.InProgress && state.History.Count > 0 && !isLesson && app.Puzzle == null && !app.IsRunGame) Show(leave, true);
             else ShowStart(true);
         }
 
@@ -532,11 +704,24 @@ namespace Caro5D.Game
             {
                 if (closes) Show(leave, false);
             }
+            else if (IsShown(runEnd))
+            {
+                if (closes) CloseRunEnd();
+                else if (key == KeyCode.Return || key == KeyCode.KeypadEnter)
+                {
+                    Show(runEnd, false);
+                    app.StartRun();
+                }
+            }
+            else if (IsShown(shop))
+            {
+                if (key == KeyCode.Return || key == KeyCode.KeypadEnter) app.NextOpponent();
+            }
             else if (!IsShown(start) || key == KeyCode.L) keys[key]();
         }
 
         /// <summary>True while a page covers the table.</summary>
-        public bool IsCovering => IsShown(start) || IsShown(leave) || IsShown(rules) || IsShown(puzzleList);
+        public bool IsCovering => IsShown(start) || IsShown(leave) || IsShown(rules) || IsShown(puzzleList) || IsShown(shop) || IsShown(runEnd);
 
         public IEnumerable<KeyCode> Keys => keys.Keys;
         public string Message => message.text;
@@ -636,10 +821,19 @@ namespace Caro5D.Game
                 : session.Counts ? Texts.Of(app.Level, app.TallyOf(app.Level)) : "";
             Show(tally, tally.text != "");
             // A game that counts can set a best. A practice game and one with uneven hands only say what they were worth.
-            score.text = !isOver || !app.HasScore ? "" : session.Counts ? Texts.Score(app.Points, app.BestOf(app.Level)) : Texts.ScoreOf(app.Points);
+            // In a run the strip leads on: to the shop after a win, to the end of the run after a loss. Nothing of free play is there.
+            var inRun = app.IsRunGame;
+            var isWon = inRun && isOver && state.WinningLine is Line row && row.Side != session.Computer;
+            if (inRun) tally.text = "";
+            Show(tally, tally.text != "");
+            score.text = !isOver || !app.HasScore ? "" : inRun ? Texts.Earned(app.Points) : session.Counts ? Texts.Score(app.Points, app.BestOf(app.Level)) : Texts.ScoreOf(app.Points);
             Show(score, score.text != "");
+            toShop.Q<Label>().text = app.Run?.Phase == RunPhase.Cleared ? Texts.RunCleared : Texts.ToTheShop;
+            Show(toShop, isWon);
+            Show(endRun, inRun && isOver && state.WinningLine != null && !isWon);
+            Show(again, !inRun);
             playAgain.Q<Label>().text = lesson != null ? Texts.PlayFirstGame : Texts.PlayAgain;
-            Show(playAgain, run == null);
+            Show(playAgain, run == null && (!inRun || state.Result == GameResult.Draw));
             Show(retry, verdict == PuzzleState.Refuted);
             Show(nextPuzzle, verdict == PuzzleState.Solved);
             Show(backToSlip, app.Slip != null);

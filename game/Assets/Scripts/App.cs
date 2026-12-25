@@ -60,8 +60,11 @@ namespace Caro5D.Game
         /// <summary>The next move of the computer. It is worked out next to the drawing, so that nothing stutters.</summary>
         Task<Move?>? thinking;
 
-        /// <summary>How the computer chooses, from a seed, the level and the game. A check breaks it on purpose.</summary>
-        public Func<int, Level, GameState, Move> Think { get; set; } = (seed, level, state) => new Bot(seed, level).Choose(state);
+        /// <summary>
+        /// How the computer chooses, from a seed, the level and the game, when a check wants to say so. Otherwise the opponent
+        /// of the run chooses, or the bot of the level.
+        /// </summary>
+        public Func<int, Level, GameState, Move>? Think { get; set; }
 
         /// <summary>How well the computer plays, if it does.</summary>
         public Level Level { get; private set; }
@@ -100,6 +103,193 @@ namespace Caro5D.Game
         public int BestOf(Level level) => bests.TryGetValue(level, out var best) ? best : 0;
 
         static string BestKey(Level level) => $"best-{level}";
+
+        /// <summary>The run that goes on, or the one that has just ended while its page is open. Null before the first one.</summary>
+        public Run? Run { get; private set; }
+
+        /// <summary>The run as it was when the game on the table began: its opponent, and the items that count in this game. Null in any other game.</summary>
+        public Run? Faced { get; private set; }
+
+        /// <summary>What stays after runs: the records, and the items that the shops can offer.</summary>
+        public RunBook Book { get; private set; } = RunBook.New;
+
+        /// <summary>What the run that has just ended unlocked, and the best score before it.</summary>
+        public IReadOnlyList<Item> NewItems { get; private set; } = new Item[0];
+
+        public int BestBefore { get; private set; }
+
+        /// <summary>True when the game on the table belongs to the run.</summary>
+        public bool IsRunGame => Faced != null;
+
+        /// <summary>True while a run waits to be played on.</summary>
+        public bool HasRun => Run != null && (Run.Phase == RunPhase.Game || Run.Phase == RunPhase.Shop);
+
+        const string RunKey = "run", BookKey = "run-book";
+
+        /// <summary>What a check keeps instead of the settings of the player, so that it can close the app and open it again.</summary>
+        readonly Dictionary<string, string> kept = new Dictionary<string, string>();
+
+        string Kept(string key) => Application.isBatchMode ? (kept.TryGetValue(key, out var text) ? text : "") : PlayerPrefs.GetString(key, "");
+
+        /// <summary>Written at once, because by itself Unity only does so when the app is closed properly.</summary>
+        void Keep(string key, string text)
+        {
+            if (Application.isBatchMode)
+            {
+                kept[key] = text;
+                return;
+            }
+            PlayerPrefs.SetString(key, text);
+            PlayerPrefs.Save();
+        }
+
+        void KeepRun() => Keep(RunKey, Run!.Write());
+
+        /// <summary>The run and the book as they were kept. What cannot be read is as if it had never been there.</summary>
+        void ReadRun()
+        {
+            (Run, Book) = (null, RunBook.New);
+            try
+            {
+                if (Kept(BookKey) is var book && book != "") Book = RunBook.Read(book);
+                if (Kept(RunKey) is var run && run != "") Run = Play.Run.Read(run);
+            }
+            catch (FormatException error)
+            {
+                Debug.LogWarning($"What was kept of the runs cannot be read: {error.Message}");
+            }
+        }
+
+        /// <summary>As if the app had been closed and opened: everything that is kept is read again, and the start screen is there.</summary>
+        public void Reopen()
+        {
+            StartGame(GameSetup.Default);
+            ReadRun();
+            // Everything around the table is made again, so no page of before is still open.
+            around.Clear();
+            Hud = new Hud(around, this);
+            Hud.ShowStart(true);
+            Refresh();
+        }
+
+        /// <summary>From the start screen: goes on with the run where it was, or begins a new one.</summary>
+        public void StartRun()
+        {
+            if (!HasRun)
+            {
+                // In a check the same run has to come out every time.
+                Run = Play.Run.Start(Application.isBatchMode ? 1 : UnityEngine.Random.Range(0, int.MaxValue), Book.Unlocked);
+                KeepRun();
+            }
+            Hud.ShowStart(false);
+            if (Run!.Phase == RunPhase.Shop) Hud.ShowShop();
+            else StartRunGame();
+        }
+
+        /// <summary>The game against the opponent of the run: a new one, or the one that was going on when the app was closed.</summary>
+        void StartRunGame()
+        {
+            var run = Run!;
+            var computer = run.Player.Opponent();
+            Session? old = null;
+            try
+            {
+                if (run.Game != "") old = Session.Read(run.Game, run.Setup, computer, run.Items);
+            }
+            catch (FormatException error)
+            {
+                Debug.LogWarning($"The game of the run cannot be read, so it starts again: {error.Message}");
+            }
+            Begin(old ?? new Session(GameState.Start(run.Setup), computer, run.Items), new Scorer(run.Player, run.Items), run.Opponent!.Level, run);
+        }
+
+        /// <summary>
+        /// After every stone of a game of the run: the run remembers the game, so that closing the app is no way to start it
+        /// again. A win is the run's at once. A loss is not, until the player has seen it and ends the run.
+        /// </summary>
+        void FollowTheRun()
+        {
+            if (Faced == null || Run == null || Run.Phase != RunPhase.Game) return;
+            var state = Session.State;
+            var isWon = state.WinningLine is Line win && win.Side == Run.Player;
+            Run = isWon || state.Result == GameResult.Draw ? Run.AfterGame(state.Result, Points) : Run.Playing(Session.Write());
+            KeepRun();
+            if (Run.Phase == RunPhase.Cleared) CloseTheBook();
+        }
+
+        /// <summary>The run is over: its score and what it unlocked go into the book, and no run waits any more.</summary>
+        void CloseTheBook()
+        {
+            BestBefore = Book.Best;
+            Book = Book.After(Run!, out var unlocked);
+            NewItems = unlocked;
+            Keep(BookKey, Book.Write());
+            Keep(RunKey, "");
+        }
+
+        /// <summary>After a game of the run that was won: the shop, or the page of a run that is cleared.</summary>
+        public void GoOnWithRun()
+        {
+            if (Run == null || Session.State.Result == GameResult.InProgress) return;
+            if (Run.Phase == RunPhase.Shop) Hud.ShowShop();
+            else if (Run.Phase == RunPhase.Cleared) Hud.ShowRunEnd();
+        }
+
+        /// <summary>After a game of the run that was lost: this is the end of the run.</summary>
+        public void EndRun()
+        {
+            var state = Session.State;
+            if (Faced == null || Run == null || Run.Phase != RunPhase.Game || !(state.WinningLine is Line win) || win.Side == Run.Player) return;
+            Run = Run.AfterGame(state.Result, 0);
+            CloseTheBook();
+            Hud.ShowRunEnd();
+        }
+
+        /// <summary>From the start screen: the run ends where it stands, and counts.</summary>
+        public void GiveUp()
+        {
+            if (!HasRun) return;
+            Run = Run!.GiveUp();
+            CloseTheBook();
+            Hud.ShowStart(true);
+            Hud.ShowRunEnd();
+        }
+
+        public void Buy(int offer)
+        {
+            if (Run == null || !Run.CanBuy(offer)) return;
+            Run = Run.Buy(offer);
+            KeepRun();
+            Speaker.Play(Sound.Purchase);
+            Hud.ShowShop();
+        }
+
+        public void Drop(Item item)
+        {
+            if (Run == null || Run.Phase != RunPhase.Shop || !Run.Items.Contains(item)) return;
+            Run = Run.Drop(item);
+            KeepRun();
+            Speaker.Play(Sound.Erase);
+            Hud.ShowShop();
+        }
+
+        public void Reroll()
+        {
+            if (Run == null || !Run.CanReroll) return;
+            Run = Run.Reroll();
+            KeepRun();
+            Speaker.Play(Sound.Card);
+            Hud.ShowShop();
+        }
+
+        public void NextOpponent()
+        {
+            if (Run == null || Run.Phase != RunPhase.Shop) return;
+            Run = Run.LeaveShop();
+            KeepRun();
+            Hud.HideShop();
+            StartRunGame();
+        }
 
         /// <summary>
         /// Looks at what the game on the table is worth now, and gives what is new in it. Nothing when nothing changed, and
@@ -330,6 +520,7 @@ namespace Caro5D.Game
             Session = new Session(check?.Game ?? GameState.Start(GameSetup.Default));
             ReadTallies();
             ReadSolved();
+            ReadRun();
             Speaker = new Speaker(gameObject, check != null || PlayerPrefs.GetInt(SoundKey, 1) == 1);
             Hud.Pressed += () => Speaker.Play(Sound.Press);
             around = new VisualElement { name = "around", pickingMode = PickingMode.Ignore };
@@ -402,7 +593,7 @@ namespace Caro5D.Game
             var state = Session.State;
             if (hasEnded || state.Result == GameResult.InProgress) return;
             hasEnded = true;
-            if (lesson != null || Puzzle != null || !Session.Counts || !(state.WinningLine is Line win)) return;
+            if (lesson != null || Puzzle != null || IsRunGame || !Session.Counts || !(state.WinningLine is Line win)) return;
 
             var tally = TallyOf(Level).After(win.Side != Session.Computer);
             tallies[Level] = tally;
@@ -418,7 +609,8 @@ namespace Caro5D.Game
         void ReviewIfLost()
         {
             var state = Session.State;
-            if (lesson != null || Puzzle != null || Session.Computer == null || state.WinningLine?.Side != Session.Computer) return;
+            // Not in a run either: there no turn that was answered comes back.
+            if (lesson != null || Puzzle != null || IsRunGame || Session.Computer == null || state.WinningLine?.Side != Session.Computer) return;
             reviewed = state;
             reviewing = Task.Run(() => Review.Find(state));
         }
@@ -482,12 +674,18 @@ namespace Caro5D.Game
         }
 
         /// <summary>The level to try next: after three wins in a row that counted, when there is a harder one.</summary>
-        public Level? NextLevel => lesson == null && Puzzle == null && Session.Counts && Session.State.WinningLine is Line win && win.Side != Session.Computer
+        public Level? NextLevel => lesson == null && Puzzle == null && !IsRunGame && Session.Counts && Session.State.WinningLine is Line win && win.Side != Session.Computer
             && TallyOf(Level).Streak >= 3 && Level != Level.Hard ? Level + 1 : (Level?)null;
 
         /// <summary>The same game once more. After the lesson: the first game, against the easy computer.</summary>
         public void PlayAgain()
         {
+            // In a run only a game that nobody won is played again.
+            if (IsRunGame)
+            {
+                if (Run != null && Run.Phase == RunPhase.Game && Session.State.Result == GameResult.Draw) StartRunGame();
+                return;
+            }
             if (lesson == null)
             {
                 StartGame(Session.State.Setup, Session.Computer, Level);
@@ -524,20 +722,27 @@ namespace Caro5D.Game
         /// <param name="computer">The side that the computer plays, or null for two people.</param>
         public void StartGame(GameSetup setup, Side? computer = null, Level level = Level.Normal)
         {
+            Remember(PlayedKey, 1);
+            if (computer != null) Remember(LevelKey, (int)level);
+            Begin(new Session(GameState.Start(setup), computer), computer is Side machine ? new Scorer(machine.Opponent()) : null, level, null);
+        }
+
+        /// <param name="run">The run that this game belongs to, or null.</param>
+        void Begin(Session session, Scorer? points, Level level, Run? run)
+        {
             // Nothing of the game before may go on: not its light table, and no move that was still to come.
             LightOff();
             View.Finish();
             (planned, thinking, hasEnded, Puzzle, IsJudging) = (null, null, false, null, false);
             ForgetSlip();
-            Remember(PlayedKey, 1);
-            if (computer != null) Remember(LevelKey, (int)level);
             Level = level;
             lesson = null;
-            scorer = computer is Side machine ? new Scorer(machine.Opponent()) : null;
-            (paid, toPop) = (nothing, nothing);
+            (scorer, Faced, Session) = (points, run, session);
+            // A game that is continued has paid already, and none of it pops again.
+            (paid, toPop) = (points?.Look(session.State) ?? nothing, nothing);
             Hud.Pop(nothing, 0);
-            Session = new Session(GameState.Start(setup), computer);
-            saves = savesFolder != null ? new SavedGames(savesFolder) : null;
+            // A game of a run is kept with the run, and is nobody's file.
+            saves = run == null && savesFolder != null ? new SavedGames(savesFolder) : null;
             notice = "";
             ForgetLooks();
             Refresh(MotionStart.Skip);
@@ -557,6 +762,7 @@ namespace Caro5D.Game
             ForgetLooks();
             var isPlayed = Session.State != state;
             var fresh = isPlayed ? Look() : nothing;
+            if (isPlayed) FollowTheRun();
             if (isPlayed)
             {
                 hinted = new Spot[0];
@@ -585,6 +791,13 @@ namespace Caro5D.Game
         /// <summary>True while something moves, or is going to happen by itself.</summary>
         public bool IsBusy => planned != null || (!IsStill && (View.IsMoving || Rig.IsGliding));
 
+        /// <summary>Shows a note until the next thing happens.</summary>
+        public void Say(string text)
+        {
+            notice = text;
+            Hud.Refresh(notice, lesson);
+        }
+
         /// <summary>Takes the last stone back.</summary>
         public void Undo()
         {
@@ -599,6 +812,7 @@ namespace Caro5D.Game
             notice = saves?.Save(Session.State) == false ? Texts.NotSaved : "";
             ForgetLooks();
             var fresh = Look();
+            FollowTheRun();
             MeasureNotes();
             Refresh();
             Pay(fresh);
@@ -635,8 +849,8 @@ namespace Caro5D.Game
             {
                 // In a check the same game has to come out every time.
                 var (state, seed) = (Session.State, Application.isBatchMode ? Session.State.History.Count : UnityEngine.Random.Range(0, int.MaxValue));
-                var (think, level) = (Think, Level);
-                thinking = Task.Run<Move?>(() => think(seed, level, state));
+                var (think, level, opponent) = (Think, Level, Faced?.Opponent);
+                thinking = Task.Run<Move?>(() => think != null ? think(seed, level, state) : opponent != null ? opponent.Choose(state, seed) : new Bot(seed, level).Choose(state));
             }
 
             // Time to see what was played before, and the row that won.
@@ -942,7 +1156,7 @@ namespace Caro5D.Game
         float ResultExtra(GameState state)
         {
             if (Puzzle != null) return 0;
-            var hasTally = lesson == null && Session.Computer != null && (Session.IsPractice || Session.Counts);
+            var hasTally = lesson == null && !IsRunGame && Session.Computer != null && (Session.IsPractice || Session.Counts);
             // After a game that the computer won, a third button comes a moment later, and the room for it is kept at once.
             var buttons = 2 + (NextLevel != null || (Session.Computer != null && state.WinningLine!.Side == Session.Computer) ? 1 : 0);
             return (hasTally ? 20 : 0) + (HasScore ? 20 : 0) + (!Hud.IsNarrow ? 0 : (hasTally ? 18 : 0) + (state.WinningLine!.IsCross ? 18 : 0) + (buttons > 2 ? 40 : 0));
