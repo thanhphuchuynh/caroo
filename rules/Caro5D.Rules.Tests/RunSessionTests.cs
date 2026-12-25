@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using Caro5D.Play;
 using NUnit.Framework;
@@ -271,5 +273,173 @@ namespace Caro5D.Rules.Tests
             Assert.That(session.State.Result, Is.EqualTo(GameResult.XWins));
             Assert.That((session.CanAdvise, session.TakeAdvice()), Is.EqualTo((false, (GameState?)null)), "the game is over");
         }
+
+        static readonly Item[] Both = { Item.Eraser, Item.Magnifier };
+
+        /// <summary>A stone for whoever is to move, or what the player does besides.</summary>
+        static void Do(Session session, string step)
+        {
+            if (step == "undo") session.Undo();
+            else if (step == "erase") session.Erase();
+            else if (step == "advice") session.TakeAdvice();
+            else Play(session, step);
+        }
+
+        static Session After(Session session, IEnumerable<string> steps)
+        {
+            foreach (var step in steps) Do(session, step);
+            return session;
+        }
+
+        static string Look(Session session) => $"{string.Join(", ", session.State.History)} | undo {session.CanUndo}, erase {session.CanErase}, "
+            + $"advice {session.CanAdvise}, computer {session.IsComputersTurn}, practice {session.IsPractice}, run {session.IsRun}";
+
+        /// <summary>What there is to see of a session, and of every game that taking back leads to from there.</summary>
+        static List<string> Seen(Func<Session> make)
+        {
+            var seen = new List<string>();
+            var session = make();
+            for (var undone = 0; ; undone++)
+            {
+                seen.Add(Look(session));
+                if (session.CanErase)
+                {
+                    var other = make();
+                    for (var i = 0; i < undone; i++) other.Undo();
+                    other.Erase();
+                    seen.Add($"erased: {Look(other)}");
+                }
+                if (!session.CanUndo) return seen;
+                session.Undo();
+            }
+        }
+
+        /// <summary>
+        /// The game is written down after every step and read again. What was read looks like the live game, takes back like
+        /// it, and goes on like it to the end of the script.
+        /// </summary>
+        static void AssertReadsBackAtEveryStep(GameState start, Side? computer, Item[]? items, IReadOnlyList<string> steps)
+        {
+            Session Live(int count) => After(new Session(start, computer, items), steps.Take(count));
+            var end = Seen(() => Live(steps.Count));
+            for (var count = 0; count <= steps.Count; count++)
+            {
+                var line = Live(count).Write();
+                var point = $"after {count} steps: \"{line}\"";
+                Session Read() => Session.Read(line, start.Setup, computer, items);
+                Assert.That(line, Does.Not.Contain("\n").And.Not.Contain("\r"), point);
+                Assert.That((Read().Pending, Read().Message), Is.EqualTo(((Pending?)null, "")), point);
+                Assert.That(Seen(Read), Is.EqualTo(Seen(() => Live(count))), point);
+                Assert.That(Seen(() => After(Read(), steps.Skip(count))), Is.EqualTo(end), $"going on {point}");
+            }
+        }
+
+        /// <summary>The player is X, with two boards to play from the start.</summary>
+        static readonly string[] Script =
+        {
+            "0 0 0 0", "1 0 0 0", "0 1 1 1", "1 1 1 1",
+            "0 2 1 0", "undo", "1 2 2 0 expand", "0 2 2 0", "0 3 -1 -1", "1 3 -1 -1",
+            "advice",
+            // Back in time: the new timeline is the only board to play, so the turn is this one stone.
+            "0 2 -2 0", "2 3 0 1",
+            "2 4 3 3", "erase",
+            "0 4 0 1", "undo", "0 4 3 3", "1 4 0 2 rot90", "0 5 -2 -2", "1 5 -2 -2",
+        };
+
+        [Test]
+        public void TheScript_HasEverythingInIt()
+        {
+            var session = After(Run(TwoTimelines, Side.O, Both), Script);
+            Assert.That(session.State.Timelines, Has.Count.EqualTo(2), "the jump was erased");
+            Assert.That(session.State.History.Select(m => m.Card), Is.SupersetOf(new[] { Card.Expand, Card.Rotate90 }));
+            Assert.That((session.CanErase, session.CanAdvise), Is.EqualTo((false, false)), "both were used");
+
+            var jumped = After(Run(TwoTimelines, Side.O, Both), Script.Take(13));
+            Assert.That(jumped.State.Timelines, Has.Count.EqualTo(3));
+            Assert.That((jumped.State.PlayableTimelines.Count, jumped.CanErase), Is.EqualTo((3, true)));
+        }
+
+        [Test]
+        public void AGameOfARun_IsWrittenOnOneLine_AndReadAgain_AtEveryStep() =>
+            AssertReadsBackAtEveryStep(GameState.Start(TwoTimelines), Side.O, Both, Script);
+
+        [Test]
+        public void AsO_AndWithoutItems_AGameOfARunReadsAgainToo()
+        {
+            // The computer moves first, and its second turn comes with a card.
+            var start = new[] { "0 0 0 0", "1 0 0 0", "0 1 1 1", "undo", "1 1 1 1", "0 1 2 2", "0 2 1 0", "1 2 2 0 expand" };
+            AssertReadsBackAtEveryStep(GameState.Start(TwoTimelines), Side.X, new Item[0],
+                start.Concat(new[] { "1 3 -1 -1", "erase", "advice", "0 3 -1 -1", "0 4 0 1", "1 4 0 1" }).ToList());
+            AssertReadsBackAtEveryStep(GameState.Start(TwoTimelines), Side.X, Both,
+                start.Concat(new[] { "advice", "1 3 -1 -1", "erase", "0 1 1 1", "1 1 2 2", "0 2 1 0", "1 2 1 0" }).ToList());
+        }
+
+        [Test]
+        public void OutsideARun_AGameReadsAgainToo()
+        {
+            // Against the computer every stone of the player comes back, and taking back an answer makes it a practice game.
+            AssertReadsBackAtEveryStep(GameState.Start(TestGame.OneTimeline), Side.O, null,
+                new[] { "0 0 0 0", "0 1 1 1", "0 2 1 0", "undo", "0 2 2 0", "0 3 2 2", "undo", "0 2 1 0", "0 3 2 2", "0 4 3 0 expand" });
+            AssertReadsBackAtEveryStep(GameState.Start(TestGame.OneTimeline), Side.X, null,
+                new[] { "0 0 0 0", "0 1 1 1", "undo", "0 1 2 2", "0 2 1 0", "0 3 3 3", "0 4 2 0", "undo", "undo", "erase", "advice" });
+        }
+
+        [Test]
+        public void BetweenTwoPeople_AGameReadsAgainToo()
+        {
+            // Once O has played, the stone of X stays, also when O takes its own back.
+            var steps = new[] { "0 0 0 0", "0 1 1 1", "undo", "0 1 2 2", "0 2 1 0", "undo", "undo" };
+            AssertReadsBackAtEveryStep(GameState.Start(TestGame.OneTimeline), null, null, steps);
+            AssertReadsBackAtEveryStep(GameState.Start(TwoTimelines), null, null, Script.Where(s => s != "erase" && s != "advice").ToList());
+        }
+
+        [Test]
+        public void AGameThatWasOpened_ReadsAgainAsOpened([Values] bool isRun)
+        {
+            // What was played before the session began never comes back, and no turn of it is erased.
+            var opened = TestGame.Play("0 0 0 0", "0 1 1 1", "0 2 1 0");
+            var steps = new[] { "0 3 2 2", "0 4 2 0", "undo", "0 4 -1 0", "0 5 -2 0", "erase", "0 4 3 3" };
+            AssertReadsBackAtEveryStep(opened, Side.O, isRun ? Both : null, steps);
+        }
+
+        /// <summary>Random legal stones, with jumps and cards, and now and then something is taken back or asked.</summary>
+        [Test]
+        public void RandomGames_ReadAgain([Values(null, Side.X, Side.O)] Side? computer, [Values] bool isRun, [Range(0, 7)] int seed)
+        {
+            var random = new Random(seed);
+            var items = isRun ? Both : null;
+            var start = GameState.Start(seed % 2 == 0 ? TwoTimelines : TestGame.OneTimeline);
+            var session = new Session(start, computer, items);
+            var steps = new List<string>();
+            while (session.State.Result == GameResult.InProgress && steps.Count < 40)
+            {
+                var roll = random.Next(12);
+                var step = roll == 0 && session.CanUndo ? "undo" : roll == 1 && session.CanErase ? "erase" : roll == 2 && session.CanAdvise ? "advice"
+                    : RandomPlayTests.Pick(session.State, random).ToString();
+                Do(session, step);
+                steps.Add(step);
+            }
+            AssertReadsBackAtEveryStep(start, computer, items, steps);
+        }
+
+        [Test]
+        public void AnEmptyLine_IsAGameWithoutStones()
+        {
+            var session = Session.Read("", TwoTimelines, Side.O, Both);
+            Assert.That(session.State.History, Is.Empty);
+            Assert.That((session.Computer, session.IsRun, session.State.Setup), Is.EqualTo(((Side?)Side.O, true, TwoTimelines)));
+            Assert.That(Run(TwoTimelines, Side.O, Both).Write(), Is.Empty);
+        }
+
+        [TestCase("nonsense")]
+        [TestCase("0 0 0", TestName = "ALineThatIsNotAGame_IsRefused(a stone cut short)")]
+        [TestCase("0 0 0 0, 0 1 1 1 wild", TestName = "ALineThatIsNotAGame_IsRefused(a card that does not exist)")]
+        [TestCase("0 0 0 0,, 0 1 1 1", TestName = "ALineThatIsNotAGame_IsRefused(nothing between two commas)")]
+        [TestCase("0 0 0 0\n0 1 1 1", TestName = "ALineThatIsNotAGame_IsRefused(two lines)")]
+        [TestCase("0 0 0 0, 0 0 1 1", TestName = "ALineThatIsNotAGame_IsRefused(a board of the other side)")]
+        [TestCase("0 0 0 0, 0 1 0 0", TestName = "ALineThatIsNotAGame_IsRefused(a cell that is taken)")]
+        [TestCase("0 0 0 0, 1 0 0 0", TestName = "ALineThatIsNotAGame_IsRefused(a game with two timelines)")]
+        public void ALineThatIsNotAGame_IsRefused(string line) =>
+            Assert.Throws<FormatException>(() => Session.Read(line, TestGame.OneTimeline, Side.O, Both));
     }
 }

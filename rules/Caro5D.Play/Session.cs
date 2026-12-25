@@ -32,6 +32,9 @@ namespace Caro5D.Play
     /// </summary>
     public sealed class Session
     {
+        // The words of a written game that are not stones.
+        const string Stays = "stays", Erased = "erased", Advised = "advised", Practice = "practice";
+
         public GameState State { get; private set; }
         public Pending? Pending { get; private set; }
 
@@ -124,6 +127,46 @@ namespace Caro5D.Play
             advised = true;
             Cancel();
             return State;
+        }
+
+        /// <summary>
+        /// The game on one line, to go on with it after the app was closed: its stones in order, and the help that was used.
+        /// The stones before "stays" cannot come back any more. A preview is not written.
+        /// </summary>
+        public string Write()
+        {
+            var words = State.History.Select(m => m.ToString()).ToList();
+            var oldest = !erased && answered != null ? answered : taken.Count > 0 ? taken.Last() : State;
+            if (oldest.History.Count > 0) words.Insert(oldest.History.Count, Stays);
+            if (erased) words.Add(Erased);
+            if (advised) words.Add(Advised);
+            if (IsPractice) words.Add(Practice);
+            return string.Join(", ", words);
+        }
+
+        /// <summary>
+        /// The game that <see cref="Write"/> wrote down. The stones that can still come back are played again one by one, the
+        /// way a live game plays them, so taking back leads to the same games as before.
+        /// </summary>
+        /// <exception cref="FormatException">The line is not a game with this setup.</exception>
+        public static Session Read(string line, GameSetup setup, Side? computer, IReadOnlyCollection<Item>? items)
+        {
+            var session = new Session(GameState.Start(setup), computer, items);
+            foreach (var word in line.Trim() == "" ? new string[0] : line.Split(',').Select(w => w.Trim()))
+            {
+                if (word == Stays) session = new Session(session.State, computer, items);
+                else if (word == Erased) session.erased = true;
+                else if (word == Advised) session.advised = true;
+                else if (word == Practice) session.IsPractice = true;
+                else
+                {
+                    var result = session.State.TryApply(Move.Parse(word));
+                    if (result.Error != MoveError.None) throw new FormatException($"\"{word}\" is not allowed: {result.Error}.");
+                    session.Play(result.State);
+                }
+            }
+            session.Message = "";
+            return session;
         }
 
         /// <summary>
