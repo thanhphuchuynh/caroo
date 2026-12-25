@@ -422,6 +422,19 @@ namespace Caro5D.Rules.Tests
             Assert.That(Shop(0, Item.Tape, Item.Tape, Item.Tape).Offers, Is.EqualTo(new Item?[] { Item.Tape, null, null }), "an item is there once");
         }
 
+        /// <summary>A run must not be decided by what the shops happen to show, so no item may come up more often than the others.</summary>
+        [Test]
+        public void EveryItem_ComesUpAboutAsOftenAsAnyOther()
+        {
+            var eight = All.Take(8).ToArray();
+            var shown = Enumerable.Range(0, 2000).SelectMany(seed => Won(Run.Start(seed, eight)).Offers).GroupBy(item => item).ToDictionary(group => group.Key!.Value, group => group.Count());
+            Assert.That(shown.Keys, Is.EquivalentTo(eight));
+            Assert.That(shown.Values, Is.All.InRange(650, 850), "three of eight in 2000 shops are 750 times");
+
+            var first = Enumerable.Range(0, 2000).GroupBy(seed => Won(Run.Start(seed, eight)).Offers[0]).Select(group => group.Count());
+            Assert.That(first, Is.All.InRange(180, 320), "and 250 times in the first place, which the Sticker makes cheap");
+        }
+
         [Test]
         public void TheSameSeed_MeetsTheSameShops_AndAnotherSeedMostlyOthers()
         {
@@ -471,29 +484,29 @@ namespace Caro5D.Rules.Tests
         static List<string> Script(int seed, Func<Run, Run> between)
         {
             var seen = new List<string>();
-            Run Step(Run run)
+            Run Step(string what, Run run)
             {
                 run = between(run);
-                seen.Add(Dump(run));
+                seen.Add($"{what}: {Dump(run)}");
                 return run;
             }
 
-            var run = Step(Run.Start(seed, All));
+            var run = Step("started", Run.Start(seed, All));
             for (var game = 0; game < 8; game++)
             {
-                run = Step(run.Playing(OddLine + game));
-                if (game % 3 == 1) run = Step(Step(run.AfterGame(GameResult.Draw, 0)).Playing(OddLine));
-                run = Step(Won(run, 350 + 40 * game));
+                run = Step("playing", run.Playing(OddLine + game));
+                if (game % 3 == 1) run = Step("playing", Step("drawn", run.AfterGame(GameResult.Draw, 0)).Playing(OddLine));
+                run = Step("won", Won(run, 600 + 40 * game));
                 if (run.Phase != RunPhase.Shop) break;
 
-                if (run.Items.Count == Run.MostItems) run = Step(run.Drop(run.Items[game % Run.MostItems]));
+                if (run.Items.Count == Run.MostItems) run = Step("dropped", run.Drop(run.Items[game % Run.MostItems]));
                 for (var place = 0; place < 3; place++)
-                    if (run.CanBuy(place)) run = Step(run.Buy(place));
-                if (run.CanReroll) run = Step(run.Reroll());
-                if (game % 2 == 0 && run.CanReroll) run = Step(run.Reroll());
+                    if (run.CanBuy(place)) run = Step("bought", run.Buy(place));
+                if (run.CanReroll) run = Step("other three", run.Reroll());
+                if (game % 2 == 0 && run.CanReroll) run = Step("other three", run.Reroll());
                 for (var place = 2; place >= 0; place--)
-                    if (run.CanBuy(place)) run = Step(run.Buy(place));
-                run = Step(run.LeaveShop());
+                    if (run.CanBuy(place)) run = Step("bought", run.Buy(place));
+                run = Step("left", run.LeaveShop());
             }
             return seen;
         }
@@ -502,9 +515,10 @@ namespace Caro5D.Rules.Tests
         public void ARunThatWasWrittenAndRead_IsTheSameAtEveryPoint_AndMeetsTheSameShopsLater([Range(0, 5)] int seed)
         {
             var seen = Script(seed, run => run);
-            Assert.That(seen.Last(), Does.StartWith("Cleared | 8 | "));
-            Assert.That(seen.Count(point => point.StartsWith("Shop")), Is.GreaterThan(20), "bought, dropped, other three: the script is in a shop at many points");
-            Assert.That(seen.Count(point => point.Contains(OddLine)), Is.EqualTo(8 + 3), "and in the middle of every game");
+            Assert.That(seen.Last(), Does.StartWith("won: Cleared | 8 | "));
+            Assert.That(seen.Select(point => point.Split(':')[0]).Distinct(),
+                Is.EquivalentTo(new[] { "started", "playing", "drawn", "won", "dropped", "bought", "other three", "left" }), "the script does all there is to do");
+            Assert.That(seen.Count(point => point.Contains(OddLine)), Is.EqualTo(8 + 3), "every game was left in the middle, and three of them twice");
 
             Assert.That(Script(seed, Saved), Is.EqualTo(seen), "written and read after every step, and played on from what was read");
         }
@@ -869,14 +883,11 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void WithOneSeedForAWholeGame_SomeStonesAreSlips([Range(0, 5)] int seed)
         {
-            var (first, level, slips, stones) = (Run.Ladder[0], new Bot(1, Level.Easy), 0, 0);
-            for (var state = GameState.Start(GameSetup.First); state.Result == GameResult.InProgress && stones < 40; stones++)
-            {
-                if ($"{first.Choose(state, seed)}" != $"{new Bot(seed, first.Level).Choose(state)}") slips++;
-                state = state.TryApply(level.Choose(state)).State;
-            }
-            Assert.That(stones, Is.GreaterThan(15), "the game was long enough to tell");
-            Assert.That(slips, Is.InRange(1, stones - 1));
+            // Forty moments of a game that fills a board without a row, so there is never a win to take.
+            var (everyFourth, moves) = (new Opponent(1, Level.Easy, 0.25, new PlayerSetup(6, 1, 1)), WinTests.FullBoardMoves());
+            var slips = Enumerable.Range(0, 40).Select(stones => TestGame.Play(moves.Take(stones).ToArray()))
+                .Count(state => $"{everyFourth.Choose(state, seed)}" != $"{new Bot(seed, Level.Easy).Choose(state)}");
+            Assert.That(slips, Is.InRange(1, 25), "about ten of forty");
         }
 
         [Test]

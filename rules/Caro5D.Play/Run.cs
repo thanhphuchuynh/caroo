@@ -76,6 +76,7 @@ namespace Caro5D.Play
         }
     }
 
+    /// <summary>Where a run stands: in a game, in the shop after a win, over after a loss or when it was given up, or cleared.</summary>
     public enum RunPhase { Game, Shop, Over, Cleared }
 
     /// <summary>
@@ -250,6 +251,7 @@ namespace Caro5D.Play
             return next;
         }
 
+        /// <summary>Pays for the item at this place and holds it from now on. The place stays empty.</summary>
         public Run Buy(int offer)
         {
             Need(RunPhase.Shop);
@@ -294,7 +296,7 @@ namespace Caro5D.Play
             next.Phase = RunPhase.Game;
             next.offers = NoOffers;
             next.rerolls = 0;
-            if (Holds(Item.PiggyBank)) next.Coins += Math.Min(Coins / CoinsForOne, MostFromPiggyBank);
+            if (Holds(Item.PiggyBank)) next.Coins = checked(Coins + Math.Min(Coins / CoinsForOne, MostFromPiggyBank));
             return next;
         }
 

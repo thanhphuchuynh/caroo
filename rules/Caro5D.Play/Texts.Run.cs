@@ -77,13 +77,13 @@ namespace Caro5D.Play
             else if (opponent.Slips >= 0.08) parts.Add(Say("slips now and then", "thỉnh thoảng đi hớ"));
             else if (opponent.Slips > 0) parts.Add(Say("rarely slips", "hiếm khi đi hớ"));
 
-            var (energy, cards) = (opponent.Hand.Energy, (opponent.Hand.ExpandCards, opponent.Hand.RotateCards));
+            var (energy, cards) = (opponent.Hand.Energy, (Expand: opponent.Hand.ExpandCards, Rotate: opponent.Hand.RotateCards));
             if (energy != 6) parts.Add(Say($"{energy} energy", $"{energy} năng lượng"));
             // That twist says all there is to say about cards.
             if (opponent.Twist == Twist.NobodyHasCards) parts.Add(Say("no cards for anybody", "không ai có thẻ"));
             else if (cards == (0, 0)) parts.Add(Say("no cards", "không có thẻ"));
             else if (cards == (2, 2)) parts.Add(Say("two of each card", "mỗi thẻ hai lá"));
-            else if (cards != (1, 1)) parts.Add($"{cards.ExpandCards} {Expand}, {cards.RotateCards} {Rotate}");
+            else if (cards != (1, 1)) parts.Add($"{cards.Expand} {Expand}, {cards.Rotate} {Rotate}");
             if (opponent.Twist == Twist.YouMoveSecond) parts.Add(Say("you move second", "bạn đi sau"));
             return string.Join(" · ", parts);
         }
