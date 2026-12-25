@@ -75,6 +75,8 @@ check points-vietnamese -points -vietnamese -size 900x640 &
 check run -run &
 check run-animated -run -animate &
 check run-vietnamese -run -vietnamese -size 900x640 &
+check help -help &
+check help-animated -help -animate &
 check hits -open "$games/cards.txt" -hits &
 check cancel -open "$games/cards.txt" -moves 10 -cancel "0 10 1 -1 expand" &
 wait

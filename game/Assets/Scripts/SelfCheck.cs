@@ -130,6 +130,7 @@ namespace Caro5D.Game
             if (Has("-puzzles")) yield return SolvePuzzles(app);
             if (Has("-points")) yield return Points(app);
             if (Has("-run")) yield return PlayARun(app);
+            if (Has("-help")) yield return HelpInARun(app);
             if (Argument("-cancel") is string cancelled) yield return CancelPreview(app, Move.Parse(cancelled));
 
             // For pictures: a puzzle at its start, or the list of them.
@@ -151,7 +152,7 @@ namespace Caro5D.Game
                 app.Session.ChooseCard(move.Card);
                 if (app.Session.Pending == null || app.Session.Message != "") Debug.LogError($"cannot preview {preview}: {app.Session.Message}");
             }
-            if (Argument("-puzzle") != null || Has("-puzzle-list") || Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds") || Has("-win-drawn") || Has("-puzzles") || Has("-points") || Has("-run"))
+            if (Argument("-puzzle") != null || Has("-puzzle-list") || Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds") || Has("-win-drawn") || Has("-puzzles") || Has("-points") || Has("-run") || Has("-help"))
             {
                 app.View.Finish();
                 if (Argument("-shot") is string picture) yield return Shoot(picture);
@@ -1020,6 +1021,73 @@ namespace Caro5D.Game
             if (IsShown(root.Q("run-end")) || !IsShown(root.Q("start")) || Caption("run") != Texts.Run || IsShown(root.Q("give-up")))
                 Debug.LogError($"after the end of a run the start screen says \"{Caption("run")}\"");
             if (Caption("run-records") != string.Join(" · ", Texts.BestRun(score), Texts.Furthest(3))) Debug.LogError($"the records on the start screen say \"{Caption("run-records")}\"");
+        }
+
+        /// <summary>
+        /// The Eraser in a run: once in a game it takes back the last turn that the computer answered, also the one that
+        /// lost the game, and closing the app does not bring it back.
+        /// </summary>
+        IEnumerator HelpInARun(App app)
+        {
+            var root = app.Rig.Surface.panel.visualTree;
+            bool IsReady(Item item) => root.Q($"item-{item}") is VisualElement chip && IsShown(chip) && chip.ClassListContains("on");
+            IEnumerator Stone(Move move)
+            {
+                yield return Play(app, move);
+                yield return WaitUntil(() => !app.IsBusy && (!app.Session.IsComputersTurn || app.Session.State.Result != GameResult.InProgress), "the computer");
+                yield return null;
+                yield return null;
+            }
+            IEnumerator Lose()
+            {
+                for (var stone = 0; stone < 40 && app.Session.State.Result == GameResult.InProgress; stone++) yield return Stone(FarAway(app.Session.State));
+                yield return WaitUntil(() => app.IsResultShown, "the row that won");
+                yield return null;
+                yield return null;
+            }
+
+            // A run that has the two things that help, bought in its first shop like any others.
+            var run = Caro5D.Play.Run.Start(1, new[] { Item.Eraser, Item.Magnifier, Item.Battery }).AfterGame(GameResult.XWins, 5000);
+            foreach (var item in new[] { Item.Eraser, Item.Magnifier }) run = run.Buy(run.Offers.ToList().IndexOf(item));
+            app.Think = (seed, level, state) => InARow(state);
+            app.ContinueWith(run.LeaveShop());
+            if (!app.IsRunGame || app.Hud.IsCovering || !IsShown(root.Q("item-Eraser")) || !IsShown(root.Q("item-Magnifier")))
+            {
+                Debug.LogError("the game of a run with two things does not show them on the label of the player");
+                yield break;
+            }
+
+            // Nothing to take back before the computer has answered a turn.
+            if (IsReady(Item.Eraser)) Debug.LogError("the Eraser is ready before any turn was answered");
+            yield return Click(app, "item-Eraser");
+            if (!app.Hud.Message.Contains(Texts.About(Item.Eraser))) Debug.LogError($"an Eraser that cannot be used says \"{app.Hud.Message}\"");
+            foreach (var _ in new[] { 0, 1 }) yield return Stone(FarAway(app.Session.State));
+            if (!IsReady(Item.Eraser) || !app.Session.CanErase) Debug.LogError("the Eraser is not ready after the computer answered");
+
+            // The game is lost. The Eraser is offered next to the end of the run, and takes the last turn back.
+            yield return Lose();
+            var lost = app.Session.State;
+            if (lost.WinningLine?.Side != Side.O || !IsShown(root.Q("eraser")) || !IsShown(root.Q("end-run")) || app.Run!.Phase != RunPhase.Game)
+                Debug.LogError($"after a lost game with the Eraser: {lost.WinningLine?.Side} won, eraser {IsShown(root.Q("eraser"))}, end-run {IsShown(root.Q("end-run"))}");
+            yield return Click(app, "eraser");
+            var back = app.Session.State;
+            if (back.Result != GameResult.InProgress || back.ToMove != Side.X || back.History.Count >= lost.History.Count - 2
+                || !back.History.Select(m => m.ToString()).SequenceEqual(lost.History.Take(back.History.Count).Select(m => m.ToString())))
+                Debug.LogError($"after the Eraser the game has {back.History.Count} stones of {lost.History.Count}, and {back.ToMove} is to move");
+            if (!app.Hud.Message.Contains(Texts.Erased) || IsShown(root.Q("eraser")) || IsShown(root.Q("end-run")) || IsReady(Item.Eraser) || app.Session.CanErase)
+                Debug.LogError($"after the Eraser the note says \"{app.Hud.Message}\", and the Eraser is ready: {IsReady(Item.Eraser)}");
+
+            // Closing the app does not bring the Eraser back.
+            app.Reopen();
+            yield return null;
+            yield return Click(app, "run");
+            if (app.Session.State.History.Count != back.History.Count || app.Session.CanErase || IsReady(Item.Eraser))
+                Debug.LogError($"after closing the app the game has {app.Session.State.History.Count} stones, and the Eraser is ready: {app.Session.CanErase}");
+
+            // Lost again: now there is only the end of the run.
+            yield return Lose();
+            if (app.Session.State.WinningLine?.Side != Side.O || IsShown(root.Q("eraser")) || !IsShown(root.Q("end-run")))
+                Debug.LogError($"lost a second time: eraser {IsShown(root.Q("eraser"))}, end-run {IsShown(root.Q("end-run"))}");
         }
 
         static IEnumerable<Move> Ordinary(GameState state) =>

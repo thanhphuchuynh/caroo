@@ -12,6 +12,9 @@ namespace Caro5D.Play
         /// <summary>On the strip of a game of the run that was won.</summary>
         public static string Earned(int points) => $"+{Coins(points)}";
 
+        /// <summary>After a game of the run that was lost, for somebody who has the Eraser.</summary>
+        public static string UseEraser => Say("Take the last turn back", "Xóa lượt vừa đi");
+
         /// <summary>The second press of Drop, which gives nothing back.</summary>
         public static string DropSure => Say("Drop for good?", "Bỏ luôn?");
 

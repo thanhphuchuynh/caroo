@@ -172,6 +172,14 @@ namespace Caro5D.Game
             Refresh();
         }
 
+        /// <summary>For a check: goes on with this run, as if it had been played up to here.</summary>
+        public void ContinueWith(Run run)
+        {
+            Run = run;
+            KeepRun();
+            StartRun();
+        }
+
         /// <summary>From the start screen: goes on with the run where it was, or begins a new one.</summary>
         public void StartRun()
         {
@@ -790,6 +798,38 @@ namespace Caro5D.Game
 
         /// <summary>True while something moves, or is going to happen by itself.</summary>
         public bool IsBusy => planned != null || (!IsStill && (View.IsMoving || Rig.IsGliding));
+
+        /// <summary>
+        /// The Eraser of a run: the last turn that the computer answered comes back, with the answer, also when that answer
+        /// won the game. Once in a game.
+        /// </summary>
+        public void Erase()
+        {
+            if (!Session.CanErase) return;
+            LightOff();
+            View.Finish();
+            planned = null;
+            Session.Erase();
+            Speaker.Play(Sound.Erase);
+            notice = Texts.Erased;
+            ForgetLooks();
+            var fresh = Look();
+            FollowTheRun();
+            MeasureNotes();
+            Refresh();
+            Pay(fresh);
+            Rig.Glide(LookAgain);
+        }
+
+        /// <summary>From a thing on the label of the player: uses it when that is possible now, and else says what it does.</summary>
+        public void Use(Item item)
+        {
+            if (item == Item.Eraser && Session.CanErase) Erase();
+            else Say($"{Texts.NameOf(item)}: {Texts.About(item)}");
+        }
+
+        /// <summary>True while pressing this thing on the label does something.</summary>
+        public bool CanUse(Item item) => item == Item.Eraser && Session.CanErase;
 
         /// <summary>Shows a note until the next thing happens.</summary>
         public void Say(string text)

@@ -121,10 +121,12 @@ namespace Caro5D.Game
                     items.Clear();
                     foreach (var item in isPaid && faced != null ? faced.Items : new Item[0])
                     {
-                        var chip = Button(items, $"item-{item}", "", () => app.Say($"{Texts.NameOf(item)}: {Texts.About(item)}"), "chip");
+                        var chip = Button(items, $"item-{item}", "", () => app.Use(item), "chip");
                         chip.Add(Drawings.Of(item, "chip-picture"));
                     }
                 }
+                // A thing that can be used right now is marked.
+                foreach (var item in faced != null ? faced.Items : new Item[0]) items.Q($"item-{item}")?.EnableInClassList("on", app.CanUse(item));
 
                 var state = session.State;
                 var setup = side == Side.X ? state.Setup.X : state.Setup.O;
@@ -161,7 +163,7 @@ namespace Caro5D.Game
         readonly VisualElement pops;
         int popped;
         readonly VisualElement results;
-        readonly Button playAgain, tryNext, backToSlip, hint, retry, nextPuzzle, toShop, endRun;
+        readonly Button playAgain, tryNext, backToSlip, hint, retry, nextPuzzle, toShop, endRun, eraser;
         readonly Button run, giveUp, reroll;
         readonly Label runRecords, shopTitle, shopOpponent, shopCoins, yours, shopFull, endTitle, endScore, endFurthest, endCleared;
         readonly VisualElement shop, offers, held, runEnd, newItems;
@@ -220,6 +222,8 @@ namespace Caro5D.Game
             retry = Button(results, "retry", Texts.Retry, app.RetryPuzzle, "main");
             nextPuzzle = Button(results, "next-puzzle", Texts.NextPuzzle, app.NextPuzzle, "main");
             toShop = Key(Button(results, "to-shop", Texts.ToTheShop, app.GoOnWithRun, "main"), "Enter");
+            eraser = Button(results, "eraser", Texts.UseEraser, app.Erase);
+            eraser.Insert(0, Drawings.Of(Item.Eraser, "chip-picture"));
             endRun = Button(results, "end-run", Texts.EndRun, app.EndRun, "main");
             again = Button(results, "again", Texts.NewGame, () => ShowStart(true));
             message = Text(middle, "", "message");
@@ -831,6 +835,8 @@ namespace Caro5D.Game
             toShop.Q<Label>().text = app.Run?.Phase == RunPhase.Cleared ? Texts.RunCleared : Texts.ToTheShop;
             Show(toShop, isWon);
             Show(endRun, inRun && isOver && state.WinningLine != null && !isWon);
+            // A lost game is not the end yet for somebody who has the Eraser.
+            Show(eraser, inRun && isOver && session.CanErase);
             Show(again, !inRun);
             playAgain.Q<Label>().text = lesson != null ? Texts.PlayFirstGame : Texts.PlayAgain;
             Show(playAgain, run == null && (!inRun || state.Result == GameResult.Draw));
