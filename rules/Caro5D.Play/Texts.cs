@@ -8,7 +8,7 @@ namespace Caro5D.Play
     public enum Language { English, Vietnamese }
 
     /// <summary>Everything the player reads, in both languages side by side.</summary>
-    public static class Texts
+    public static partial class Texts
     {
         /// <summary>English, until the player chooses something else.</summary>
         public static Language Language { get; set; } = Language.English;
