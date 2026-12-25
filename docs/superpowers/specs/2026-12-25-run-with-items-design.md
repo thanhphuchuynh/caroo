@@ -1,0 +1,199 @@
+# Caro 5D: a run with items. Design
+
+Date: 2026-12-25. Status: approved by you on 2026-12-25, all three steps of section 10.
+
+Adds to the [main design](2026-12-24-caro-5d-design.md) and builds on the branch `feat/worth-replaying` ([opponent, next game, sound](2026-12-25-hay-va-muon-choi-lai-design.md), [puzzles](2026-12-25-cau-do-design.md)). **[You chose]** marks what you decided in the conversation. Everything else is my proposal, and you can change it.
+
+## 1. Why
+
+The game gives one reward per game: a win or a loss after about five minutes (13 turns). Between the first stone and the last there is tension but nothing to enjoy, and nothing that a player keeps for the next game except a tally. You said it plainly: the addictive part, the dopamine, is missing.
+
+Balatro, which the project has pointed at from the start, rewards at three speeds: every hand (numbers go up), every round (a shop), every run (cleared or lost, something unlocked). This design gives Caro 5D the same three speeds without changing what a game is.
+
+## 2. Goals
+
+1. **Seconds:** during a game against the computer, good moves pay points that are seen and heard, several times per game.
+2. **Minutes:** between games the player spends those points on items that change the next games.
+3. **Half an hour:** a run of eight opponents has an end, cleared or lost, and leaves something behind: a record, and items unlocked for later runs.
+4. The points push the player towards what is special about this game: rows across two boards, going back in time, cards.
+
+**Not doing:** changing the rule that five in a row wins. Items that change which rows count ("4+1 counts", "inherited stones count across boards"). Online play, leaderboards, Steam achievements. Characters and story. Sound recordings.
+
+**Must not happen:**
+- A run decided by which items the shop happened to offer. It must be possible to clear a run with any items, and no item may make it automatic.
+- Points for stalling. A player must never earn more by not finishing a game.
+- The computer holding something the player cannot see.
+- A newcomer losing the first game of a run most of the time.
+- A shop that takes longer than a game.
+
+## 3. Approaches
+
+| Approach | What it gives | What it costs |
+|---|---|---|
+| **A. A run with items [You chose]** | reward at all three speeds; keeps the game that measures well (13 turns, no draws, three levels of computer) | a real project; items that bend rules need rule work one by one |
+| B. Rows score points and the game goes on | closest to a hand of Balatro, a big number every 30 seconds | replaces the core: the computer, the search for forced wins and the 12 puzzles all assume that a row ends the game; nobody knows whether it plays well |
+| C. Feedback only: callouts, a score after each game | about a day of work, better feel | no new reason to come back |
+
+Inside A, what points are for:
+
+| | What it gives | What it costs |
+|---|---|---|
+| **Coins for a shop [You chose]** | items that raise points pay for stronger items, which is where builds come from | prices and a second kind of item to balance |
+| Score only, one free item after each win | simple | items that raise points hardly matter |
+
+## 4. Points in a game
+
+Points appear in every game against the computer. In free play they add up to a score for that game. In a run they are coins.
+
+They are worked out when a turn of the player ends, from the game before and after that turn:
+
+| What the player did | Points | Limit |
+|---|---|---|
+| Stopped a row of the computer that it could have finished next turn | +5 | 3 per turn |
+| Made a row that can be finished next turn (what the app marks as a near win) | +10 | 2 per turn; each row once per game |
+| Made a double threat: ordinary stones cannot stop every row | +50 | once per turn |
+| Went back in time | +30 | per jump |
+| Played a card | +20 | per card |
+| Won with a row on one board | +100 | |
+| Won with a row across two boards | +250 | |
+| Won fast | +10 for every turn under 12 | |
+
+- A lost game pays nothing.
+- "Each row once per game" and the limits per turn are what keeps stalling from paying.
+- The numbers are a starting point. The lab tunes them (section 9).
+- **What the player sees:** each payment pops next to the strip that says whose turn it is, for example `+10 Threat`, `+50 Double threat`, `+30 Back in time`, with a tick that rises in pitch when several come together. The player's label shows the total.
+- **Taking a stone back** takes its points back: the score is always what the game on the table is worth.
+- **Free play:** the result strip adds the score and the best score against that level, for example `Score 340 · best 520`. A practice game shows its score but does not set a best.
+- No points in the lesson, in puzzles, or between two people.
+
+## 5. The run
+
+```
+RUN · opponent 3 of 8                                   coins 240
+
+ 1 ✓      2 ✓      3        4 BOSS    5       6       7       8 BOSS
+ Easy     Easy     Normal   Normal    Normal  Hard    Hard    Hard
+ slips    slips    3 energy you move          no              9 energy,
+ a lot    a little no cards second            cards           two of each card
+```
+
+- **Eight opponents**, harder each time, with a boss at 4 and at 8. Each is a level of the computer, the hand it gets, and at most one twist. Everything about the opponent is shown before the game.
+- Opponents 1 and 2 are the easy level with slips: every fourth, then every tenth stone is a random one. Without that, a newcomer modelled by the easy level would lose the first game 4 times out of 10.
+- The player's hand is the usual one (6 energy, one Expand, one Rotate; no cards against opponent 1) plus what the items add.
+- **Win:** the points of that game become coins, and the shop opens.
+- **Lose once: the run is over.** The run's score is every coin earned in it.
+- **Taking back** works only inside the turn that goes on, as between two people. Otherwise no game of a run could be lost.
+- **Saved** after every game and every purchase, so a run survives closing the app. A game that was going on when the app closed starts again.
+- The tally of free play does not count games of a run.
+
+## 6. The shop
+
+```
+SHOP · before opponent 4 (BOSS: you move second)          coins 240
+
+ ┌ Battery ────────┐  ┌ Highlighter ────┐  ┌ Hourglass ──────┐
+ │ +2 energy in    │  │ Rows across two │  │ Going back costs│
+ │ every game      │  │ boards pay x2   │  │ 1 energy, always│
+ │        250 coins│  │        200 coins│  │        400 coins│
+ └─────────────────┘  └─────────────────┘  └─────────────────┘
+
+ Yours (2 of 5):  [Tape]  [Time card]          [ Other three: 50 ]
+
+                        [ Next opponent ]
+```
+
+- Three items, drawn from the unlocked ones the player does not hold. The player buys any number they can afford. Coins that are left carry over.
+- "Other three" costs 50 coins, and 50 more each time in the same shop.
+- **Five items at most.** With five, buying means dropping one, without getting coins back. That is what makes the choice a choice.
+- What the shop offers comes from a seed saved with the run, so closing the app does not give other items.
+
+## 7. Items
+
+Sixteen to begin with, in the language of the desk: things from a pencil case. Eight are there from the first run; the other eight are unlocked (section 8).
+
+| Item | What it does | Kind |
+|---|---|---|
+| Battery | +2 energy in every game | hand |
+| Tape | one more Expand card | hand |
+| Compass | one more Rotate card | hand |
+| Old photo | the opponent starts with 2 energy less | hand |
+| Highlighter | rows across two boards pay double, as threats and as wins | points |
+| Time card | +40 for every time you go back | points |
+| Red pen | a double threat pays +100 | points |
+| Stopwatch | the bonus for a fast win counts three times | points |
+| Clean sheet | +60 for a win without playing a card | points |
+| Piggy bank | when a game starts, +1 coin for every 10 you hold, at most +30 | points |
+| Sticker | the first item of every shop costs half | points |
+| Eraser | once per game, take back your last turn after the computer has answered | help |
+| Magnifier | once per game, a hint: a stone that wins by force, or else one that holds | help |
+| Hourglass | going back costs you 1 energy, however far | rule |
+| Big sheet | games start on boards of 9 by 9, for both sides | rule |
+| Third notebook | games start with three timelines, for both sides | rule |
+
+- "Hand" and "points" items need no change to the rules. "Help" items reuse the hint and the take-back that exist. "Rule" items need the small rule changes of section 10.
+- The first eight: Battery, Tape, Compass, Highlighter, Time card, Red pen, Stopwatch, Eraser.
+- Prices between 150 and 450 coins. A game pays roughly 250 to 450, so a win buys about one item, and items that raise points buy more later. The lab sets the prices.
+
+## 8. What stays after a run
+
+```
+RUN OVER at opponent 5                    RUN CLEARED
+score 1,180 · best 1,640                  score 2,310 · new best
+furthest: opponent 6                      runs cleared: 1
+New item for later runs: Hourglass        New item for later runs: Third notebook
+
+        [ New run ]                               [ New run ]
+```
+
+- Records: best score, furthest opponent, runs cleared.
+- Items are unlocked by getting somewhere for the first time, two each: reaching opponent 4, beating the boss at 4, reaching opponent 8, clearing a run.
+- The start screen shows a run that is going on: `Continue run · opponent 3 of 8 · 240 coins`. "Run" is the main button there. Free play, puzzles and the lesson stay where they are.
+
+## 9. Balance, before a person plays
+
+A new lab command lets the computer play whole runs: `run <runs> <level of the player>`. The player buys the first item it can afford. It prints how far the runs get, how often a run is cleared, coins per game, and which items were bought. Help items do nothing for it.
+
+The ladder, the points and the prices are tuned until:
+
+| The player is modelled by | Target |
+|---|---|
+| the easy level | beats opponent 1 at least 75% of the time, opponent 2 at least 60% |
+| the normal level | reaches opponent 5 in at least half of its runs; clears 10 to 30% |
+| the hard level | clears 40 to 70% |
+| any level | no item is bought in fewer than 3% or more than 40% of shops where it was offered and affordable |
+
+These are stand-ins. No person has played yet, and the first playtest sets the real numbers.
+
+## 10. How it is built
+
+- **Everything that decides is in `Caro5D.Play`**, pure C# with NUnit tests: the points of a game (worked out from the game itself, so taking back needs no special case), the run (opponents, coins, items, shop, what is unlocked, its saved text), and the advice for the Magnifier. Unity draws, plays sounds and stores text.
+- **Rules, small and exact** (`Caro5D.Rules`):
+  - A player may hold up to 3 Expand and 3 Rotate cards (now 1 each).
+  - A player may have "going back always costs 1". The cost is asked in one place, `GameState.JumpCost`; `Threats.Past` works it out a second time today and will ask there instead.
+  - A game may start with boards of 9 by 9, and with 3 timelines.
+  - A board cannot grow beyond 11 by 11. With more Expand cards and larger boards this can now be tried, so it becomes a move that is not allowed, with its own text.
+  - A saved game writes these, and old saved games still read.
+- **The app:** the run's strip, coins and items by the player's label, the pops, the shop page, the page for the end of a run, the button on the start screen. All in the paper look that exists. New sounds from the code that makes the others: a coin, a purchase.
+- **Three steps, each one playable**, in this order: (1) points and pops in every game against the computer; (2) the run with its shop, the ladder, the eleven items that need no rule change, saving, and the lab command; (3) the three rule items, the two help items, the twists of the bosses that need them, and the unlocks.
+
+## 11. Checks
+
+- Points: every line of the table in section 4 has a test with a game that pays it and one that does not; the limits; a stone taken back; a lost game pays nothing.
+- The run: a run played to its end by a script, cleared and lost; coins and purchases; five items and dropping one; the same shop after closing and opening; what is unlocked.
+- Rules: each change of section 10 with its own tests, and whole games of the computer with every item, so that the search and the hints agree with the rules.
+- In the app, with the simulated mouse: a run from the start screen through two games and a shop; closing in a shop and continuing; losing; the pops and their sounds; both languages; the small window.
+- The targets of section 9, measured with the lab command and written into this document.
+
+## 12. Left to whoever builds it
+
+The exact points and prices within the ranges given. How an item is drawn. Where the pops sit and how long they stay. The names of the opponents, if any. How the saved run looks as text.
+
+## 13. My calls, for you to check
+
+- Losing once ends the run.
+- Points also show in free play, as a score per game.
+- Five items at most, and dropping one gives nothing back.
+- Opponents 1 and 2 make mistakes on purpose.
+- Items are things from a pencil case.
+- "Big sheet" and "Third notebook" change the game for both sides.
+- The three steps of section 10, in that order.
