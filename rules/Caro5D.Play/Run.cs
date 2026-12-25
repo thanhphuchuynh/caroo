@@ -264,8 +264,8 @@ namespace Caro5D.Play
         }
 
         /// <summary>
-        /// Makes room for another item. Nothing comes back for it, and it does not lie in this shop at once: that would be a
-        /// way to swap an item for its price.
+        /// Makes room for another item. Nothing comes back for it: that is what makes five items a choice. The three in the
+        /// shop stay as they are, and the dropped item can come back with "other three" or in a later shop.
         /// </summary>
         public Run Drop(Item item)
         {
