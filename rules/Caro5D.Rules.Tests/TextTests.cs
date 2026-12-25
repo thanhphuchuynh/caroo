@@ -32,6 +32,14 @@ namespace Caro5D.Rules.Tests
             Assert.That(Texts.Rules.Split("\n\n"), Has.Length.EqualTo(9));
         }
 
+        /// <summary>Every game that the start screen offers begins with two timelines, the first one too.</summary>
+        [Test]
+        public void TheRules_SayHowAGameBegins()
+        {
+            Assert.That(Texts.Rules, Does.Contain("A game begins with two timelines, so you play two boards from the first turn on."));
+            Assert.That(Texts.Rules, Does.Not.Contain("only one"));
+        }
+
         static void IsEnglish(string text)
         {
             Assert.That(text, Is.Not.Empty);

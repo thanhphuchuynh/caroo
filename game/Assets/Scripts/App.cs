@@ -166,6 +166,7 @@ namespace Caro5D.Game
         /// <summary>True from the stone that won until the strip says so.</summary>
         bool isWinToCome;
 
+        /// <summary>One for each cell of a row of five. A longer row, made by filling a gap, ends on the highest one.</summary>
         static readonly Sound[] notes = { Sound.Note1, Sound.Note2, Sound.Note3, Sound.Note4, Sound.Note5 };
 
         /// <summary>False between the stone that wins and the last cell of its row: first the row is drawn, then the strip says who won.</summary>
@@ -178,7 +179,7 @@ namespace Caro5D.Game
             if (cells == cellsHeard) return;
             // A slow frame can bring two cells at once. Their notes still come one after the other.
             if (!IsStill)
-                for (var cell = cellsHeard; cell < cells; cell++) Speaker.Play(notes[cell], (cell - cellsHeard) * .07f);
+                for (var cell = cellsHeard; cell < cells; cell++) Speaker.Play(notes[Math.Min(cell, notes.Length - 1)], (cell - cellsHeard) * .07f);
             cellsHeard = cells;
             if (!View.IsWinDrawn || !isWinToCome) return;
             isWinToCome = false;
@@ -237,6 +238,8 @@ namespace Caro5D.Game
             var lens = new GameObject("Camera").AddComponent<Camera>();
             lens.clearFlags = CameraClearFlags.SolidColor;
             lens.backgroundColor = Palette.Desk;
+            // Without a listener no sound of any source is heard.
+            lens.gameObject.AddComponent<AudioListener>();
 
             var settings = ScriptableObject.CreateInstance<PanelSettings>();
             settings.themeStyleSheet = Resources.Load<ThemeStyleSheet>("Theme");
@@ -376,8 +379,11 @@ namespace Caro5D.Game
             Rig.Glide(LookAgain);
         }
 
-        /// <summary>True while a turn that would have held can be shown, or the next stone of a puzzle.</summary>
-        public bool CanHint => Puzzle != null ? !IsJudging && !Session.IsComputersTurn && Session.State.Result == GameResult.InProgress
+        /// <summary>
+        /// True while a turn that would have held can be shown, or the next stone of a puzzle. A puzzle that went wrong has a
+        /// hint too, whoever is to move: it starts again and shows the first stone.
+        /// </summary>
+        public bool CanHint => Puzzle != null ? Verdict == PuzzleState.Refuted || (Verdict == PuzzleState.Solving && !Session.IsComputersTurn)
             : isAtSlip && Slip != null && Slip.Better.Count > 0;
 
         /// <summary>
@@ -391,13 +397,19 @@ namespace Caro5D.Game
             else
             {
                 if (Puzzle.State == PuzzleState.Refuted) RetryPuzzle();
+                // A stone of this turn after which no win is left comes back first, or there would be nothing to point at.
+                else if (Puzzle.BackToAWin())
+                {
+                    View.Finish();
+                    Speaker.Play(Sound.Erase);
+                }
                 var move = Puzzle.HintMove;
                 hinted = Puzzle.Hint();
                 notice = move != null && move.Card != Card.None ? Texts.HintWith(move.Card) : "";
             }
             MeasureNotes();
             Refresh();
-            LookAt(hinted.Select(h => (h.Timeline, h.Board)).Distinct().ToList(), 0, true);
+            if (hinted.Count > 0) LookAt(hinted.Select(h => (h.Timeline, h.Board)).Distinct().ToList(), 0, true);
         }
 
         /// <summary>The level to try next: after three wins in a row that counted, when there is a harder one.</summary>
