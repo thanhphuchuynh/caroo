@@ -203,15 +203,15 @@ namespace Caro5D.Rules.Tests
                 return Straight(run, state, seed);
             }
 
-            // The fifth stone in the row is the seventeenth of the game.
-            var played = Runs.Play(0, All, null, Counting, Hopeless, mostStones: 16);
+            // The first game has one board, so the fifth stone in the row is the ninth of the game.
+            var played = Runs.Play(0, All, null, Counting, Hopeless, mostStones: 8);
             Assert.That((played.End.Phase, played.End.Stage, played.End.Score), Is.EqualTo((RunPhase.Over, 0, 0)));
             Assert.That(firstSeeds, Has.Count.EqualTo(6), "the game, and five more");
             Assert.That(firstSeeds, Is.Unique, "each with other seeds");
             Assert.That(played.Held, Has.Count.EqualTo(1), "it is one opponent all the time");
             Assert.That(played.Paid, Is.Empty);
 
-            Assert.That(Runs.Play(0, All, null, Straight, Hopeless, mostStones: 17).End.Stage, Is.GreaterThan(0), "with room for that stone the game is won");
+            Assert.That(Runs.Play(0, All, null, Straight, Hopeless, mostStones: 9).End.Stage, Is.GreaterThan(0), "with room for that stone the game is won");
         }
 
         [Test]

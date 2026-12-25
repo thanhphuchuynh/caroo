@@ -188,7 +188,7 @@ The final ladder. The prices of section 7 did not have to change.
 
 | # | Level | Stones that are slips | Holds | |
 |---|---|---|---|---|
-| 1 | Easy | 30% | 6 energy | nobody has cards |
+| 1 | Easy | 30% | 6 energy | one board, nobody has cards |
 | 2 | Easy | 10% | the usual hand | |
 | 3 | Normal | 30% | 3 energy, no cards | |
 | 4 | Normal | 25% | the usual hand | boss, you move second |
@@ -261,6 +261,7 @@ Everything of sections 4 to 8 is built, in all three steps. Where the result dif
 - **The start screen and the end of a run** say what unlocks the next two items ("Reach opponent 4 for two new items"). Not in the design; it gives the next run a reason.
 - **A hand with two or three cards of a kind** counts them down on its button ("Expand x2").
 - **The shop is left with its button only.** Enter leads into it, and pressed twice it would leave it again unseen.
+- **The first game of a run has one board.** The second one comes with opponent 2, and a note says why both are played: "Two boards from now on, play both every turn. A row can cross them: 3 stones on one, the next 2 on the other." It is shown until a run has got past that opponent. Asked for on 2026-12-25, after "why do I have to play two boards at once?". Measured with 300 runs of the easy level and the first eight items: it beats opponent 1 in 86% of the games and opponent 2 in 67%, a win of the first game pays 205 coins on average instead of 269, and 95% of all shops have something the player can afford. Two bots without slips drew 2 of 100 such games.
 - **Taking something back never pops anything.** The points change on the label.
 - **A drawn game** of a run is played again.
 - **The rules page** has a paragraph on points and one on runs.

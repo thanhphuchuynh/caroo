@@ -77,6 +77,7 @@ namespace Caro5D.Play
             else if (opponent.Slips >= 0.08) parts.Add(Say("slips now and then", "thỉnh thoảng đi hớ"));
             else if (opponent.Slips > 0) parts.Add(Say("rarely slips", "hiếm khi đi hớ"));
 
+            if (opponent.Timelines == 1) parts.Add(Say("one board", "một bàn"));
             var (energy, cards) = (opponent.Hand.Energy, (Expand: opponent.Hand.ExpandCards, Rotate: opponent.Hand.RotateCards));
             if (energy != 6) parts.Add(Say($"{energy} energy", $"{energy} năng lượng"));
             // That twist says all there is to say about cards.

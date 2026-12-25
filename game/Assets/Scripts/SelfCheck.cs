@@ -916,10 +916,12 @@ namespace Caro5D.Game
                 yield return null;
             }
             Move On(int timeline, int x) => new Move(timeline, app.Session.State.Timelines.Single(t => t.Id == timeline).Latest.Number, new Cell(x, 0));
-            // Three stones on one timeline and two on the other: a row over both, against a computer that plays far away.
+            // Against a computer that plays far away: five in a row where there is one board. With two, three stones on one
+            // timeline and two on the other are a row over both.
             IEnumerator Win(int from = 0)
             {
-                var row = new[] { (0, -1), (1, 2), (0, 0), (1, 3), (0, 1) };
+                var row = app.Session.State.Timelines.Count == 1 ? new[] { (0, -2), (0, -1), (0, 0), (0, 1), (0, 2) }
+                    : new[] { (0, -1), (1, 2), (0, 0), (1, 3), (0, 1) };
                 for (var i = from; i < row.Length; i++) yield return Stone(On(row[i].Item1, row[i].Item2));
                 yield return WaitUntil(() => app.IsResultShown, "the row that won");
                 yield return null;
@@ -933,7 +935,7 @@ namespace Caro5D.Game
             if (Caption("run-goal") != Texts.NextItems(3)) Debug.LogError($"before any run the start screen says \"{Caption("run-goal")}\" about what comes next");
             yield return Click(app, "run");
             var run = app.Run;
-            if (run == null || run.Phase != RunPhase.Game || run.Stage != 0 || !app.Session.IsRun || app.Hud.IsCovering || app.Session.State.Setup.Timelines != 2
+            if (run == null || run.Phase != RunPhase.Game || run.Stage != 0 || !app.Session.IsRun || app.Hud.IsCovering || app.Session.State.Setup.Timelines != 1
                 || app.Session.State.Setup.X.ExpandCards != 0 || app.Session.Computer != Side.O)
             {
                 Debug.LogError($"the run did not begin with its first game: {run?.Phase} at {run?.Stage}");
@@ -943,10 +945,8 @@ namespace Caro5D.Game
                 Debug.LogError($"the label of the opponent says \"{TextOf("hand-O")}\"");
             if (Caption("score-X") != Texts.Coins(0)) Debug.LogError($"the label of the player says \"{Caption("score-X")}\"");
 
-            // A stone comes back before the computer answers, and not after.
-            yield return Stone(On(0, -1));
-            if (!root.Q("undo").enabledSelf) Debug.LogError("in a run a stone of the turn that goes on cannot be taken back");
-            yield return Stone(On(1, 2));
+            if (app.Hud.Message != "") Debug.LogError($"the first game of a run begins with the note \"{app.Hud.Message}\"");
+            foreach (var x in new[] { -2, -1 }) yield return Stone(On(0, x));
             if (root.Q("undo").enabledSelf) Debug.LogError("in a run a turn that the computer answered can be taken back");
 
             // The app is closed in the middle of the game. The run waits, and the game goes on where it was.
@@ -997,7 +997,18 @@ namespace Caro5D.Game
             run = app.Run!;
             if (IsShown(root.Q("shop")) || run.Phase != RunPhase.Game || run.Stage != 1 || app.Session.State.History.Count != 0 || !TextOf("hand-O").Contains(Texts.OpponentOf(run)))
                 Debug.LogError($"after the shop: {run.Phase} at {run.Stage}, \"{TextOf("hand-O")}\"");
-            yield return Win();
+
+            // The second board is new, and a note says why both have to be played.
+            if (app.Session.State.Timelines.Count != 2 || app.Hud.Message != Texts.SecondBoard) Debug.LogError($"the second game has {app.Session.State.Timelines.Count} boards and says \"{app.Hud.Message}\"");
+            if (Argument("-stop") == "second") yield break;
+
+            // A stone comes back before the computer answers, and not after.
+            yield return Stone(On(0, -1));
+            if (!root.Q("undo").enabledSelf) Debug.LogError("in a run a stone of the turn that goes on cannot be taken back");
+            if (app.Hud.Message != "") Debug.LogError($"after a stone the note is still there: \"{app.Hud.Message}\"");
+            yield return Stone(On(1, 2));
+            if (root.Q("undo").enabledSelf) Debug.LogError("in a run a turn that the computer answered can be taken back");
+            yield return Win(2);
             yield return Click(app, "to-shop");
             run = app.Run!;
 
@@ -1078,7 +1089,11 @@ namespace Caro5D.Game
             yield return Click(app, "close-run-end");
             if (IsShown(root.Q("run-end")) || !IsShown(root.Q("start")) || Caption("run") != Texts.Run || IsShown(root.Q("give-up")))
                 Debug.LogError($"after the end of a run the start screen says \"{Caption("run")}\"");
-            if (Caption("run-records") != string.Join(" · ", Texts.BestRun(score), Texts.Furthest(3))) Debug.LogError($"the records on the start screen say \"{Caption("run-records")}\"");
+            // Somebody who has been to the third opponent knows about two boards.
+            var known = Caption("run-records");
+            app.ContinueWith(Caro5D.Play.Run.Start(1, RunBook.New.Unlocked).AfterGame(GameResult.XWins, 100).LeaveShop());
+            if (app.Session.State.Timelines.Count != 2 || app.Hud.Message != "") Debug.LogError($"with the third opponent reached before, the second game says \"{app.Hud.Message}\"");
+            if (known != string.Join(" · ", Texts.BestRun(score), Texts.Furthest(3))) Debug.LogError($"the records on the start screen say \"{known}\"");
         }
 
         /// <summary>

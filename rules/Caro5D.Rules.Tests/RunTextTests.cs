@@ -43,7 +43,7 @@ namespace Caro5D.Rules.Tests
         /// <summary>The eight of the first ladder, and then all that an opponent could be besides.</summary>
         public static string[] OfOpponents() => new[]
         {
-            Opponent(Level.Easy, 0.30, 6, 0, 0, Twist.NobodyHasCards),
+            new Opponent(1, Level.Easy, 0.30, new PlayerSetup(6, 0, 0), Twist.NobodyHasCards, timelines: 1),
             Opponent(Level.Easy, 0.10, 6, 1, 1),
             Opponent(Level.Normal, 0, 3, 0, 0),
             Opponent(Level.Normal, 0, 6, 1, 1, Twist.YouMoveSecond),
@@ -155,7 +155,7 @@ namespace Caro5D.Rules.Tests
             RunTexts.EveryOpponentOfTheLadder_IsDescribed();
             Assert.That(RunTexts.OfOpponents(), Is.EqualTo(new[]
             {
-                "Easy · slips a lot · no cards for anybody",
+                "Easy · slips a lot · one board · no cards for anybody",
                 "Easy · slips now and then",
                 "Normal · 3 energy · no cards",
                 "Normal · you move second",
@@ -257,7 +257,7 @@ namespace Caro5D.Rules.Tests
             RunTexts.EveryOpponentOfTheLadder_IsDescribed();
             Assert.That(RunTexts.OfOpponents(), Is.EqualTo(new[]
             {
-                "Dễ · hay đi hớ · không ai có thẻ",
+                "Dễ · hay đi hớ · một bàn · không ai có thẻ",
                 "Dễ · thỉnh thoảng đi hớ",
                 "Thường · 3 năng lượng · không có thẻ",
                 "Thường · bạn đi sau",

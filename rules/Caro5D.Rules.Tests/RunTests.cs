@@ -728,6 +728,19 @@ namespace Caro5D.Rules.Tests
 
         const string UsualGame = "6,1,1 against 6,1,1, 2 timelines, radius 3";
 
+        /// <summary>
+        /// Two boards in every turn are a lot for somebody who has just begun. The first game has one, and the second board
+        /// comes with the second opponent. The Third notebook still means three.
+        /// </summary>
+        [Test]
+        public void TheFirstGame_HasOneBoard_AndTheSecondBoardComesWithTheSecondOpponent()
+        {
+            Assert.That(Run.Ladder.Select(o => o.Timelines), Is.EqualTo(new[] { 1, 2, 2, 2, 2, 2, 2, 2 }));
+            Assert.That(Enumerable.Range(0, 8).Select(stage => Holding(stage).Setup.Timelines), Is.EqualTo(new[] { 1, 2, 2, 2, 2, 2, 2, 2 }));
+            Assert.That(Enumerable.Range(0, 8).Select(stage => Holding(stage).BringsAnotherBoard), Is.EqualTo(new[] { false, true, false, false, false, false, false, false }));
+            Assert.That(Holding(0, Item.ThirdNotebook).Setup.Timelines, Is.EqualTo(3));
+        }
+
         /// <summary>An opponent that changes nothing about the game. The stage of a run that stands at it is one less than its number.</summary>
         static Opponent Usual => Run.Ladder.First(o => o.Twist == Twist.None && Held(o.Hand) == "6,1,1");
 
@@ -738,7 +751,7 @@ namespace Caro5D.Rules.Tests
             {
                 var run = Holding(opponent.Number - 1);
                 var player = opponent.Twist == Twist.NobodyHasCards ? "6,0,0" : "6,1,1";
-                Assert.That(Game(run), Is.EqualTo($"{player} against {Held(opponent.Hand)}, 2 timelines, radius 3"), $"opponent {opponent.Number}");
+                Assert.That(Game(run), Is.EqualTo($"{player} against {Held(opponent.Hand)}, {opponent.Timelines} timelines, radius 3"), $"opponent {opponent.Number}");
                 Assert.That(run.Player, Is.EqualTo(opponent.Twist == Twist.YouMoveSecond ? Side.O : Side.X), $"opponent {opponent.Number}");
             }
             Assert.That(Game(Holding(Usual.Number - 1)), Is.EqualTo(UsualGame));

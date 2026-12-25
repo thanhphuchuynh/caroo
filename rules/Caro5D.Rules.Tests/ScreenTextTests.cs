@@ -35,6 +35,10 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test]
+        public void TheSecondBoard_IsExplained() => Assert.That(Texts.SecondBoard,
+            Is.EqualTo("Two boards from now on, play both every turn. A row can cross them: 3 stones on one, the next 2 on the other."));
+
+        [Test]
         public void ABookWithEverything_HasNothingNext()
         {
             Assert.That(RunBook.New.NextMilestone, Is.EqualTo(3));
@@ -59,6 +63,10 @@ namespace Caro5D.Rules.Tests
 
         [Test]
         public void TheLabelOfThePlayer_SaysTheScore() => Assert.That(Texts.ScoreOf(120), Is.EqualTo("Điểm 120"));
+
+        [Test]
+        public void TheSecondBoard_IsExplained() => Assert.That(Texts.SecondBoard,
+            Is.EqualTo("Từ đây có hai bàn, mỗi lượt đánh cả hai. Một hàng có thể nối hai bàn: 3 quân bên này, 2 quân tiếp bên kia."));
 
         [TestCase(3, "Tới đối thủ 4 để mở hai món mới")]
         [TestCase(4, "Thắng trùm ở đối thủ 4 để mở hai món mới")]
