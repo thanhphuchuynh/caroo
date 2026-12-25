@@ -93,5 +93,144 @@ namespace Caro5D.Rules.Tests
             lost.Undo();
             Assert.That(lost.State, Is.SameAs(end));
         }
+
+        [Test]
+        public void TheEraser_TakesTheLastTurnBack_WithItsAnswer_Once()
+        {
+            var session = Run(TestGame.OneTimeline, Side.O, Item.Eraser);
+            Assert.That(session.CanErase, Is.False, "nothing was played");
+            Play(session, "0 0 0 0, 0 1 1 1");
+            var before = session.State;
+            Assert.That(session.CanErase, "the computer has answered");
+            Play(session, "0 2 1 0");
+            Assert.That(session.CanErase, Is.False, "the computer is to move");
+            Play(session, "0 3 2 2");
+            Assert.That(session.CanErase);
+
+            session.Erase();
+            Assert.That(session.State, Is.SameAs(before), "before the player's last turn");
+            Assert.That((session.CanErase, session.CanUndo, session.IsPractice), Is.EqualTo((false, false, false)));
+
+            Play(session, "0 2 2 0");
+            Assert.That(session.CanUndo, "a stone that was played since");
+            Play(session, "0 3 2 2");
+            Assert.That(session.CanErase, Is.False, "once per game");
+            var now = session.State;
+            session.Erase();
+            Assert.That(session.State, Is.SameAs(now));
+        }
+
+        [Test]
+        public void ATurnOfTwoStones_IsErasedWhole_AndTheStonesOfTheNextTurnWithIt()
+        {
+            var session = Run(TwoTimelines, Side.O, Item.Eraser);
+            Play(session, "0 0 0 0, 1 0 0 0, 0 1 1 1, 1 1 1 1");
+            var before = session.State;
+            Play(session, "0 2 1 0, 1 2 1 0, 0 3 2 2");
+            Assert.That(session.CanErase, Is.False, "the computer has one more board to play");
+            Play(session, "1 3 2 2");
+            Assert.That(session.CanErase);
+            Play(session, "1 4 -1 0");
+            Assert.That(session.CanErase, "in the middle of the next turn");
+
+            session.Erase();
+            Assert.That(session.State, Is.SameAs(before), "before the first of the two stones");
+            Assert.That(session.CanUndo, Is.False);
+        }
+
+        [Test]
+        public void TheEraser_AlsoTakesBackATurn_WhoseAnswerWonTheGame()
+        {
+            var moves = XWins.Split(',');
+            var session = Run(TestGame.OneTimeline, Side.X, Item.Eraser);
+            Play(session, string.Join(",", moves.Take(7)));
+            var before = session.State;
+            Play(session, string.Join(",", moves.Skip(7)));
+            Assert.That(session.State.Result, Is.EqualTo(GameResult.XWins));
+            Assert.That(session.CanErase);
+
+            session.Erase();
+            Assert.That(session.State, Is.SameAs(before));
+            Assert.That((session.State.Result, session.IsComputersTurn), Is.EqualTo((GameResult.InProgress, false)));
+            Play(session, "0 7 3 0");
+            Assert.That(session.CanUndo, "the game goes on");
+        }
+
+        [Test]
+        public void WithoutTheEraser_NothingIsEverErased()
+        {
+            var session = Run(TestGame.OneTimeline, Side.X, Item.Magnifier);
+            foreach (var move in XWins.Split(','))
+            {
+                Play(session, move);
+                Assert.That(session.CanErase, Is.False, move);
+            }
+            var end = session.State;
+            session.Erase();
+            Assert.That(session.State, Is.SameAs(end));
+        }
+
+        [Test]
+        public void OutsideARun_ThereIsNoEraser()
+        {
+            var session = new Session(GameState.Start(TestGame.OneTimeline), Side.O);
+            Play(session, "0 0 0 0, 0 1 1 1");
+            var now = session.State;
+            Assert.That(session.CanErase, Is.False);
+            session.Erase();
+            Assert.That(session.State, Is.SameAs(now));
+        }
+
+        [Test]
+        public void NothingIsErased_AfterThePlayerWon()
+        {
+            var session = Run(TestGame.OneTimeline, Side.O, Item.Eraser);
+            Play(session, XWins);
+            Assert.That(session.State.Result, Is.EqualTo(GameResult.XWins));
+            Assert.That(session.CanErase, Is.False);
+        }
+
+        [Test]
+        public void NothingIsErased_InAGameThatNobodyWon([Values] Side computer)
+        {
+            var session = Run(TestGame.OneTimeline, computer, Item.Eraser);
+            var moves = WinTests.FullBoardMoves();
+            Play(session, string.Join(",", moves.Take(moves.Length - 1)));
+            Assert.That(session.CanErase, Is.EqualTo(computer == Side.O), "before the last stone, when the player is to move");
+            Play(session, moves[moves.Length - 1]);
+            Assert.That(session.State.Result, Is.EqualTo(GameResult.Draw));
+            Assert.That(session.CanErase, Is.False);
+        }
+
+        [Test]
+        public void ThePlayerAsO_HasNothingToErase_BeforeTheFirstTurn()
+        {
+            var session = Run(TestGame.OneTimeline, Side.X, Item.Eraser);
+            Play(session, "0 0 0 0");
+            var before = session.State;
+            Assert.That(session.CanErase, Is.False, "the player has not had a turn");
+            Play(session, "0 1 1 1");
+            Assert.That(session.CanErase, Is.False, "the computer has not answered");
+            Play(session, "0 2 1 0");
+            Assert.That(session.CanErase);
+
+            session.Erase();
+            Assert.That(session.State, Is.SameAs(before));
+        }
+
+        [Test]
+        public void Erasing_ClosesAPreview()
+        {
+            var session = Run(TestGame.OneTimeline, Side.O, Item.Eraser);
+            Play(session, "0 0 0 0, 0 1 1 1, 0 2 1 0, 0 3 2 2");
+            session.Want(Card.Expand);
+            session.Click(new Spot(0, 4, new Cell(-1, 0)));
+            Assert.That(session.Pending, Is.Not.Null);
+            Assert.That(session.CanErase);
+
+            session.Erase();
+            Assert.That((session.Pending, session.Wants, session.Message), Is.EqualTo(((Pending?)null, Card.None, "")));
+            Assert.That(session.State.History, Has.Count.EqualTo(2));
+        }
     }
 }

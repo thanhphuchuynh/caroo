@@ -58,6 +58,11 @@ namespace Caro5D.Play
 
         readonly IReadOnlyCollection<Item>? items;
 
+        /// <summary>In a run: the game before the first stone of the player's last turn that the computer has answered.</summary>
+        GameState? answered;
+
+        bool erased;
+
         /// <param name="items">What the player holds in a game of a run, or null outside a run.</param>
         public Session(GameState start, Side? computer = null, IReadOnlyCollection<Item>? items = null) =>
             (State, Computer, this.items) = (start, computer, items);
@@ -81,6 +86,28 @@ namespace Caro5D.Play
             for (var i = before.History.Count; i < State.History.Count; i++)
                 IsPractice |= GameState.MoverOf(State.History[i].Board) == Computer;
             State = before;
+            Cancel();
+        }
+
+        bool Has(Item item) => items != null && items.Contains(item);
+
+        /// <summary>
+        /// True when the Eraser can be used: once per game, when the computer has answered a turn and the player is to move, or
+        /// when that answer has just won the game. Never after the player won, and never in a game that nobody won.
+        /// </summary>
+        public bool CanErase => !erased && answered != null && Has(Item.Eraser)
+            && (State.ToMove != null ? !IsComputersTurn : State.WinningLine is Line win && win.Side == Computer);
+
+        /// <summary>
+        /// The Eraser: back to the start of the player's last turn that the computer has answered. The answer is gone with it,
+        /// and so are the stones of a turn that was begun since.
+        /// </summary>
+        public void Erase()
+        {
+            if (!CanErase) return;
+            State = answered!;
+            taken.Clear();
+            erased = true;
             Cancel();
         }
 
@@ -194,7 +221,12 @@ namespace Caro5D.Play
         {
             Message = NotALine.At(after, new Step(State, after).Stone) is NotALine line ? Texts.Of(line) : "";
             if (Computer == null && taken.Count > 0 && taken.Peek().ToMove != State.ToMove) taken.Clear();
-            if (IsRun && IsComputersTurn) taken.Clear();
+            if (IsRun && IsComputersTurn && taken.Count > 0)
+            {
+                // The answer closes the player's turn: its stones stay, and only the Eraser goes back before the first of them.
+                answered = taken.Last();
+                taken.Clear();
+            }
             if (!IsComputersTurn) taken.Push(State);
             State = after;
             Pending = null;
