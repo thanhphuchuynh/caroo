@@ -272,7 +272,7 @@ Chạy bằng lệnh mới của Lab, `duel <số ván mỗi màu> <mức A> <m�
 Phần này là chuẩn để viết code. Nếu câu chữ ở trên gây hiểu khác, theo phần này.
 
 **Ô và bàn**
-- Ô là cặp số nguyên `(x, y)`, x tăng sang phải, y tăng xuống dưới, `|x| ≤ r` và `|y| ≤ r`. Bán kính `r` là 3, 4 hoặc 5, ứng với bàn 7x7, 9x9, 11x11.
+- Ô là cặp số nguyên `(x, y)`, x tăng sang phải, y tăng xuống dưới, `|x| ≤ r` và `|y| ≤ r`. Bán kính `r` là 3, 4 hoặc 5, ứng với bàn 7x7, 9x9, 11x11. Ván mở đầu bằng bàn 7x7, hoặc 9x9 (một món của lượt vượt ải). Bàn 11x11 không to thêm được: dùng thẻ mở rộng ở đó là nước đi không hợp lệ.
 - Bàn gồm `r` và danh sách quân. Mỗi quân ghi ô, bên (X hoặc O), và số của timeline nơi nó được đánh. Quân là đánh trực tiếp khi số đó bằng số của timeline chứa bàn.
 - **Hai ô tương ứng** trên hai bàn là hai ô có cùng `(x, y)`, dù bàn nào đã bị xoay hay to ra.
 
@@ -281,7 +281,7 @@ Phần này là chuẩn để viết code. Nếu câu chữ ở trên gây hiể
 - Phép xoay đổi thẳng toạ độ các quân khi sinh ra bàn mới, một lần duy nhất. Bàn không mang góc xoay hay ma trận nào. Vì vậy bước kiểm tra thắng không cần biết bàn từng bị xoay.
 
 **Timeline**
-- Mỗi timeline có một số nguyên cố định. Gốc là 0, hoặc 0 và 1 khi ván mở đầu bằng hai timeline. X tạo timeline mới thì lấy số lớn nhất cộng 1, O tạo thì lấy số nhỏ nhất trừ 1.
+- Mỗi timeline có một số nguyên cố định. Gốc là 0, hoặc 0 và 1 khi ván mở đầu bằng hai timeline, hoặc 0, 1 và 2 khi mở đầu bằng ba (một món của lượt vượt ải). X tạo timeline mới thì lấy số lớn nhất cộng 1, O tạo thì lấy số nhỏ nhất trừ 1.
 - Hai timeline kề nhau khi số của chúng hơn kém nhau đúng 1.
 
 **Lượt đi**
@@ -302,7 +302,12 @@ Phần này là chuẩn để viết code. Nếu câu chữ ở trên gây hiể
 
 **Tính chất luôn đúng**
 - Không bao giờ kẹt: còn timeline mở thì bàn có số `m` còn ít nhất một ô trống, nên luôn có nước đi.
-- Ván luôn kết thúc: tối đa 13 timeline (14 khi mở đầu bằng hai), mỗi timeline tối đa 121 quân.
+- Ván luôn kết thúc: số timeline tối đa là số timeline lúc đầu cộng tổng năng lượng của hai bên (13 với một timeline và 6 năng lượng mỗi bên, 14 khi mở đầu bằng hai), mỗi timeline tối đa 121 quân.
+
+**Tay bài (từ ngày 2026-12-25)**
+- Mỗi bên có tối đa 3 thẻ mỗi loại (trước là 1). Ván thường vẫn phát 1 thẻ mỗi loại.
+- Một bên có thể có "nhảy đồng giá": lùi bao xa cũng tốn 1 năng lượng. Giá nhảy chỉ được hỏi ở một chỗ, `GameState.JumpCost`.
+- File ván ghi thêm các điều này khi có: `flat` sau tay bài, dòng `radius 4`, `timelines 3`. Ván không dùng chúng được ghi y như trước, và file cũ vẫn đọc được.
 - Hai timeline đã kề nhau thì không bao giờ hết kề nhau.
 
 ## 4. Giao diện
@@ -409,6 +414,8 @@ Mỗi giai đoạn có kế hoạch riêng. Chỉ sang giai đoạn sau khi giai
    - Cho người khác chơi thử và hỏi: ván dài bao lâu, có hiểu vì sao mình thắng hoặc thua không, có học được đòn mới không, có muốn chơi lại ngay không. Đạt khi người mới chơi trọn một ván mà không cần hỏi luật giữa chừng, và phần lớn muốn chơi lại. Chưa đạt thì sửa luật, chưa sang giai đoạn 2.
 2. **Bản caro hoàn chỉnh cho Steam.** Hướng dẫn chơi, đồ họa riêng, âm thanh, cài đặt, tiếng Việt và tiếng Anh, bản Windows và macOS. Chơi từ xa qua Steam Remote Play Together, không cần server riêng. Xem lại ván theo cây timeline, chỉ ra nước bước ngoặt và cơ hội bị bỏ lỡ. **[Đề xuất]**
 3. **Lớp Balatro.** Thiết kế riêng sau khi luật caro đã ổn.
+   - Đã làm trước, ngày 2026-12-25, vì người đặt hàng thấy game thiếu chất gây nghiện: điểm trong mỗi ván đấu với máy, lượt "vượt ải" tám đối thủ, cửa hàng 16 món giữa các ván, kỷ lục và món mở khoá sau mỗi lượt. Thiết kế và số đo ở `2026-12-25-run-with-items-design.md` (viết bằng tiếng Anh). Luật thắng không đổi.
+   - Chưa làm: chơi thử với người thật. Mọi con số cân bằng đều đo bằng máy đấu máy.
 
 ## 7. Kiểm thử luật
 

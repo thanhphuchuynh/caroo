@@ -21,6 +21,10 @@ Dành cho người tổ chức buổi chơi thử. Người chơi chỉ cần đ
 7. Chỉ đưa trang "Rules" ("Luật") trong app. Không giải thích thêm.
 8. Người chơi hỏi luật thì ghi lại câu hỏi và lúc hỏi, rồi mới trả lời.
 
+9. **Vượt ải:** sau vài ván, ở màn bắt đầu bấm "Run" ("Vượt ải"). Đó là tám đối thủ liên tiếp. Thắng một ván thì điểm của ván thành xu, và cửa hàng mở ra với ba món để mua. Thua một ván là hết lượt. Thoát app giữa chừng thì lượt vẫn còn: bấm "Continue run" ("Chơi tiếp"). Ghi lại: tới đối thủ thứ mấy, mua những món gì, có hiểu mỗi món làm gì không, và có bấm "New run" ("Vượt ải mới") ngay sau khi thua không.
+
+Trong ván đấu với máy, lượt đi hay được điểm: tờ giấy vàng nhỏ hiện dưới nhãn của người chơi ("+10 Threat"), kèm một tiếng tách. Ghi lại người chơi có để ý không, và có hiểu vì sao được điểm không. Trang "Rules" ("Luật") có một đoạn về điểm.
+
 Hết ván, tờ kết quả có "Play again" ("Chơi lại", cũng là phím Enter) và số ván thắng thua với mức máy đó. Thua máy thì có thêm "Back to board N" ("Về lại bàn N"): ván quay về bàn mà từ đó máy ép thắng được, và nút "Hint" ("Gợi ý") đánh dấu một nước giữ được ván. Ghi lại người chơi có bấm hai nút này không.
 
 App có âm thanh, phím M để tắt. Chưa ai nghe thử các âm thanh này, nên hãy hỏi người chơi tiếng nào khó chịu.
