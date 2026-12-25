@@ -46,6 +46,13 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test]
+        public void Place_WithExpand_RejectsABoardOfElevenByEleven()
+        {
+            Assert.That(new[] { 3, 4, 5 }.Select(radius => Board.Empty(radius).CanGrow), Is.EqualTo(new[] { true, true, false }));
+            Assert.Throws<ArgumentException>(() => Board.Empty(5).Place(new Cell(1, 0), XOnRoot, expand: true));
+        }
+
+        [Test]
         public void IsFull_At49StonesOnRadius3()
         {
             var board = Board.Empty(3);

@@ -27,6 +27,7 @@ namespace Caro5D.Rules.Tests
         [TestCase(MoveError.CellOccupied, "Ô này đã có quân.")]
         [TestCase(MoveError.CellAlreadyPlayed, "Từ bàn này đã đánh ô này rồi. Chọn ô khác.")]
         [TestCase(MoveError.NoCardLeft, "Hết thẻ này.")]
+        [TestCase(MoveError.BoardAtMax, "Bàn không to thêm được nữa.")]
         [TestCase(MoveError.RotationMakesLine, "Xoay xong có ngay hàng 5.")]
         [TestCase(MoveError.RotationKeepsTurn, "Còn bàn khác phải đánh.")]
         public void Errors(MoveError error, string text) =>

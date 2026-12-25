@@ -38,6 +38,9 @@ namespace Caro5D.Rules
 
         public bool IsFull => Number == (2 * Radius + 1) * (2 * Radius + 1);
 
+        /// <summary>False at 11 by 11, the largest board that the masks hold. The card Expand cannot be played there.</summary>
+        public bool CanGrow => Radius < Bits.MaxRadius;
+
         Board(int radius, int number)
         {
             Radius = radius;
@@ -85,6 +88,7 @@ namespace Caro5D.Rules
         {
             if (!Contains(cell)) throw new ArgumentException($"{cell} is outside the board.", nameof(cell));
             if ((Taken & Bits.Of(cell)).Any) throw new ArgumentException($"{cell} is already taken.", nameof(cell));
+            if (expand && !CanGrow) throw new ArgumentException("The board cannot grow any more.", nameof(expand));
 
             var next = new Board(expand ? Radius + 1 : Radius, Number + 1) { x = x, o = o, timeline = stone.Timeline };
             if (stone.Timeline == timeline)

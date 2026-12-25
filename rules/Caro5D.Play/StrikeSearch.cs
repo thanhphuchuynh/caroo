@@ -171,7 +171,7 @@ namespace Caro5D.Play
                 var canRotate = hasRotate && endsTurn && (isJump || turns > 2 || state.Timelines.Count > 1);
                 foreach (var card in AllCards)
                 {
-                    if (card == Card.Expand && state.ExpandCards(attacker) == 0) continue;
+                    if (card == Card.Expand && (state.ExpandCards(attacker) == 0 || !board.CanGrow)) continue;
                     if (card.IsRotation() && !canRotate) continue;
                     var cells = endsTurn ? LastStone(card)
                         // Before the last turn, a jump that builds nothing only gives the defender one more board.
@@ -260,7 +260,7 @@ namespace Caro5D.Play
                 }
                 foreach (var later in AllCards)
                     if (later == Card.None
-                        || (later == Card.Expand && card != Card.Expand && state.ExpandCards(mover) > 0)
+                        || (later == Card.Expand && card != Card.Expand && state.ExpandCards(mover) > 0 && other.CanGrow)
                         || (later.IsRotation() && state.RotateCards(mover) > 0)) AddAcross(other, later, 2);
             }
 
