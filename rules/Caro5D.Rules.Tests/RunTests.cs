@@ -690,5 +690,110 @@ namespace Caro5D.Rules.Tests
             for (var length = 0; length < text.Length - 1; length++)
                 Assert.Throws<FormatException>(() => Run.Read(text.Substring(0, length)), $"the first {length} characters");
         }
+
+        /// <summary>
+        /// A run in the game against the opponent after this many wins, holding these items. It is read from a text: no shop
+        /// comes before the first game, so no step leads to a run that holds an item there.
+        /// </summary>
+        static Run Holding(int stage, params Item[] items) => Run.Read(Text(new[]
+        {
+            "caro5d run 1", "seed=7", $"unlocked={string.Join(",", All)}", "phase=Game", $"stage={stage}", "coins=0", "score=0",
+            $"items={string.Join(",", items)}", "offers=,,", "rerolls=0", "game=", "end",
+        }));
+
+        static string Held(PlayerSetup hand) => $"{hand.Energy},{hand.ExpandCards},{hand.RotateCards}" + (hand.FlatJumps ? ",flat" : "");
+
+        /// <summary>The game of a run in a few words: what the player holds, what the computer holds, and on what they play.</summary>
+        static string Game(Run run)
+        {
+            var setup = run.Setup;
+            var (player, computer) = run.Player == Side.X ? (setup.X, setup.O) : (setup.O, setup.X);
+            return $"{Held(player)} against {Held(computer)}, {setup.Timelines} timelines, radius {setup.Radius}";
+        }
+
+        const string UsualGame = "6,1,1 against 6,1,1, 2 timelines, radius 3";
+
+        /// <summary>An opponent that changes nothing about the game. The stage of a run that stands at it is one less than its number.</summary>
+        static Opponent Usual => Run.Ladder.First(o => o.Twist == Twist.None && Held(o.Hand) == "6,1,1");
+
+        [Test]
+        public void WithoutItems_AGameIsTheUsualOne_ButForWhatTheOpponentSays()
+        {
+            foreach (var opponent in Run.Ladder)
+            {
+                var run = Holding(opponent.Number - 1);
+                var player = opponent.Twist == Twist.NobodyHasCards ? "6,0,0" : "6,1,1";
+                Assert.That(Game(run), Is.EqualTo($"{player} against {Held(opponent.Hand)}, 2 timelines, radius 3"), $"opponent {opponent.Number}");
+                Assert.That(run.Player, Is.EqualTo(opponent.Twist == Twist.YouMoveSecond ? Side.O : Side.X), $"opponent {opponent.Number}");
+            }
+            Assert.That(Game(Holding(Usual.Number - 1)), Is.EqualTo(UsualGame));
+        }
+
+        [TestCase(Item.Battery, "8,1,1 against 6,1,1, 2 timelines, radius 3")]
+        [TestCase(Item.Tape, "6,2,1 against 6,1,1, 2 timelines, radius 3")]
+        [TestCase(Item.Compass, "6,1,2 against 6,1,1, 2 timelines, radius 3")]
+        [TestCase(Item.OldPhoto, "6,1,1 against 4,1,1, 2 timelines, radius 3")]
+        [TestCase(Item.Hourglass, "6,1,1,flat against 6,1,1, 2 timelines, radius 3")]
+        [TestCase(Item.BigSheet, "6,1,1 against 6,1,1, 2 timelines, radius 4")]
+        [TestCase(Item.ThirdNotebook, "6,1,1 against 6,1,1, 3 timelines, radius 3")]
+        [TestCase(Item.Highlighter, UsualGame)]
+        [TestCase(Item.TimeCard, UsualGame)]
+        [TestCase(Item.RedPen, UsualGame)]
+        [TestCase(Item.Stopwatch, UsualGame)]
+        [TestCase(Item.CleanSheet, UsualGame)]
+        [TestCase(Item.PiggyBank, UsualGame)]
+        [TestCase(Item.Sticker, UsualGame)]
+        [TestCase(Item.Eraser, UsualGame)]
+        [TestCase(Item.Magnifier, UsualGame)]
+        public void SevenItems_ChangeTheGame_AndTheOthersDoNot(Item item, string game) =>
+            Assert.That(Game(Holding(Usual.Number - 1, item)), Is.EqualTo(game));
+
+        /// <summary>All seven at once are more than a player can hold, so these are the hand, the rules, and two mixed hands of five.</summary>
+        [TestCase("Battery,Tape,Compass,OldPhoto", "8,2,2 against 4,1,1, 2 timelines, radius 3")]
+        [TestCase("Hourglass,BigSheet,ThirdNotebook", "6,1,1,flat against 6,1,1, 3 timelines, radius 4")]
+        [TestCase("Battery,Tape,Compass,OldPhoto,Hourglass", "8,2,2,flat against 4,1,1, 2 timelines, radius 3")]
+        [TestCase("ThirdNotebook,BigSheet,Hourglass,OldPhoto,Battery", "8,1,1,flat against 4,1,1, 3 timelines, radius 4")]
+        public void Items_ChangeTheGameTogether(string items, string game) =>
+            Assert.That(Game(Holding(Usual.Number - 1, items.Split(',').Select(Enum.Parse<Item>).ToArray())), Is.EqualTo(game));
+
+        [Test]
+        public void WhenNobodyHasCards_TapeAndCompassAddNone()
+        {
+            var stage = Run.Ladder.First(o => o.Twist == Twist.NobodyHasCards).Number - 1;
+            Assert.That(Game(Holding(stage, Item.Tape, Item.Compass)), Is.EqualTo(Game(Holding(stage))));
+            Assert.That(Game(Holding(stage, Item.Tape, Item.Compass, Item.Battery)), Does.StartWith("8,0,0 against "), "the Battery works as ever");
+        }
+
+        [Test]
+        public void TheOldPhoto_TakesTwoEnergyFromEveryOpponent_AndNeverMoreThanItHas()
+        {
+            foreach (var opponent in Run.Ladder)
+            {
+                var less = new PlayerSetup(Math.Max(0, opponent.Hand.Energy - 2), opponent.Hand.ExpandCards, opponent.Hand.RotateCards);
+                Assert.That(Game(Holding(opponent.Number - 1, Item.OldPhoto)), Does.Contain($" against {Held(less)}, "), $"opponent {opponent.Number}");
+            }
+        }
+
+        [Test]
+        public void WhenThePlayerMovesSecond_ItIsTheHandOfOThatTheItemsChange()
+        {
+            var second = Run.Ladder.First(o => o.Twist == Twist.YouMoveSecond);
+            var setup = Holding(second.Number - 1, Item.Battery, Item.Hourglass).Setup;
+            Assert.That((Held(setup.X), Held(setup.O)), Is.EqualTo((Held(second.Hand), "8,1,1,flat")));
+
+            setup = Holding(second.Number - 1, Item.OldPhoto).Setup;
+            Assert.That((setup.X.Energy, setup.O.Energy), Is.EqualTo((second.Hand.Energy - 2, 6)), "and the computer's hand is the one of X");
+        }
+
+        [Test]
+        public void TheGame_IsTheOneAgainstTheOpponentThatTheRunStandsAt()
+        {
+            var third = Holding(2);
+            Assert.That(Game(third), Does.Contain($" against {Held(Run.Ladder[2].Hand)}, "));
+            Assert.That(Game(third), Is.Not.EqualTo(Game(Holding(1))), "this test needs two opponents that do not hold the same");
+            Assert.That(Game(Lost(third)), Is.EqualTo(Game(third)), "the one that ended it");
+            Assert.That(Game(Won(Holding(1))), Is.EqualTo(Game(third)), "in the shop, the one to play next");
+            Assert.Throws<InvalidOperationException>(() => Game(Won(Holding(7))), "a cleared run has no game");
+        }
     }
 }

@@ -126,7 +126,28 @@ namespace Caro5D.Play
         /// <summary>X, or O when the opponent's twist says so.</summary>
         public Side Player => Opponent?.Twist == Twist.YouMoveSecond ? Side.O : Side.X;
 
-        public GameSetup Setup => GameSetup.Default;
+        /// <summary>
+        /// The game against <see cref="Opponent"/>: two timelines, boards of 7 by 7, the usual hand for the player and the
+        /// opponent's own for the computer, and what the items change about that. A cleared run has no game.
+        /// </summary>
+        public GameSetup Setup
+        {
+            get
+            {
+                var opponent = Opponent ?? throw new InvalidOperationException("A cleared run has no game.");
+                // Where nobody has cards, Tape and Compass add none.
+                var cards = opponent.Twist != Twist.NobodyHasCards;
+                var player = new PlayerSetup(
+                    Holds(Item.Battery) ? 8 : 6,
+                    !cards ? 0 : Holds(Item.Tape) ? 2 : 1,
+                    !cards ? 0 : Holds(Item.Compass) ? 2 : 1,
+                    Holds(Item.Hourglass));
+                var hand = opponent.Hand;
+                var computer = Holds(Item.OldPhoto) ? new PlayerSetup(Math.Max(0, hand.Energy - 2), hand.ExpandCards, hand.RotateCards, hand.FlatJumps) : hand;
+                var (timelines, radius) = (Holds(Item.ThirdNotebook) ? 3 : 2, Holds(Item.BigSheet) ? 4 : 3);
+                return Player == Side.X ? new GameSetup(player, computer, timelines, radius) : new GameSetup(computer, player, timelines, radius);
+            }
+        }
 
         /// <summary>
         /// The three places of the shop. A place is empty where an item was bought, and when fewer than three items were
