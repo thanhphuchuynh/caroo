@@ -117,6 +117,15 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test]
+        public void WhyTheComputerWentBack_IsSaid()
+        {
+            // The jump of the lesson: two stones on the old timeline, and the new one starts the same row.
+            var session = After("0 0 0 0, 0 1 0 1, 0 2 1 0, 0 3 1 1", Side.X);
+            session.PlayForComputer(Move.Parse("0 2 -2 0"));
+            Assert.That(session.Message, Is.EqualTo("The computer went back to board 2 of timeline 0, for 1 energy, to threaten on timeline +1."));
+        }
+
+        [Test]
         public void WhatTheComputerDid_StaysUntilItsTurnIsOver()
         {
             // Two boards to play: the first stone comes with a card, the second one is ordinary.

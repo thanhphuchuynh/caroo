@@ -119,6 +119,15 @@ namespace Caro5D.Play
             }
         }
 
+        /// <summary>True when the side has a threat that uses the timeline it made last.</summary>
+        public static bool MadeWith(GameState after, Side side)
+        {
+            var made = side == Side.X ? after.Timelines.Count - 1 : 0;
+            foreach (var threat in Of(after, side))
+                if (threat.First == made || threat.Second == made) return true;
+            return false;
+        }
+
         /// <summary>True when every board that still needs a stone has a number in the given range.</summary>
         public static bool IsReady(GameState state, in Threat threat, int from, int to)
         {

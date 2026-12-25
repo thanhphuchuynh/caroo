@@ -133,6 +133,9 @@ namespace Caro5D.Lab
             Turns = games.Select(g => g.Turns).ToList();
         }
 
+        /// <summary>How many games ended although ordinary stones could have stopped the last win.</summary>
+        public int LostWithABlockAtHand => games.Count(g => g.LostWithABlockAtHand);
+
         public string Summary
         {
             get

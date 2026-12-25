@@ -9,7 +9,7 @@ namespace Caro5D.Play
     public enum Level { Easy, Normal }
 
     /// <summary>
-    /// Plays by simple tactics: win, strike, block, build lines, and sometimes jump or play a card. It is the computer that
+    /// Plays by simple tactics: win, strike, block, build lines, go back in time to threaten, and sometimes play a card. It is the computer that
     /// people play against, and it compares rule variants, but it does not say how strong players would do. The same seed
     /// plays the same game.
     /// </summary>
@@ -17,7 +17,9 @@ namespace Caro5D.Play
     {
         const long StrikeBudget = 20_000;
         const int StrikeTurns = 2;
-        const double JumpChance = 0.08;
+
+        /// <summary>Before this many stones there is nothing worth going back to.</summary>
+        const int JumpFrom = 7;
 
         /// <summary>How many of the best moves are checked against a strike of the opponent.</summary>
         const int StrikeOptions = 4;
@@ -47,7 +49,6 @@ namespace Caro5D.Play
             var side = state.ToMove!.Value;
             var opponent = side.Opponent();
             var played = state.History.Count;
-            var mayJump = level != Level.Easy && played >= 7 && random.NextDouble() < JumpChance;
 
             var plain = new List<Option>();
             foreach (var timeline in state.Timelines)
@@ -57,10 +58,22 @@ namespace Caro5D.Play
 
             if (played >= 4 && Strike(state, plain) is Move strike) return strike;
 
-            var options = new List<Option>();
-            if (mayJump)
-                foreach (var (timeline, board) in Threats.Past(state, side)) AddAll(options, timeline, board);
-            options = options.Count > 0 ? BestFirst(options) : plain;
+            // Energy does not come back. Going back is worth it for a threat on the new timeline, and for nothing else:
+            // a jump without one looks like a whim, and nobody learns from it why to go back.
+            if (played >= JumpFrom && state.Energy(side) > 0)
+            {
+                var jumps = new List<Option>();
+                foreach (var (timeline, board) in Threats.Past(state, side)) AddAll(jumps, timeline, board);
+                foreach (var jump in BestFirst(jumps))
+                {
+                    if (jump.Score <= plain[0].Score) break;
+                    if (!Threats.MadeWith(jump.Next, side)) continue;
+                    if (IsSafe(jump)) return jump.Move;
+                    break;
+                }
+            }
+
+            var options = plain;
 
             if (played >= 5 && (state.ExpandCards(side) > 0 || state.RotateCards(side) > 0))
             {
@@ -71,22 +84,24 @@ namespace Caro5D.Play
                 options = BestFirst(options);
             }
 
-            // A turn can have several stones. One that is not the last must leave the others a way to stop every win.
-            var isPressed = Threats.Of(state, opponent).Count > 0;
             var looked = 0;
             foreach (var option in options)
             {
-                if (option.Next.ToMove == side)
-                {
-                    var tries = SafeTries;
-                    if (!isPressed || CanEndSafely(option.Next, side, ref tries)) return option.Move;
-                    continue;
-                }
-                if (looked++ == StrikeOptions) break;
-                if (option.Next.ToMove != opponent
-                    || new StrikeSearch(StrikeBudget).Attack(option.Next, StrikeTurns) != Verdict.Win) return option.Move;
+                if (option.Next.ToMove != side && looked++ == StrikeOptions) break;
+                if (IsSafe(option)) return option.Move;
             }
             return options[0].Move;
+
+            bool IsSafe(Option option)
+            {
+                if (option.Next.ToMove != side)
+                    return option.Next.ToMove != opponent || new StrikeSearch(StrikeBudget).Attack(option.Next, StrikeTurns) != Verdict.Win;
+
+                // The turn goes on. This stone must leave the others a way to stop every win, also a win on a board that
+                // going back has just made again.
+                var tries = SafeTries;
+                return Threats.Of(option.Next, opponent).Count == 0 || CanEndSafely(option.Next, side, ref tries);
+            }
 
             void AddAll(List<Option> to, Timeline timeline, Board board)
             {
@@ -104,32 +119,43 @@ namespace Caro5D.Play
         }
 
         /// <summary>
-        /// True when the side whose turn goes on can still end it without leaving a win at once. Only a stone on a threat of
-        /// the opponent stops one, so those cells are tried, and one other cell for a board with nothing to stop. True as well
-        /// when the tries run out, because then nothing is known.
+        /// True when the side whose turn goes on can still end it without leaving a win at once. Every board to play gets one
+        /// stone and their order does not matter, so the first board is tried with each cell that stops a threat there, and
+        /// with one other cell. True as well when the tries run out, because then nothing is known.
         /// </summary>
         static bool CanEndSafely(GameState state, Side side, ref int tries)
         {
             if (state.ToMove == null) return true;
             if (state.ToMove != side) return Threats.WinningMove(state) == null;
 
-            Bits threatened = default;
-            foreach (var threat in Threats.Of(state, side.Opponent())) threatened |= threat.Cells;
-            foreach (var timeline in state.Timelines)
+            var timelines = state.Timelines;
+            var present = state.PresentNumber!.Value;
+            var first = 0;
+            while (!IsToPlay(first)) first++;
+
+            Bits stops = default;
+            foreach (var threat in Threats.Of(state, side.Opponent()))
             {
-                if (!state.PlayableTimelines.Contains(timeline.Id)) continue;
-                var free = timeline.FreeCells(timeline.Latest);
-                var cells = free & threatened;
-                var others = free.Without(threatened);
-                if (others.Any) cells |= Bits.At(others.FirstIndex());
-                for (; cells.Any; cells = cells.WithoutFirst())
-                {
-                    if (--tries < 0) return true;
-                    var next = state.TryApply(new Move(timeline.Id, timeline.Latest.Number, cells.FirstCell()));
-                    if (next.Error == MoveError.None && CanEndSafely(next.State, side, ref tries)) return true;
-                }
+                if (!Threats.IsReady(state, threat, 0, present + 1)) continue;
+                if (threat.First == first || threat.Second == first) stops |= threat.Cells;
+                // No stone can come to this line any more.
+                else if (!IsToPlay(threat.First) && (threat.Second < 0 || !IsToPlay(threat.Second))) return false;
+            }
+
+            var timeline = timelines[first];
+            var free = timeline.FreeCells(timeline.Latest);
+            var cells = free & stops;
+            var others = free.Without(stops);
+            if (others.Any) cells |= Bits.At(others.FirstIndex());
+            for (; cells.Any; cells = cells.WithoutFirst())
+            {
+                if (--tries < 0) return true;
+                var next = state.TryApply(new Move(timeline.Id, present, cells.FirstCell()));
+                if (next.Error == MoveError.None && CanEndSafely(next.State, side, ref tries)) return true;
             }
             return false;
+
+            bool IsToPlay(int index) => timelines[index].IsOpen && timelines[index].Latest.Number == present;
         }
 
         /// <summary>

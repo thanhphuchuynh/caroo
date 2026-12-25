@@ -172,8 +172,13 @@ namespace Caro5D.Play
             var (step, said) = (new Step(before, after), new List<string>());
             var energy = before.Energy(step.Side) - after.Energy(step.Side);
             if (step.IsJump)
-                said.Add(Say($"The computer went back to board {step.Move.Board} of timeline {Timeline(step.Move.Timeline)}, for {energy} energy.",
-                    $"Máy về lại bàn {step.Move.Board} của timeline {Timeline(step.Move.Timeline)}, tốn {energy} năng lượng."));
+            {
+                // Why it went back, when that can be seen: the player learns the trick from it.
+                var why = !Threats.MadeWith(after, step.Side) ? ""
+                    : Say($", to threaten on timeline {Timeline(step.Stone.Timeline)}", $", để dọa thắng ở timeline {Timeline(step.Stone.Timeline)}");
+                said.Add(Say($"The computer went back to board {step.Move.Board} of timeline {Timeline(step.Move.Timeline)}, for {energy} energy{why}.",
+                    $"Máy về lại bàn {step.Move.Board} của timeline {Timeline(step.Move.Timeline)}, tốn {energy} năng lượng{why}."));
+            }
             var card = after.ExpandCards(step.Side) < before.ExpandCards(step.Side) ? Card.Expand : step.Turn;
             if (card != Card.None)
                 said.Add(Say($"{(step.IsJump ? "It" : "The computer")} played the card {Of(card)}.", $"Máy dùng thẻ {Of(card)}."));

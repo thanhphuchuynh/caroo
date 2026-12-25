@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Caro5D.Play;
@@ -83,6 +85,49 @@ namespace Caro5D.Rules.Tests
         public void EasyBot_CanBeBeatenWithAThreatOnTheOtherBoard() =>
             Assert.That(Enumerable.Range(0, 8).Count(seed =>
                 Threats.WinningMove(AfterTheTurnOf(new Bot(seed, Level.Easy), FourOnOneOfTwoBoards), allowJumps: false) != null), Is.GreaterThan(0));
+
+        /// <summary>Twenty games of Normal against itself: the game before every jump, and the jump.</summary>
+        static readonly Lazy<List<(GameState Before, Move Move)>> JumpsOfNormal = new Lazy<List<(GameState, Move)>>(() =>
+        {
+            var jumps = new ConcurrentBag<(GameState, Move)>();
+            Parallel.For(0, 20, seed =>
+            {
+                var (x, o) = (new Bot(2 * seed + 1), new Bot(2 * seed + 2));
+                var state = GameState.Start(GameSetup.Default);
+                while (state.Result == GameResult.InProgress)
+                {
+                    var move = (state.ToMove == Side.X ? x : o).Choose(state);
+                    if (state.JumpCost(move.Timeline, move.Board) > 0) jumps.Add((state, move));
+                    state = state.TryApply(move).State;
+                }
+            });
+            return jumps.ToList();
+        });
+
+        /// <summary>A jump that threatens nothing looks like a whim, and nobody learns from it why to go back.</summary>
+        [Test]
+        public void Bot_GoesBackOnlyToThreatenOrToWin()
+        {
+            foreach (var (before, move) in JumpsOfNormal.Value)
+            {
+                var after = before.TryApply(move).State;
+                var side = before.ToMove!.Value;
+                Assert.That(after.Result != GameResult.InProgress || Threats.MadeWith(after, side)
+                    || new StrikeSearch(1_000_000).Attack(before, 2) == Verdict.Win, $"{move} after {string.Join(", ", before.History)}");
+            }
+        }
+
+        [Test]
+        public void Bot_StillGoesBackOften() => Assert.That(JumpsOfNormal.Value.Count, Is.GreaterThanOrEqualTo(40));
+
+        /// <summary>Without cards, because with one X has a forced win here, and the bot plays that first.</summary>
+        [Test]
+        public void Bot_DoesNotGoBackWhenNothingCanBeThreatened([Range(0, 59)] int seed)
+        {
+            var state = TestGame.PlayWith("6,0,0", "6,0,0", string.Join(",", TestGame.Ten));
+            var move = new Bot(seed).Choose(state);
+            Assert.That(state.JumpCost(move.Timeline, move.Board), Is.EqualTo(0));
+        }
 
         [Test]
         public void EasyBot_TakesTheWinAndBlocks([Range(0, 3)] int seed)

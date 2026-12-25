@@ -74,6 +74,11 @@ namespace Caro5D.Rules.Tests
             Assert.That(duel.Summary, Does.StartWith("Easy vs Easy | 8 games | A wins "));
         }
 
+        /// <summary>After a few jumps a turn has five or six boards. There are many ways to share out the stones, and one of them holds.</summary>
+        [Test]
+        public void Normal_RarelyLosesWithABlockAtHand() =>
+            Assert.That(Match.Duel(GameSetup.Default, Level.Normal, Level.Normal, 20, 4).LostWithABlockAtHand, Is.LessThanOrEqualTo(2));
+
         [Test, NonParallelizable]
         public void Record_PrintsAWholeGame()
         {
