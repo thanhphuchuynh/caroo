@@ -16,7 +16,7 @@ namespace Caro5D.Lab
             "duel <games> <level A> <level B> [timelines] two levels play each other, <games> times with each colour\n" +
             "openings <quiet> <turns> <X hand> <O hand>  looks for forced wins from the first move:\n" +
             "                                            up to <quiet> quiet moves, then a strike of up to <turns> turns\n" +
-            "A hand is energy,expandCards,rotateCards, for example 6,1,1. A game begins with 1 timeline, or with 2. A level is easy or normal.";
+            "A hand is energy,expandCards,rotateCards, for example 6,1,1. A game begins with 1 timeline, or with 2. A level is easy, normal or hard.";
 
         static readonly Cell Centre = new Cell(0, 0);
 

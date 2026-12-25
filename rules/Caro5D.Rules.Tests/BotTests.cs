@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Caro5D.Play;
 using NUnit.Framework;
@@ -10,9 +11,9 @@ namespace Caro5D.Rules.Tests
 {
     public class BotTests
     {
-        static GameState PlayGame(int seed)
+        static GameState PlayGame(int seed, Level level = Level.Normal)
         {
-            var bot = new Bot(seed);
+            var bot = new Bot(seed, level);
             var state = GameState.Start(TestGame.OneTimeline);
             while (state.Result == GameResult.InProgress) state = TestGame.Play(state, bot.Choose(state).ToString());
             return state;
@@ -153,6 +154,35 @@ namespace Caro5D.Rules.Tests
                     state = state.TryApply(move).State;
                 }
             });
+        }
+
+        [Test]
+        public void HardBot_IsRepeatable() =>
+            Assert.That(TestGame.Dump(PlayGame(3, Level.Hard)), Is.EqualTo(TestGame.Dump(PlayGame(3, Level.Hard))));
+
+        /// <summary>
+        /// When every ordinary turn loses at once, going back in time is the only move that does not. Normal does that too
+        /// when the jump threatens something. Hard also does it with nothing to threaten.
+        /// </summary>
+        [Test]
+        public void HardBot_GoesBackWhenEveryOrdinaryTurnLoses()
+        {
+            var escapes = 0;
+            Parallel.For(0, 30, seed =>
+            {
+                var (hard, other) = (new Bot(seed, Level.Hard), new Bot(seed + 100));
+                var state = GameState.Start(GameSetup.Default);
+                while (state.Result == GameResult.InProgress)
+                {
+                    var isHard = state.ToMove == Side.O;
+                    var move = (isHard ? hard : other).Choose(state);
+                    var next = state.TryApply(move).State;
+                    if (isHard && state.JumpCost(move.Timeline, move.Board) > 0 && !Threats.MadeWith(next, Side.O)
+                        && new StrikeSearch(400_000).Hold(state, Side.X, 1) == Verdict.Win) Interlocked.Increment(ref escapes);
+                    state = next;
+                }
+            });
+            Assert.That(escapes, Is.GreaterThan(0));
         }
 
         [Test]

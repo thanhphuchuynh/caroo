@@ -156,5 +156,9 @@ namespace Caro5D.Rules.Tests
         [TestCase(NotALineTests.FourAndOne, "The row over timelines 0 and +1 does not win: it must be 3 stones side by side joined to 2.")]
         public void RowsThatDoNotCount_InEnglish(string moves, string text) =>
             Assert.That(Texts.Of(NotALineTests.AtLastStone(NotALineTests.Play(moves))!), Is.EqualTo(text));
+
+        [Test]
+        public void EveryLevel_HasAName() =>
+            Assert.That(Enum.GetValues(typeof(Level)).Cast<Level>().Select(Texts.NameOf), Is.EqualTo(new[] { "Easy", "Normal", "Hard" }));
     }
 }

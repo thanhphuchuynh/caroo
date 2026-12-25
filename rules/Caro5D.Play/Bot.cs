@@ -5,8 +5,11 @@ using Caro5D.Rules;
 
 namespace Caro5D.Play
 {
-    /// <summary>Easy wins, blocks and builds rows, but it does not look ahead, never goes back in time and plays no cards.</summary>
-    public enum Level { Easy, Normal }
+    /// <summary>
+    /// Easy wins, blocks and builds rows, but it plays each stone on its own, does not look ahead, never goes back in time and
+    /// plays no cards. Hard is Normal with less chance in it, and it gets away into the past when every ordinary turn loses.
+    /// </summary>
+    public enum Level { Easy, Normal, Hard }
 
     /// <summary>
     /// Plays by simple tactics: win, strike, block, build lines, go back in time to threaten, and sometimes play a card. It is the computer that
@@ -23,6 +26,12 @@ namespace Caro5D.Play
 
         /// <summary>How many of the best moves are checked against a strike of the opponent.</summary>
         const int StrikeOptions = 4;
+
+        /// <summary>How many of the best jumps the hard level tries to get away with.</summary>
+        const int EscapeOptions = 12;
+
+        /// <summary>How much of the chance in a score the hard level keeps.</summary>
+        const double HardNoise = 0.3;
 
         /// <summary>How many stones are tried to see whether a turn can still end without a loss.</summary>
         const int SafeTries = 3000;
@@ -60,11 +69,10 @@ namespace Caro5D.Play
 
             // Energy does not come back. Going back is worth it for a threat on the new timeline, and for nothing else:
             // a jump without one looks like a whim, and nobody learns from it why to go back.
+            List<Option>? jumps = null;
             if (played >= JumpFrom && state.Energy(side) > 0)
             {
-                var jumps = new List<Option>();
-                foreach (var (timeline, board) in Threats.Past(state, side)) AddAll(jumps, timeline, board);
-                foreach (var jump in BestFirst(jumps))
+                foreach (var jump in Jumps())
                 {
                     if (jump.Score <= plain[0].Score) break;
                     if (!Threats.MadeWith(jump.Next, side)) continue;
@@ -90,7 +98,20 @@ namespace Caro5D.Play
                 if (option.Next.ToMove != side && looked++ == StrikeOptions) break;
                 if (IsSafe(option)) return option.Move;
             }
+
+            // Every ordinary turn loses. In the past the opponent has to win all over again, and the lost boards wait.
+            if (level == Level.Hard)
+                foreach (var jump in Jumps().Take(EscapeOptions))
+                    if (jump.Next.ToMove == opponent && IsSafe(jump)) return jump.Move;
             return options[0].Move;
+
+            List<Option> Jumps()
+            {
+                if (jumps != null) return jumps;
+                jumps = new List<Option>();
+                foreach (var (timeline, board) in Threats.Past(state, side)) AddAll(jumps, timeline, board);
+                return jumps = BestFirst(jumps);
+            }
 
             bool IsSafe(Option option)
             {
@@ -202,7 +223,7 @@ namespace Caro5D.Play
             var score = Worth(state, side) - 1.1 * Worth(state, opponent);
             if (state.ToMove == opponent && Threats.WinningMove(state) != null) score -= OpponentWinsNext;
             // A little noise, so that games differ from each other.
-            return score + Math.Abs(score) * 0.15 * (random.NextDouble() - 0.5) + 20 * random.NextDouble();
+            return score + (level == Level.Hard ? HardNoise : 1) * (Math.Abs(score) * 0.15 * (random.NextDouble() - 0.5) + 20 * random.NextDouble());
         }
 
         static double Worth(GameState state, Side side)

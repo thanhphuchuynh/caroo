@@ -233,5 +233,9 @@ namespace Caro5D.Rules.Tests
             Assert.That(Texts.Rules, Does.StartWith("Thắng khi có 5 quân liền một hàng trên một bàn."));
             Assert.That(Texts.Rules, Does.Not.Contain("\r"));
         }
+
+        [Test]
+        public void EveryLevel_HasAName() =>
+            Assert.That(Enum.GetValues(typeof(Level)).Cast<Level>().Select(Texts.NameOf), Is.EqualTo(new[] { "Dễ", "Thường", "Khó" }));
     }
 }

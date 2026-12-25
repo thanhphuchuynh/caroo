@@ -283,7 +283,8 @@ namespace Caro5D.Play
         public static string TwoPlayers => Say("Two players", "2 người");
         public static string AgainstComputer(Side player) => Say($"Computer, I play {player}", $"Đấu máy, tôi cầm {player}");
 
-        public static string NameOf(Level level) => level == Level.Easy ? Say("Easy", "Dễ") : Say("Normal", "Thường");
+        public static string NameOf(Level level) =>
+            level == Level.Easy ? Say("Easy", "Dễ") : level == Level.Normal ? Say("Normal", "Thường") : Say("Hard", "Khó");
 
         public static string Expand => Say("Expand", "Mở rộng");
         public static string Rotate => Say("Rotate", "Xoay");

@@ -51,6 +51,7 @@ check undo -undo &
 check computer -computer X -saves "$out/computer" &
 check computer-first -computer O -level Normal &
 check computer-full -computer X -full -level Normal -saves "$out/computer-full" &
+check computer-hard -computer X -full -level Hard &
 check lights -open "$games/before-jump.txt" -lights &
 check near-wins -open "$games/five-timelines.txt" -near-wins &
 check near-wins-small -open "$games/five-timelines.txt" -near-wins -size 900x640 &
