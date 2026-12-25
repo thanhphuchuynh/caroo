@@ -42,14 +42,18 @@ namespace Caro5D.Rules
         public PlayerSetup X { get; }
         public PlayerSetup O { get; }
 
-        /// <summary>How many timelines there are before the first move: 0, or 0 and 1. They belong to nobody.</summary>
+        /// <summary>How many timelines there are before the first move, numbered from 0. They belong to nobody.</summary>
         public int Timelines { get; }
 
-        public GameSetup(PlayerSetup x, PlayerSetup o, int timelines = 1)
+        /// <summary>The size of the boards that the game starts with: 3 is 7 by 7, 4 is 9 by 9.</summary>
+        public int Radius { get; }
+
+        public GameSetup(PlayerSetup x, PlayerSetup o, int timelines = 1, int radius = 3)
         {
             X = x;
             O = o;
-            Timelines = Limits.InRange(timelines, 1, 2, nameof(timelines));
+            Timelines = Limits.InRange(timelines, 1, 3, nameof(timelines));
+            Radius = Limits.InRange(radius, 3, 4, nameof(radius));
         }
     }
 }

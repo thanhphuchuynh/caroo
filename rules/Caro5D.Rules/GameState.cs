@@ -45,7 +45,6 @@ namespace Caro5D.Rules
     /// <summary>A whole game at one moment. Never changes; a move gives a new state.</summary>
     public sealed class GameState
     {
-        const int StartRadius = 3;
         static readonly Card[] AllCards = (Card[])Enum.GetValues(typeof(Card));
 
         readonly PlayerSetup x;
@@ -89,7 +88,7 @@ namespace Caro5D.Rules
 
         public static GameState Start(GameSetup setup) =>
             new GameState(setup, setup.X, setup.O,
-                Enumerable.Range(0, setup.Timelines).Select(id => new Timeline(id, Board.Empty(StartRadius))).ToArray(), new Move[0], null);
+                Enumerable.Range(0, setup.Timelines).Select(id => new Timeline(id, Board.Empty(setup.Radius))).ToArray(), new Move[0], null);
 
         public int Energy(Side side) => HandOf(side).Energy;
         public int ExpandCards(Side side) => HandOf(side).ExpandCards;
