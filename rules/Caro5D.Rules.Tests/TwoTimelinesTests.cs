@@ -83,6 +83,16 @@ namespace Caro5D.Rules.Tests
             Assert.That(table.AxesOf(0, 1), Is.EqualTo(Axes.Straight));
         }
 
+        /// <summary>With one timeline the first fourteen turns are plain caro on a small board, and somebody new sees nothing of the game.</summary>
+        [Test]
+        public void TheFirstGame_HasTwoTimelinesAndNoCards()
+        {
+            var first = GameSetup.First;
+            Assert.That(first.Timelines, Is.EqualTo(2));
+            foreach (var hand in new[] { first.X, first.O })
+                Assert.That((hand.Energy, hand.ExpandCards, hand.RotateCards), Is.EqualTo((6, 0, 0)));
+        }
+
         /// <summary>Whole games of the bot, so that every helper has seen such games.</summary>
         [Test]
         public void HelpersAndBot_ManageWholeGames([Range(0, 5)] int seed)

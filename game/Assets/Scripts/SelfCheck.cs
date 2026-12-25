@@ -217,7 +217,8 @@ namespace Caro5D.Game
             if (Argument("-level") != null) yield return Click(app, $"level-{level}");
             if (Has("-full")) yield return Click(app, "full-game");
             yield return Click(app, "play");
-            if (app.Session.State.Setup.Timelines != (Has("-full") ? 2 : 1)) Debug.LogError($"the game began with {app.Session.State.Setup.Timelines} timelines");
+            var begun = app.Session.State.Setup;
+            if (begun.Timelines != 2 || begun.X.ExpandCards != (Has("-full") ? 1 : 0)) Debug.LogError($"the game began with {begun.Timelines} timelines and {begun.X.ExpandCards} cards");
             if (app.Session.Computer != player.Opponent() || app.Level != level) Debug.LogError($"the computer plays {app.Session.Computer}, {app.Level}");
             var limit = Argument("-steps") is string steps ? int.Parse(steps) : int.MaxValue;
             var longest = 0.0;
@@ -280,6 +281,8 @@ namespace Caro5D.Game
         IEnumerator BrokenComputer(App app)
         {
             app.Think = (seed, level, state) => throw new InvalidOperationException(OnPurpose);
+            // One board, so that every click is a whole turn.
+            yield return Click(app, "two-timelines");
             yield return Click(app, "play");
             for (var turn = 1; turn <= 3; turn++)
             {
@@ -370,7 +373,9 @@ namespace Caro5D.Game
         /// <summary>The game gets what was chosen on the start screen, also when the language changes in between.</summary>
         IEnumerator StartScreen(App app)
         {
-            foreach (var (button, timelines, cards) in new[] { ("full-game", 2, 1), ("first-game", 1, 0) })
+            // Somebody new gets the first game, and that one has two timelines too: with one, nothing of the game shows.
+            if ((app.Hud.Chosen.Timelines, app.Hud.Chosen.X.ExpandCards) != (2, 0)) Debug.LogError($"somebody new starts with {app.Hud.Chosen.Timelines} timelines and {app.Hud.Chosen.X.ExpandCards} cards");
+            foreach (var (button, timelines, cards) in new[] { ("full-game", 2, 1), ("first-game", 2, 0) })
             {
                 yield return Click(app, button);
                 var chosen = app.Hud.Chosen;
@@ -381,14 +386,15 @@ namespace Caro5D.Game
             var setup = app.Session.State.Setup;
             var got = string.Join(" ", new[] { setup.X, setup.O }.Select(p => $"{p.Energy},{p.ExpandCards},{p.RotateCards}"));
             if (app.Level != Level.Normal) Debug.LogError($"the computer plays {app.Level}");
-            if (got != "4,0,0 7,0,1" || setup.Timelines != 2) Debug.LogError($"the game starts with {got} and {setup.Timelines} timelines");
+            // The button for two timelines was pressed once, and that turned them off.
+            if (got != "4,0,0 7,0,1" || setup.Timelines != 1) Debug.LogError($"the game starts with {got} and {setup.Timelines} timelines");
             var turn = app.Rig.Surface.panel.visualTree.Q("turn").Q<Label>().text;
 
             // The ruler stays as low as the camera takes for granted, or it lies over the boards. The panel needs some frames for its layout.
             for (var i = 0; i < 4; i++) yield return null;
             var ruler = app.Rig.Surface.panel.visualTree.Q("ruler").worldBound;
             if (ruler.yMin < app.Rig.Bottom) Debug.LogError($"the ruler begins at {ruler.yMin}, and boards are shown down to {app.Rig.Bottom}");
-            if (turn != "Tới lượt bạn" || app.Session.State.History.Count != 2) Debug.LogError($"it says {turn} after {app.Session.State.History.Count} moves");
+            if (turn != "Tới lượt bạn" || app.Session.State.History.Count != 1) Debug.LogError($"it says {turn} after {app.Session.State.History.Count} moves");
         }
 
         /// <summary>Clicks where the lesson points, and once somewhere else, until it is over.</summary>

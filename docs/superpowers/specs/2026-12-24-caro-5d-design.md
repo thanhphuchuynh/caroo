@@ -43,7 +43,7 @@ Game caro có du hành thời gian và nhiều timeline, lấy cảm hứng từ
 ### 3.2. Bắt đầu ván
 
 - Hai timeline 0 và +1, mỗi timeline một bàn 7x7 trống. Mỗi lượt đánh hai bàn ngay từ đầu, và quân trên cả hai đều là quân đánh trực tiếp. **[Bạn chọn, ngày 2026-12-24, số liệu ở mục 3.10]**
-- Bài học và "Ván đầu (không thẻ)" chỉ có một timeline, để người mới đỡ rối. Màn bắt đầu có nút đổi giữa một và hai.
+- Bài học chỉ có một timeline, để người mới đỡ rối. "Ván đầu (không thẻ)" mở bằng hai timeline như ván đầy đủ, chỉ bỏ thẻ. **[Bạn chọn, ngày 2026-12-25]** Lý do: với một timeline, không thẻ và máy Dễ, chỉ 8–14% số lượt có đường phải chặn và 15% số ván hoà; với hai timeline là 33–73% và 0%. Màn bắt đầu có nút đổi giữa một và hai.
 - Mỗi người có 6 năng lượng, không hồi. **[Bạn chọn]**
 - Mỗi người có 1 thẻ mở rộng. **[Bạn chọn]**
 - Mỗi người có 1 thẻ xoay. **[Bạn chọn có thẻ, số lượng là đề xuất]**

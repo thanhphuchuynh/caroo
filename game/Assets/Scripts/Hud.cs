@@ -61,8 +61,6 @@ namespace Caro5D.Game
                 get => new PlayerSetup(energy, hasExpand ? 1 : 0, hasRotate ? 1 : 0);
                 set => Set(value.Energy, value.ExpandCards > 0, value.RotateCards > 0);
             }
-
-            public void TakeCards() => Set(energy, false, false);
         }
 
         /// <summary>What one player has left: a circle for each energy, and the two cards, which are buttons.</summary>
@@ -211,12 +209,7 @@ namespace Caro5D.Game
             choices.Add(x.Element);
             choices.Add(o.Element);
             var sets = Box(card, "sets", "row");
-            firstGame = Button(sets, "first-game", Texts.FirstGame, () =>
-            {
-                x.TakeCards();
-                o.TakeCards();
-                StartWith(1);
-            });
+            firstGame = Button(sets, "first-game", Texts.FirstGame, () => Choose(GameSetup.First));
             fullGame = Button(sets, "full-game", Texts.FullGame, () => Choose(GameSetup.Default));
             twoTimelines = Button(sets, "two-timelines", Texts.TwoTimelines, () => StartWith(hasTwoTimelines ? 1 : 2));
             x.Changed = o.Changed = MarkChosen;
@@ -224,7 +217,7 @@ namespace Caro5D.Game
             Button(go, "play", Texts.Play, Play, App.IsNew ? null : "main");
             Button(go, "learn", Texts.Learn, Learn, App.IsNew ? "main" : null);
             Button(go, "start-rules", Texts.ShowRules, ShowRules);
-            Choose(App.IsNew ? Lesson.Setup : GameSetup.Default);
+            Choose(App.IsNew ? GameSetup.First : GameSetup.Default);
             var languages = Box(card, "languages", "row");
             foreach (Language language in Enum.GetValues(typeof(Language)))
                 Button(languages, $"language-{language}", Texts.NameOf(language), () => app.Speak(language), "language")
@@ -368,7 +361,7 @@ namespace Caro5D.Game
         void MarkChosen()
         {
             bool Is(PlayerSetup player, int cards) => player.Energy == 6 && player.ExpandCards == cards && player.RotateCards == cards;
-            firstGame.EnableInClassList("on", Is(x.Value, 0) && Is(o.Value, 0) && !hasTwoTimelines);
+            firstGame.EnableInClassList("on", Is(x.Value, 0) && Is(o.Value, 0) && hasTwoTimelines);
             fullGame.EnableInClassList("on", Is(x.Value, 1) && Is(o.Value, 1) && hasTwoTimelines);
         }
 
