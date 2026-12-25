@@ -113,7 +113,7 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test]
-        public void TwoTurnStrike_MatchesBruteForce([Values("0,0,0", "1,0,0", "0,1,0", "1,0,1")] string hand)
+        public void TwoTurnStrike_MatchesBruteForce([Values("0,0,0", "1,0,0", "0,1,0", "1,0,1", "0,2,0", "1,0,0,flat")] string hand)
         {
             int wins = 0, others = 0;
             // Brute force is slow with a rotate card: it tries every cell with every card.
