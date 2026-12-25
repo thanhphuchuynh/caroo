@@ -6,8 +6,9 @@ using UnityEngine;
 namespace Caro5D.Game
 {
     /// <summary>
-    /// Plays the sounds, which are made of numbers when the app starts. A check hears nothing, it only reads what was asked
-    /// for: no check may make noise on somebody's computer.
+    /// Plays the sounds, which are made of numbers when the app starts. No check may make noise on somebody's computer, so
+    /// without a window the listener is turned all the way down. The sounds still go the whole way, or a mistake on it
+    /// would only show when a person plays.
     /// </summary>
     public sealed class Speaker
     {
@@ -27,9 +28,16 @@ namespace Caro5D.Game
         /// <summary>Every sound that was taken, in the order it was asked for.</summary>
         public IReadOnlyList<Sound> Heard => heard;
 
+        /// <summary>How many of them were given to the source so far.</summary>
+        public int Started { get; private set; }
+
+        /// <summary>True while the source plays something. A check asks, because it cannot listen.</summary>
+        public bool IsPlaying => source.isPlaying;
+
         public Speaker(GameObject on, bool isOn)
         {
             IsOn = isOn;
+            if (Application.isBatchMode) AudioListener.volume = 0;
             source = on.AddComponent<AudioSource>();
             source.playOnAwake = false;
             foreach (Sound sound in System.Enum.GetValues(typeof(Sound)))
@@ -70,7 +78,11 @@ namespace Caro5D.Game
             for (var i = waiting.Count - 1; i >= 0; i--)
             {
                 if (waiting[i].At > Time.unscaledTime) continue;
-                if (IsOn && !Application.isBatchMode) source.PlayOneShot(clips[waiting[i].Sound], Loudness);
+                if (IsOn)
+                {
+                    source.PlayOneShot(clips[waiting[i].Sound], Loudness);
+                    Started++;
+                }
                 waiting.RemoveAt(i);
             }
         }

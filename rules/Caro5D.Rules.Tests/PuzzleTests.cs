@@ -28,6 +28,33 @@ namespace Caro5D.Rules.Tests
 
         static Verdict Attack(GameState state, int turns) => new StrikeSearch(PuzzleRun.Budget, Defence.Full).Attack(state, turns);
 
+        /// <summary>After a first stone that spoils the win there is nothing to point at. For a hint, that stone comes back.</summary>
+        [Test]
+        public void AStoneThatSpoilsTheWin_ComesBackForTheHint()
+        {
+            var run = new PuzzleRun(Join());
+            run.Session.Click(At(0, 4, -3, 3));
+            Assert.That(run.Session.State.History.Count, Is.EqualTo(run.Puzzle.Start.History.Count + 1), "the stone is played");
+            Assert.That(run.State, Is.EqualTo(PuzzleState.Solving), "half a turn is not judged");
+            Assert.That(run.HintMove, Is.Null, "no win is left with this stone");
+
+            Assert.That(run.BackToAWin(), Is.True);
+            Assert.That(run.Session.State, Is.SameAs(run.Puzzle.Start));
+            Assert.That(run.HintMove, Is.Not.Null);
+        }
+
+        [Test]
+        public void AStoneOfTheWin_StaysForTheHint()
+        {
+            var run = new PuzzleRun(Join());
+            var first = run.HintMove!;
+            run.Session.Click(new Spot(first.Timeline, first.Board, first.Cell));
+
+            Assert.That(run.BackToAWin(), Is.False);
+            Assert.That(run.Session.State.History.Count, Is.EqualTo(run.Puzzle.Start.History.Count + 1));
+            Assert.That(run.HintMove, Is.Not.Null);
+        }
+
         [Test]
         public void ThereAreTwelve_ThreeOfEachGroup_InOrder()
         {
