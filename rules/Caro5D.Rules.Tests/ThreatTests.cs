@@ -45,6 +45,36 @@ namespace Caro5D.Rules.Tests
             Assert.That(Threats.WinningMove(TestGame.PlayWith("0,0,0", "6,0,0", TestGame.Missed)), Is.Null, "no energy");
         }
 
+        /// <summary>Four more stones after the win that X missed on board 8. Going back there is three turns now.</summary>
+        const string MissedLongAgo = TestGame.Missed + ", 0 10 -3 0, 0 11 3 3, 0 12 3 -3, 0 13 -3 3";
+
+        static GameState WithOneEnergy(bool flatJumps, string moves) =>
+            TestGame.Play(GameState.Start(new GameSetup(new PlayerSetup(1, 0, 0, flatJumps), new PlayerSetup(1, 0, 0))), moves.Split(','));
+
+        [Test]
+        public void Past_AsksTheRulesWhatGoingBackCosts()
+        {
+            var state = WithOneEnergy(flatJumps: true, string.Join(",", TestGame.Ten));
+            Assert.That(Threats.Past(state, Side.X).Select(p => p.Board.Number), Is.EqualTo(new[] { 8, 6, 4, 2, 0 }));
+            Assert.That(Threats.Past(state, Side.O).Select(p => p.Board.Number), Is.EqualTo(new[] { 9 }), "O pays for every turn");
+        }
+
+        [Test]
+        public void MissedWinLongAgo_IsFoundWithFlatJumps()
+        {
+            var state = WithOneEnergy(flatJumps: true, MissedLongAgo);
+            Assert.That(Threats.WinningMove(state)?.ToString(), Is.EqualTo("0 8 3 0"));
+            Assert.That(Finish(state).Result, Is.EqualTo(GameResult.XWins));
+            Assert.That(new Bot(1).Choose(state).ToString(), Is.EqualTo("0 8 3 0"));
+            Assert.That(Texts.Chance(state), Is.EqualTo("X can win now, back on board 8 of timeline 0"));
+            Assert.That(Texts.Price(state, 0, 8), Is.EqualTo("1 energy"));
+
+            var usual = WithOneEnergy(flatJumps: false, MissedLongAgo);
+            Assert.That(Threats.WinningMove(usual), Is.Null);
+            Assert.That(Texts.Chance(usual), Is.Empty);
+            Assert.That(Texts.Price(usual, 0, 8), Is.EqualTo("costs 3, you have 1"));
+        }
+
         [Test]
         public void WinningMove_MatchesBruteForce()
         {

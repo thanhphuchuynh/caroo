@@ -98,7 +98,7 @@ namespace Caro5D.Rules
         /// <summary>X plays on even boards, O on odd ones.</summary>
         public static Side MoverOf(int boardNumber) => boardNumber % 2 == 0 ? Side.X : Side.O;
 
-        /// <summary>What playing on this board costs: 0 on a latest board, null when there is no such board.</summary>
+        /// <summary>What playing on this board costs its mover: 0 on a latest board, null when there is no such board.</summary>
         public int? JumpCost(int timeline, int board)
         {
             var index = IndexOf(timeline);
@@ -159,7 +159,7 @@ namespace Caro5D.Rules
             MoveResult Succeed(IReadOnlyList<Timeline> next, Line? winningLine, bool usedRotation)
             {
                 var left = new PlayerSetup(hand.Energy - cost,
-                    hand.ExpandCards - (expands ? 1 : 0), hand.RotateCards - (usedRotation ? 1 : 0));
+                    hand.ExpandCards - (expands ? 1 : 0), hand.RotateCards - (usedRotation ? 1 : 0), hand.FlatJumps);
                 return new MoveResult(MoveError.None, new GameState(Setup,
                     side == Side.X ? left : x, side == Side.O ? left : o, next, HistoryWith(move), winningLine));
             }
@@ -221,7 +221,14 @@ namespace Caro5D.Rules
 
         PlayerSetup HandOf(Side side) => side == Side.X ? x : o;
 
-        /// <summary>One energy for each of the player's own turns, rounded up: the timeline may have stopped on the opponent's.</summary>
-        static int CostOf(Timeline timeline, int board) => (timeline.Latest.Number - board + 1) / 2;
+        /// <summary>
+        /// One energy for each of the mover's own turns, rounded up: the timeline may have stopped on the opponent's. With
+        /// flat jumps it is one energy however far.
+        /// </summary>
+        int CostOf(Timeline timeline, int board)
+        {
+            var turns = (timeline.Latest.Number - board + 1) / 2;
+            return HandOf(MoverOf(board)).FlatJumps ? Math.Min(turns, 1) : turns;
+        }
     }
 }

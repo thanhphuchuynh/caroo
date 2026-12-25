@@ -9,11 +9,15 @@ namespace Caro5D.Rules
         public int ExpandCards { get; }
         public int RotateCards { get; }
 
-        public PlayerSetup(int energy, int expandCards, int rotateCards)
+        /// <summary>Going back in time costs this player 1 energy, however far.</summary>
+        public bool FlatJumps { get; }
+
+        public PlayerSetup(int energy, int expandCards, int rotateCards, bool flatJumps = false)
         {
             Energy = InRange(energy, 99, nameof(energy));
             ExpandCards = InRange(expandCards, 3, nameof(expandCards));
             RotateCards = InRange(rotateCards, 3, nameof(rotateCards));
+            FlatJumps = flatJumps;
         }
 
         static int InRange(int value, int max, string name) => Limits.InRange(value, 0, max, name);
