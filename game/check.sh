@@ -69,20 +69,25 @@ check win-at-once -open "$games/cross.txt" -moves -1 -win-drawn &
 check win-on-one-board -open "$games/cards.txt" -moves -1 -win-drawn -animate &
 check win-six -open "$games/six.txt" -moves -1 -win-drawn -animate &
 check win-six-at-once -open "$games/six.txt" -moves -1 -win-drawn &
+check hits -open "$games/cards.txt" -hits &
+check cancel -open "$games/cards.txt" -moves 10 -cancel "0 10 1 -1 expand" &
+wait
+
+# Points in a game, and a run: the shop, the end, the things that help, the boss as O. Their own turn at the machine,
+# because each plays several games.
 check points -points &
 check points-animated -points -animate &
 check points-vietnamese -points -vietnamese -size 900x640 &
 check run -run &
 check run-animated -run -animate &
 check run-vietnamese -run -vietnamese -size 900x640 &
+wait
 check help -help &
 check help-animated -help -animate &
 check boss -boss &
 check boss-small -boss -vietnamese -size 900x640 &
 check full -full &
 check full-small -full -vietnamese -size 900x640 &
-check hits -open "$games/cards.txt" -hits &
-check cancel -open "$games/cards.txt" -moves 10 -cancel "0 10 1 -1 expand" &
 wait
 
 # Nobody touches the camera, and still every move can be made.
