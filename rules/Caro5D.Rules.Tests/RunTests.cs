@@ -242,19 +242,19 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void Buying_TakesTheCoins_AddsTheItem_AndLeavesItsPlaceEmpty()
         {
-            var shop = Shop(1000, Item.Battery, Item.Hourglass, Item.TimeCard);
+            var shop = Shop(10_000, Item.Battery, Item.Hourglass, Item.TimeCard);
             var place = PlaceOf(shop, Item.Hourglass);
             var price = Run.PriceOf(Item.Hourglass);
             Assert.That((shop.Price(place), shop.CanBuy(place)), Is.EqualTo((price, true)));
 
             var bought = shop.Buy(place);
-            Assert.That((bought.Phase, bought.Stage, bought.Coins, bought.Score), Is.EqualTo((RunPhase.Shop, 1, 1000 - price, 1000)), "what is spent stays in the score");
+            Assert.That((bought.Phase, bought.Stage, bought.Coins, bought.Score), Is.EqualTo((RunPhase.Shop, 1, 10_000 - price, 10_000)), "what is spent stays in the score");
             Assert.That(bought.Items, Is.EqualTo(new[] { Item.Hourglass }));
             Assert.That(bought.Offers, Is.EqualTo(shop.Offers.Select((item, at) => at == place ? null : item)), "the other two stay where they are");
             Assert.That(bought.CanBuy(place), Is.False);
             Assert.Throws<InvalidOperationException>(() => bought.Buy(place));
             Assert.Throws<InvalidOperationException>(() => bought.Price(place), "nothing lies there");
-            Assert.That((shop.Coins, shop.Items.Count, shop.Offers[place]), Is.EqualTo((1000, 0, (Item?)Item.Hourglass)), "a run never changes");
+            Assert.That((shop.Coins, shop.Items.Count, shop.Offers[place]), Is.EqualTo((10_000, 0, (Item?)Item.Hourglass)), "a run never changes");
 
             Assert.That(bought.Buy(PlaceOf(bought, Item.TimeCard)).Items, Is.EqualTo(new[] { Item.Hourglass, Item.TimeCard }), "in the order they were bought");
         }
@@ -496,7 +496,7 @@ namespace Caro5D.Rules.Tests
             {
                 run = Step("playing", run.Playing(OddLine + game));
                 if (game % 3 == 1) run = Step("playing", Step("drawn", run.AfterGame(GameResult.Draw, 0)).Playing(OddLine));
-                run = Step("won", Won(run, 600 + 40 * game));
+                run = Step("won", Won(run, 2000 + 40 * game));
                 if (run.Phase != RunPhase.Shop) break;
 
                 if (run.Items.Count == Run.MostItems) run = Step("dropped", run.Drop(run.Items[game % Run.MostItems]));
