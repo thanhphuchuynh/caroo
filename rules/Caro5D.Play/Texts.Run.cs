@@ -107,7 +107,7 @@ namespace Caro5D.Play
             : Say($"Score {Amount(score)} · best {Amount(bestBefore)}", $"Điểm {Amount(score)} · cao nhất {Amount(bestBefore)}");
 
         public static string Furthest(int opponent) => Say($"Furthest: opponent {opponent}", $"Xa nhất: đối thủ {opponent}");
-        public static string RunsCleared(int runs) => Say($"Runs cleared: {runs}", $"Số lần vượt ải: {runs}");
+        public static string RunsCleared(int runs) => Say($"Runs cleared: {Amount(runs)}", $"Số lần vượt ải: {Amount(runs)}");
         public static string NewItem(Item item) => Say($"New item for later runs: {NameOf(item)}", $"Món mới cho các lượt sau: {NameOf(item)}");
 
         // "Run" alone is the text above in here, so the class is called by its full name.
@@ -116,7 +116,7 @@ namespace Caro5D.Play
         /// <summary>The number of the opponent that the run stands at. A cleared run stands at the last one.</summary>
         static int StandsAt(Run run) => Math.Min(run.Stage + 1, Opponents);
 
-        /// <summary>Coins and points with the thousands apart: 1,180 in English, 1.180 in Vietnamese.</summary>
+        /// <summary>A number that can be large, with the thousands apart: 1,180 in English, 1.180 in Vietnamese.</summary>
         static string Amount(int amount)
         {
             var english = amount.ToString("#,0", CultureInfo.InvariantCulture);
