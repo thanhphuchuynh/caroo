@@ -85,6 +85,32 @@ namespace Caro5D.Game
         /// <summary>The cells of the hint, while it is shown.</summary>
         IReadOnlyList<Spot> hinted = new Spot[0];
 
+        /// <summary>How many cells of the row that won have had their note.</summary>
+        int cellsHeard;
+
+        /// <summary>True from the stone that won until the strip says so.</summary>
+        bool isWinToCome;
+
+        static readonly Sound[] notes = { Sound.Note1, Sound.Note2, Sound.Note3, Sound.Note4, Sound.Note5 };
+
+        /// <summary>False between the stone that wins and the last cell of its row: first the row is drawn, then the strip says who won.</summary>
+        public bool IsResultShown => Session.State.WinningLine == null || View.IsWinDrawn;
+
+        /// <summary>A note for every cell of the row as it appears. With the last one the strip says who won, and that has its sound too.</summary>
+        void FollowTheWin()
+        {
+            var cells = View.WinCells;
+            if (cells == cellsHeard) return;
+            // A slow frame can bring two cells at once. Their notes still come one after the other.
+            if (!IsStill)
+                for (var cell = cellsHeard; cell < cells; cell++) Speaker.Play(notes[cell], (cell - cellsHeard) * .07f);
+            cellsHeard = cells;
+            if (!View.IsWinDrawn || !isWinToCome) return;
+            isWinToCome = false;
+            Speaker.Play(Session.State.WinningLine!.Side == Session.Computer ? Sound.Lose : Sound.Win, IsStill ? 0 : .4f);
+            Hud.Refresh(notice, lesson);
+        }
+
         /// <summary>Which pair of boards is on the light table.</summary>
         int light;
 
@@ -360,6 +386,7 @@ namespace Caro5D.Game
             var isPlayed = Session.State != state;
             if (isPlayed)
             {
+                isWinToCome = Session.State.WinningLine != null;
                 Speaker.Play(Sounds.Of(state, Session.State));
                 ForgetSlip();
                 CountResult();
@@ -427,8 +454,8 @@ namespace Caro5D.Game
                 thinking = Task.Run(() => think(seed, level, state));
             }
 
-            // Time to see what was played before.
-            plannedAt = Time.unscaledTime + View.TimeLeft + (isAnswer ? .7f : 1.1f);
+            // Time to see what was played before, and the row that won.
+            plannedAt = Time.unscaledTime + View.TimeLeft + View.WinTimeLeft + (isAnswer ? .7f : 1.1f);
             if (planned == null) LookAtTargets();
             else if (IsStill) DoPlanned();
         }
@@ -789,6 +816,7 @@ namespace Caro5D.Game
         {
             if (Hud == null) return;
             Speaker.Update();
+            FollowTheWin();
             if (planned != null && MayGoOn) DoPlanned();
             if (reviewing != null && reviewing.IsCompleted) ShowSlip();
             if (modifiers.Any(Input.GetKey))

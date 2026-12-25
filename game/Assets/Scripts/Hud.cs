@@ -512,6 +512,14 @@ namespace Caro5D.Game
             var state = session.State;
             foreach (var hand in hands) hand.Refresh(session);
 
+            // The row that won is drawn first. Until then the strip keeps what it said, without the hints for a turn.
+            if (!app.IsResultShown)
+            {
+                foreach (var hidden in new VisualElement[] { todo, chance, danger, results, tally }) Show(hidden, false);
+                RefreshRest(notice, lesson, session, state);
+                return;
+            }
+
             var side = state.ToMove ?? state.WinningLine?.Side;
             status.text = Texts.Status(state, session.Computer);
             todo.text = state.WinningLine != null ? Texts.How(state) : Texts.Todo(state);
@@ -541,6 +549,12 @@ namespace Caro5D.Game
             turn.EnableInClassList("x", side == Side.X);
             turn.EnableInClassList("o", side == Side.O);
 
+            RefreshRest(notice, lesson, session, state);
+        }
+
+        /// <summary>Everything that does not depend on who won: the note, the tools, the preview.</summary>
+        void RefreshRest(string notice, Lesson? lesson, Session session, GameState state)
+        {
             var help = session.Wants != Card.None && session.Pending == null && session.Message == "" ? Texts.ClickACell : "";
             message.text = string.Join(" ", new[] { lesson?.Text ?? "", session.Message, notice, help }.Where(t => t != ""));
             Show(message, message.text != "");

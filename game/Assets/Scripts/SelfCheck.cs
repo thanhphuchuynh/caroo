@@ -76,8 +76,10 @@ namespace Caro5D.Game
 
             if (!(Argument("-open") is string file)) return;
             var game = GameRecord.Read(File.ReadAllText(file));
+            // A negative number counts from the end: -1 is the game without its last move.
             if (Argument("-moves") is string moves)
-                game = game.History.Take(int.Parse(moves)).Aggregate(GameState.Start(game.Setup), (state, move) => state.TryApply(move).State);
+                game = game.History.Take(int.Parse(moves) < 0 ? game.History.Count + int.Parse(moves) : int.Parse(moves))
+                    .Aggregate(GameState.Start(game.Setup), (state, move) => state.TryApply(move).State);
             Game = game;
         }
 
@@ -124,6 +126,7 @@ namespace Caro5D.Game
             if (Has("-tally")) yield return Tally(app);
             if (Has("-review")) yield return Review(app);
             if (Has("-sounds")) yield return Hear(app);
+            if (Has("-win-drawn")) yield return WinDrawn(app);
             if (Argument("-cancel") is string cancelled) yield return CancelPreview(app, Move.Parse(cancelled));
 
             if (Has("-plain")) app.ToggleNearWins();
@@ -137,7 +140,7 @@ namespace Caro5D.Game
                 app.Session.ChooseCard(move.Card);
                 if (app.Session.Pending == null || app.Session.Message != "") Debug.LogError($"cannot preview {preview}: {app.Session.Message}");
             }
-            if (Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds"))
+            if (Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds") || Has("-win-drawn"))
             {
                 app.View.Finish();
                 if (Argument("-shot") is string picture) yield return Shoot(picture);
@@ -501,6 +504,49 @@ namespace Caro5D.Game
             count = heard.Count;
             for (var i = 0; i < 10; i++) app.Speaker.Play(Sound.Press);
             if (heard.Count - count != 4) Debug.LogError($"of ten sounds at once {heard.Count - count} were taken");
+        }
+
+        /// <summary>
+        /// The stone that wins is played. With -animate the row is drawn cell by cell with a note for each, and only then the
+        /// strip says who won. Without, everything is there at once.
+        /// </summary>
+        IEnumerator WinDrawn(App app)
+        {
+            var root = app.Rig.Surface.panel.visualTree;
+            var heard = app.Speaker.Heard;
+            var last = GameRecord.Read(File.ReadAllText(Argument("-open")!)).History.Last();
+            var count = heard.Count;
+            yield return Play(app, last);
+            if (app.Session.State.WinningLine == null)
+            {
+                Debug.LogError("the last move does not win");
+                yield break;
+            }
+
+            if (Moves)
+            {
+                yield return null;
+                if (app.View.WinCells >= 5 || app.View.IsWinDrawn || app.IsResultShown) Debug.LogError($"right after the stone {app.View.WinCells} cells of the row are drawn");
+                if (IsShown(root.Q("play-again")) || root.Q("turn").ClassListContains("won")) Debug.LogError("the strip says who won before the row is drawn");
+                var seen = new List<int>();
+                var until = Time.realtimeSinceStartup + 4;
+                while (!app.View.IsWinDrawn && Time.realtimeSinceStartup < until)
+                {
+                    if (seen.Count == 0 || seen[seen.Count - 1] != app.View.WinCells) seen.Add(app.View.WinCells);
+                    yield return null;
+                }
+                // On a busy computer a frame can bring two cells. They must still come in more than one step, and never go back.
+                if (seen.Count < 2 || seen.Zip(seen.Skip(1), (a, b) => b - a).Any(step => step < 1))
+                    Debug.LogError($"the cells of the row came as {string.Join(" ", seen)}");
+                yield return null;
+                yield return null;
+            }
+
+            var sounds = string.Join(" ", heard.Skip(count));
+            var wanted = Moves ? "Note1 Note2 Note3 Note4 Note5 Win" : "Win";
+            if (app.View.WinCells != 5 || !app.IsResultShown) Debug.LogError($"{app.View.WinCells} cells of the row are drawn in the end");
+            if (!IsShown(root.Q("play-again")) || !root.Q("turn").ClassListContains("won")) Debug.LogError("the strip does not say who won");
+            if (!sounds.EndsWith(wanted) || sounds.Contains("Note") != Moves) Debug.LogError($"winning sounds like \"{sounds}\"");
         }
 
         /// <summary>The mouse plays its side like the bot does, until the game is over.</summary>

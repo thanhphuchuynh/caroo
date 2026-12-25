@@ -127,6 +127,18 @@ namespace Caro5D.Game
         float clock;
         float presentFrom;
 
+        /// <summary>
+        /// The row that won is drawn cell by cell. This clock begins below zero, while the stone that won is still on its
+        /// way, and then counts the seconds of the drawing.
+        /// </summary>
+        float winClock = float.MaxValue;
+        GameState? won;
+        bool marksNearWins;
+        int winCellsDrawn;
+
+        /// <summary>Seconds from one cell of the winning row to the next, and how much longer where the row goes to another board.</summary>
+        const float CellSeconds = .12f, BoardSeconds = .25f;
+
         public Table Table { get; private set; } = null!;
 
         public void Init(CameraRig rig, VisualElement names)
@@ -217,6 +229,15 @@ namespace Caro5D.Game
             clock = motion == null || start == MotionStart.Skip ? float.MaxValue : start == MotionStart.Card ? motion.CardStart : 0;
             if (start == MotionStart.Skip) presentFrom = float.NaN;
 
+            // A game that was just won draws its row. One that is shown again, or was opened as it is, has it already.
+            if (shown.WinningLine == null) won = null;
+            else if (shown != won)
+            {
+                won = shown;
+                winClock = start == MotionStart.Skip || App.IsStill || motion == null ? float.MaxValue : -motion.Length;
+            }
+            marksNearWins = nearWins;
+
             foreach (var pin in pins) pin.Element.RemoveFromHierarchy();
             pins.Clear();
             DrawDesk();
@@ -275,12 +296,36 @@ namespace Caro5D.Game
 
         public bool IsMoving => motion != null && clock < motion.Length;
 
+        /// <summary>How many cells of the row that won are drawn by now: none without a win, all five when nothing moves.</summary>
+        public int WinCells
+        {
+            get
+            {
+                if (!(shown?.WinningLine is Line win)) return 0;
+                var cells = 0;
+                for (var i = 0; i < win.Cells.Count; i++)
+                    if (winClock >= i * CellSeconds + (win.Cells[i].Timeline != win.Cells[0].Timeline ? BoardSeconds : 0)) cells++;
+                return cells;
+            }
+        }
+
+        /// <summary>True when there is no row to draw, or all of it is there.</summary>
+        public bool IsWinDrawn => shown?.WinningLine == null || WinCells == shown.WinningLine.Cells.Count;
+
+        /// <summary>How long the drawing of the row still takes, in seconds, the stone before it included.</summary>
+        public float WinTimeLeft => IsWinDrawn ? 0 : 4 * CellSeconds + BoardSeconds - winClock;
+
         /// <summary>How long the movement still takes, in seconds.</summary>
         public float TimeLeft => IsMoving ? motion!.Length - clock : 0;
 
         /// <summary>Goes straight to the end of the movement, so that nobody has to wait for it.</summary>
         public void Finish()
         {
+            if (!IsWinDrawn)
+            {
+                winClock = float.MaxValue;
+                DrawMarks(marksNearWins);
+            }
             if (!IsMoving) return;
             clock = float.MaxValue;
             Animate();
@@ -625,9 +670,10 @@ namespace Caro5D.Game
                     foreach (var missing in line.Missing) sketch.OnBoard(CentreOf(missing)).Corners(At(missing.Cell), .42f, .09f, Palette.Of(line.Side));
                 }
             }
-            if (shown.WinningLine is Line win)
+            winCellsDrawn = WinCells;
+            if (shown.WinningLine is Line win && winCellsDrawn > 0)
             {
-                var cells = win.Cells.Select(c => new Spot(c.Timeline, LatestOf(c.Timeline).Number, c.Cell)).ToList();
+                var cells = win.Cells.Take(winCellsDrawn).Select(c => new Spot(c.Timeline, LatestOf(c.Timeline).Number, c.Cell)).ToList();
                 DrawBand(sketch, cells, Palette.Gold, Palette.Gold, 1);
                 sketch.Sheet = Sheet.Ring;
                 foreach (var cell in cells)
@@ -983,6 +1029,11 @@ namespace Caro5D.Game
             {
                 lightClock += Time.unscaledDeltaTime;
                 DrawLightTable();
+            }
+            if (!IsWinDrawn)
+            {
+                winClock += Time.unscaledDeltaTime;
+                if (WinCells != winCellsDrawn) DrawMarks(marksNearWins);
             }
             if (IsMoving)
             {
