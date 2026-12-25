@@ -134,6 +134,14 @@ namespace Caro5D.Game
             if (Has("-boss")) yield return Boss(app);
             if (Has("-full")) yield return FullOfThings(app);
             if (Has("-rule-items")) yield return RuleItems(app);
+            // For a picture: the first moment of the game against this opponent of a run.
+            if (Argument("-against") is string number)
+            {
+                var run = Caro5D.Play.Run.Start(1, RunBook.New.Unlocked);
+                for (var i = 1; i < int.Parse(number); i++) run = run.AfterGame(run.Player == Side.X ? GameResult.XWins : GameResult.OWins, 300).LeaveShop();
+                app.ContinueWith(run);
+                yield return WaitUntil(() => !app.IsBusy && !app.Session.IsComputersTurn, "the computer");
+            }
             if (Argument("-cancel") is string cancelled) yield return CancelPreview(app, Move.Parse(cancelled));
 
             // For pictures: a puzzle at its start, or the list of them.
@@ -155,7 +163,7 @@ namespace Caro5D.Game
                 app.Session.ChooseCard(move.Card);
                 if (app.Session.Pending == null || app.Session.Message != "") Debug.LogError($"cannot preview {preview}: {app.Session.Message}");
             }
-            if (Argument("-puzzle") != null || Has("-puzzle-list") || Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds") || Has("-win-drawn") || Has("-puzzles") || Has("-points") || Has("-run") || Has("-help") || Has("-boss") || Has("-full") || Has("-rule-items"))
+            if (Argument("-puzzle") != null || Has("-puzzle-list") || Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds") || Has("-win-drawn") || Has("-puzzles") || Has("-points") || Has("-run") || Has("-help") || Has("-boss") || Has("-full") || Has("-rule-items") || Argument("-against") != null)
             {
                 app.View.Finish();
                 if (Argument("-shot") is string picture) yield return Shoot(picture);
@@ -1215,6 +1223,10 @@ namespace Caro5D.Game
                 Debug.LogError($"the cards say \"{CardOf("expand-O")}\", \"{CardOf("rotate-O")}\", and for the computer \"{CardOf("expand-X")}\"");
             yield return Stone(On(0, -1, Card.Expand));
             if (CardOf("expand-O") != $"{Texts.Expand} ×1" || app.Session.State.ExpandCards(Side.O) != 1) Debug.LogError($"after one Expand card the label says \"{CardOf("expand-O")}\"");
+
+            var card = root.Q("expand-O");
+            if (card.Children().Any(part => part.resolvedStyle.display != DisplayStyle.None && (part.worldBound.xMin < card.worldBound.xMin || part.worldBound.xMax > card.worldBound.xMax)))
+                Debug.LogError("what the Expand button says does not fit on it");
 
             // The row over two timelines, as O.
             var coins = run.Coins;
