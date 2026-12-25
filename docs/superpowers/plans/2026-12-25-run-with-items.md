@@ -14,6 +14,8 @@
 
 **Execution:** the user asked for several agents in parallel. Lanes R, P and H start at once, each in its own git worktree. Lane M starts when R is merged. Lane L starts when R, P, H and M are merged. The screens (lane U) are built in the main checkout by the coordinator, because `App.cs` and `Hud.cs` are shared by every screen.
 
+**Status, 2026-12-25:** lanes R, P, H, M and U are done and merged on `feat/run` (suite 1,078, `game/check.sh` 61). Lane L (the lab and the tuning) and the rework of `Review.Better` were still running when this was written. The final review of the branch follows.
+
 ## Global Constraints
 
 - All dotnet commands go through `rules/dotnet.sh`.

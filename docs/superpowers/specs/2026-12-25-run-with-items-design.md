@@ -219,3 +219,24 @@ After the builder check (2026-12-25), also mine:
 - A game of a run is continued after closing the app, not started again.
 - The Eraser also takes back the turn that lost the game.
 - A run can be given up, and counts.
+
+## 14. As built (2026-12-25)
+
+Everything of sections 4 to 8 is built, in all three steps. Where the result differs from the text above, or fills a gap in it:
+
+- **Pops** sit under the player's own label (left for X, right for O), not beside the strip: in a narrow window the strip has no room beside it. Each pop has a tick one step of the scale higher than the one before. What a win paid comes after the sound of the win.
+- **On the labels:** the player's label says the coins and, while the game goes on, what it has paid so far (`240 coins +120`), and shows the things as small drawings. Pressing one says what it does; the Eraser and the Magnifier are used that way, and are marked while they can be. The computer's label says which opponent this is and what is special about it.
+- **A win is the run's at once. A loss is not**, until the player presses "End the run": that is where the Eraser is offered, and closing the app instead shows the lost game again.
+- **The Magnifier** marks every stone of the turn, not one, and says how sure it is: "wins by force", "holds", or "nothing is certain here, this is what the hard level would play". The last is common in the middle of a game (28 of 108 turns of bot games) and can take several seconds. It is used up when the advice is shown; closing the app while it looks costs nothing.
+- **The Sticker** halves the first place of the shop, also after "Other three".
+- **"Other three"** shows three others, and cannot be asked for when there are none.
+- **The start screen and the end of a run** say what unlocks the next two items ("Reach opponent 4 for two new items"). Not in the design; it gives the next run a reason.
+- **A hand with two or three cards of a kind** counts them down on its button ("Expand x2").
+- **A drawn game** of a run is played again.
+- **The rules page** has a paragraph on points and one on runs.
+- **Kept between sessions:** the run as text under `run` (with the game that goes on as one line, and what help was used), the records and unlocked items under `run-book`. A text that cannot be read counts as none.
+- **Not built:** a page that shows all sixteen items with the locked ones. An idea for later.
+
+Checked: 1,078 unit tests, and 61 runs of the app without a window, among them a run from the start screen through two games and two shops, closing the app in a game and in a shop, losing, giving up, the boss as O, the Eraser after a lost game, the Magnifier, five items, each in English and in Vietnamese in a small window.
+
+Not checked by anybody: how it plays for a person, and how it sounds.
