@@ -5,7 +5,7 @@ using Caro5D.Rules;
 
 namespace Caro5D.Play
 {
-    /// <summary>What a player is paid points for, in the order in which one turn pays them.</summary>
+    /// <summary>What a player is paid points for.</summary>
     public enum PointKind { Block, Threat, DoubleThreat, BackInTime, Card, Win, WinAcross, FastWin, CleanSheet }
 
     /// <summary>Points for one thing that the player did.</summary>

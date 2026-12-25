@@ -48,8 +48,9 @@ namespace Caro5D.Rules.Tests
         const string TookIt = FourRows + ", 0 3 -2 3, 1 3 0 3, 1 4 1 3 expand, 0 4 -2 0";
 
         /// <summary>
-        /// Two timelines, eight turns. In every second turn X finishes three stones on a row of the board where nobody has played,
-        /// which makes two rows that it can finish next turn, and O puts one stone on both. Nobody ever has a win at hand.
+        /// Two timelines, eight turns. In every second turn X gets its third stone on a line of cells where O has none: one on
+        /// timeline 0 and two on timeline 1. That makes two rows that X can finish next turn, and O puts one stone on both.
+        /// Nobody ever has a win at hand.
         /// </summary>
         const string EightRows =
             "0 0 -1 -3, 1 0 1 -3, 0 1 -3 -2, 1 1 -2 -2, 0 2 -1 -1, 1 2 2 -3, 0 3 0 -3, 1 3 3 -2, " +

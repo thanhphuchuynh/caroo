@@ -90,7 +90,7 @@ namespace Caro5D.Play
                 case Sound.Note5: return Finish(.45f, (0, Note(A5, .26, .09)));
                 case Sound.Win: return Finish(.5f, (0, Note(C5, .5, .22)), (.03, Note(E5, .5, .22)), (.06, Note(G5, .5, .22)), (.09, Note(C6, .5, .22)));
 
-                // A coin for points: one ping, higher than every other note and gone at once, because several come in a row.
+                // A coin for points: one ping, higher than the notes of a win and gone at once, because several come in a row.
                 // Something bought is two of them, going up.
                 case Sound.Coin: return Finish(.3f, (0, Note(E6, .09, .03)));
                 case Sound.Purchase: return Finish(.35f, (0, Note(C6, .12, .04)), (.1, Note(G6, .12, .05)));
