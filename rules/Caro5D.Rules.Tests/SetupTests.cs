@@ -85,7 +85,7 @@ namespace Caro5D.Rules.Tests
             Assert.That(table.AxesOf(2, 1), Is.EqualTo(Axes.Straight.After(Card.Rotate90)));
         }
 
-        /// <summary>Three big sheets, and X holds what the items of a run give: two of each card, and flat jumps.</summary>
+        /// <summary>Three boards of 9 by 9, and X holds what the items of a run give: two of each card, and flat jumps.</summary>
         static readonly GameSetup WithItems = new GameSetup(new PlayerSetup(6, 2, 2, flatJumps: true), Hand, 3, radius: 4);
 
         static readonly GameSetup ThreeExpandCardsEach = new GameSetup(new PlayerSetup(6, 3, 1), new PlayerSetup(6, 3, 1), 3);
@@ -101,16 +101,22 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void HelpersAndBot_ManageWholeGames()
         {
-            var games = (from setup in new[] { WithItems, ThreeExpandCardsEach }
+            var starts = new[]
+            {
+                GameState.Start(WithItems),
+                // Both sides play one of their cards on timeline 0 at once. From then on it cannot grow, and they hold two more each.
+                TestGame.Play(GameState.Start(ThreeExpandCardsEach), "0 0 0 0 expand", "1 0 0 0", "2 0 0 0", "0 1 1 1 expand", "1 1 1 1", "2 1 1 1"),
+            };
+            var games = (from start in starts
                          from levels in new[] { (X: Level.Normal, O: Level.Normal), (X: Level.Hard, O: Level.Easy) }
                          from seed in Enumerable.Range(0, 3)
-                         select (setup, levels, seed)).ToList();
+                         select (start, levels, seed)).ToList();
             int jumps = 0, expansions = 0, rotations = 0, atTheLimit = 0;
 
             Parallel.ForEach(games, game =>
             {
                 var (x, o) = (new Bot(2 * game.seed + 1, game.levels.X), new Bot(2 * game.seed + 2, game.levels.O));
-                var state = GameState.Start(game.setup);
+                var state = game.start;
                 while (state.Result == GameResult.InProgress)
                 {
                     foreach (var side in new[] { Side.X, Side.O })
@@ -133,7 +139,7 @@ namespace Caro5D.Rules.Tests
 
                 Assert.That(TestGame.Dump(GameRecord.Read(GameRecord.Write(state))), Is.EqualTo(TestGame.Dump(state)));
                 var arrows = new Table(state).Arrows;
-                foreach (var (side, hand) in new[] { (Side.X, game.setup.X), (Side.O, game.setup.O) })
+                foreach (var (side, hand) in new[] { (Side.X, state.Setup.X), (Side.O, state.Setup.O) })
                     Assert.That(arrows.Where(a => a.Jumper == side).Sum(a => a.Cost), Is.EqualTo(hand.Energy - state.Energy(side)), GameRecord.Write(state));
             });
 
