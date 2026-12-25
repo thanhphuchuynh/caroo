@@ -35,14 +35,14 @@ namespace Caro5D.Rules.Tests
         public void TheLadder_HasEightOpponents_WithABossAtFourAndAtEight() =>
             Assert.That(Run.Ladder.Select(o => (o.Number, o.Level, o.Slips, Hand(o.Hand), o.Twist, o.IsBoss)), Is.EqualTo(new[]
             {
-                (1, Level.Easy, 0.25, (6, 0, 0), Twist.NobodyHasCards, false),
+                (1, Level.Easy, 0.30, (6, 0, 0), Twist.NobodyHasCards, false),
                 (2, Level.Easy, 0.10, (6, 1, 1), Twist.None, false),
-                (3, Level.Normal, 0.0, (3, 0, 0), Twist.None, false),
-                (4, Level.Normal, 0.0, (6, 1, 1), Twist.YouMoveSecond, true),
-                (5, Level.Normal, 0.0, (6, 1, 1), Twist.None, false),
-                (6, Level.Hard, 0.0, (6, 0, 0), Twist.None, false),
-                (7, Level.Hard, 0.0, (6, 1, 1), Twist.None, false),
-                (8, Level.Hard, 0.0, (9, 2, 2), Twist.None, true),
+                (3, Level.Normal, 0.30, (3, 0, 0), Twist.None, false),
+                (4, Level.Normal, 0.25, (6, 1, 1), Twist.YouMoveSecond, true),
+                (5, Level.Normal, 0.15, (6, 1, 1), Twist.None, false),
+                (6, Level.Hard, 0.40, (6, 0, 0), Twist.None, false),
+                (7, Level.Hard, 0.30, (6, 1, 1), Twist.None, false),
+                (8, Level.Hard, 0.20, (9, 2, 2), Twist.None, true),
             }));
 
         /// <summary>What must stay true however the ladder is tuned: the player is told everything that an opponent holds.</summary>

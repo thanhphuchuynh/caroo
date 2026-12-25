@@ -133,6 +133,7 @@ namespace Caro5D.Game
             if (Has("-help")) yield return HelpInARun(app);
             if (Has("-boss")) yield return Boss(app);
             if (Has("-full")) yield return FullOfThings(app);
+            if (Has("-rule-items")) yield return RuleItems(app);
             if (Argument("-cancel") is string cancelled) yield return CancelPreview(app, Move.Parse(cancelled));
 
             // For pictures: a puzzle at its start, or the list of them.
@@ -154,7 +155,7 @@ namespace Caro5D.Game
                 app.Session.ChooseCard(move.Card);
                 if (app.Session.Pending == null || app.Session.Message != "") Debug.LogError($"cannot preview {preview}: {app.Session.Message}");
             }
-            if (Argument("-puzzle") != null || Has("-puzzle-list") || Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds") || Has("-win-drawn") || Has("-puzzles") || Has("-points") || Has("-run") || Has("-help") || Has("-boss") || Has("-full"))
+            if (Argument("-puzzle") != null || Has("-puzzle-list") || Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds") || Has("-win-drawn") || Has("-puzzles") || Has("-points") || Has("-run") || Has("-help") || Has("-boss") || Has("-full") || Has("-rule-items"))
             {
                 app.View.Finish();
                 if (Argument("-shot") is string picture) yield return Shoot(picture);
@@ -825,15 +826,47 @@ namespace Caro5D.Game
             // The next game starts at nothing. Won without taking anything back, it sets the best.
             yield return Click(app, "play-again");
             if (app.Points != 0 || Label() != Texts.ScoreOf(0) || Pops().Count != 0) Debug.LogError($"the next game begins with \"{Label()}\" and {Pops().Count} pops");
-            foreach (var (timeline, x) in new[] { (0, -1), (1, 2), (0, 0), (1, 3), (0, 1) }) yield return Stone(timeline, x, 0);
+            foreach (var (timeline, x) in new[] { (0, -1), (1, 2), (0, 0), (1, 3) }) yield return Stone(timeline, x, 0);
+            if (Moves)
+            {
+                // The stone that wins comes back while its row is still being drawn.
+                yield return Play(app, new Move(0, app.Session.State.Timelines.Single(t => t.Id == 0).Latest.Number, new Cell(1, 0)));
+                yield return WaitUntil(() => app.View.WinCells >= 2, "the first cells of the row");
+                if (app.IsResultShown) Debug.LogError("the row that won was drawn at once");
+                app.Undo();
+                yield return new WaitForSecondsRealtime(.3f);
+                if (app.Session.State.Result != GameResult.InProgress) Debug.LogError("the stone that won did not come back");
+            }
+            yield return Stone(0, 1, 0);
             yield return WaitUntil(() => app.IsResultShown, "the row that won");
             yield return null;
             yield return null;
             if (app.Points == 0 || score!.text != Texts.Score(app.Points, app.Points) || app.BestOf(app.Level) != app.Points)
                 Debug.LogError($"the strip of a game that counts says \"{score!.text}\"; it was worth {app.Points}, and the best is {app.BestOf(app.Level)}");
 
+            // A game that is lost is worth nothing. Taken back from there it is worth what it was, and none of that is paid again.
+            app.Think = (seed, level, state) => InARow(state);
+            yield return Click(app, "play-again");
+            foreach (var (timeline, x) in new[] { (0, -1), (1, 2), (0, 0), (1, 3) }) yield return Stone(timeline, x, 0);
+            var earned = app.Points;
+            for (var stone = 0; stone < 40 && app.Session.State.Result == GameResult.InProgress; stone++)
+            {
+                yield return Play(app, FarAway(app.Session.State));
+                yield return WaitUntil(() => !app.IsBusy && (!app.Session.IsComputersTurn || app.Session.State.Result != GameResult.InProgress), "the computer");
+            }
+            yield return WaitUntil(() => app.IsResultShown, "the row that won");
+            yield return new WaitForSecondsRealtime(.2f);
+            if (app.Session.State.WinningLine?.Side != Side.O || earned == 0 || app.Points != 0) Debug.LogError($"a lost game is worth {app.Points}, and was worth {earned} before");
+            var lostCount = heard.Count;
+            yield return Click(app, "undo");
+            yield return null;
+            yield return null;
+            if (app.Points != earned || Pops().Count != 0 || Coins(lostCount) != 0)
+                Debug.LogError($"after taking back from a lost game it is worth {app.Points}, not {earned}, and {Pops().Count} payments pop again with {Coins(lostCount)} coins");
+
             // Where nothing is paid, nothing about points is seen.
             yield return Click(app, "new-game");
+            yield return Click(app, "leave-game");
             yield return Click(app, "two-players");
             yield return Click(app, "play");
             yield return Play(app, app.Session.State.LegalMoves().First());
@@ -935,6 +968,11 @@ namespace Caro5D.Game
                     || !TextOf($"offer-{i}").Contains(Texts.Coins(run.Price(i))) || root.Q($"offer-{i}").enabledSelf != run.CanBuy(i))
                     Debug.LogError($"place {i} of the shop says \"{TextOf($"offer-{i}")}\" for {run.Offers[i]}");
 
+            // Enter opened the shop. Pressed twice, it must not leave it again: this shop does not come back.
+            app.Hud.Press(KeyCode.Return);
+            yield return null;
+            if (!IsShown(root.Q("shop")) || app.Run!.Phase != RunPhase.Shop) Debug.LogError("Enter leaves the shop");
+
             // Three other things cost coins, and more the next time.
             var (shown, coins) = (Offers(), run.Coins);
             if (Caption("reroll") != Texts.OtherThree(50)) Debug.LogError($"the button for three other things says \"{Caption("reroll")}\"");
@@ -979,6 +1017,13 @@ namespace Caro5D.Game
             yield return Click(app, "run");
             if (!IsShown(root.Q("shop")) || !Offers().SequenceEqual(shown) || app.Run!.Coins != run.Coins || !app.Run.Items.SequenceEqual(run.Items))
                 Debug.LogError($"after closing the app in the shop: {string.Join(" | ", Offers())}, and before: {string.Join(" | ", shown)}");
+
+            // Records that cannot be read do not take the run with them.
+            app.Damage("run-book");
+            app.Reopen();
+            yield return null;
+            if (!app.HasRun || app.Run!.Coins != run.Coins || app.Book.Furthest != 0) Debug.LogError($"with records that cannot be read the run is gone: {app.Run?.Phase}");
+            yield return Click(app, "run");
 
             // Dropping asks once more, and gives nothing back.
             coins = app.Run!.Coins;
@@ -1183,6 +1228,46 @@ namespace Caro5D.Game
             if (!IsShown(root.Q("to-shop")) || IsShown(root.Q("end-run")) || Caption("score-O") != Texts.Coins(run.Coins) || root.Q("pops").Query<Label>().ToList().Count == 0)
                 Debug.LogError($"after the win as O the strip and the label are wrong: \"{Caption("score-O")}\"");
             if (root.Q<Label>("score")?.text != Texts.Earned(app.Points)) Debug.LogError($"the strip says \"{root.Q<Label>("score")?.text}\" about the coins");
+        }
+
+        /// <summary>
+        /// The three things that change the rules, all at once: three boards of 9 by 9 to play, and going back two turns for
+        /// one energy. Every board can be read and clicked, and the price is said before it is paid.
+        /// </summary>
+        IEnumerator RuleItems(App app)
+        {
+            var root = app.Rig.Surface.panel.visualTree;
+            var run = Caro5D.Play.Run.Start(1, new[] { Item.Hourglass, Item.BigSheet, Item.ThirdNotebook }).AfterGame(GameResult.XWins, 5000);
+            foreach (var place in new[] { 0, 1, 2 }) run = run.Buy(place);
+            app.Think = (seed, level, state) => FarAway(state);
+            app.ContinueWith(run.LeaveShop());
+            var state = app.Session.State;
+            if (state.Timelines.Count != 3 || state.Timelines.Any(t => t.Latest.Radius != 4) || !state.Setup.X.FlatJumps || state.Setup.O.FlatJumps)
+            {
+                Debug.LogError($"the game has {state.Timelines.Count} timelines and boards of radius {state.Timelines[0].Latest.Radius}");
+                yield break;
+            }
+            for (var turn = 0; turn < 3; turn++)
+                for (var timeline = 0; timeline < 3; timeline++)
+                {
+                    // The outermost ring is there from the start, on every board.
+                    var count = app.Session.State.History.Count;
+                    yield return Play(app, new Move(timeline, 2 * turn, new Cell(4 - turn, 4)));
+                    if (app.Session.State.History.Count == count) Debug.LogError($"turn {turn + 1}: the stone on timeline {timeline} was not played: {app.Hud.Message}");
+                    yield return WaitUntil(() => !app.IsBusy && !app.Session.IsComputersTurn, "the computer");
+                }
+
+            // Back to the first board: three turns, one energy.
+            var before = app.Session.State;
+            yield return Click(app, app.Rig.ToPanel(app.View.InSpace(new Spot(0, 6, new Cell(0, 0)))));
+            app.Undo();
+            yield return Play(app, new Move(0, 0, new Cell(0, 0)));
+            yield return WaitUntil(() => !app.IsBusy, "the jump");
+            if (app.Session.State.Timelines.Count != 4 || app.Session.State.Energy(Side.X) != 5 || before.JumpCost(0, 0) != 1)
+                Debug.LogError($"going back three turns left {app.Session.State.Energy(Side.X)} energy, with {app.Session.State.Timelines.Count} timelines: {app.Hud.Message}");
+            yield return WaitUntil(() => !app.IsBusy && !app.Session.IsComputersTurn, "the computer");
+            foreach (var item in new[] { Item.Hourglass, Item.BigSheet, Item.ThirdNotebook })
+                if (!IsShown(root.Q($"item-{item}"))) Debug.LogError($"{item} is not on the label of the player");
         }
 
         /// <summary>Five things is the most. The shop says so, sells nothing more, and sells again when one is dropped.</summary>

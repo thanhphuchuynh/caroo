@@ -36,7 +36,7 @@ namespace Caro5D.Play
             Item.Compass => Say("One more Rotate card", "Thêm một thẻ Xoay"),
             Item.OldPhoto => Say("The opponent starts with 2 energy less", "Đối thủ bắt đầu với ít hơn 2 năng lượng"),
             Item.Highlighter => Say("Rows across two boards pay double", "Hàng nối hai bàn được điểm gấp đôi"),
-            Item.TimeCard => Say("+40 for every time you go back", "+40 mỗi lần nhảy về quá khứ"),
+            Item.TimeCard => Say("Going back in time pays 40 more", "Nhảy về quá khứ được thêm 40"),
             Item.RedPen => Say("A double threat pays +100", "Dọa đôi được +100"),
             Item.Stopwatch => Say("The bonus for a fast win counts three times", "Thưởng thắng nhanh được nhân ba"),
             Item.CleanSheet => Say("+60 for a win without playing a card", "+60 khi thắng mà không dùng thẻ"),
@@ -73,7 +73,7 @@ namespace Caro5D.Play
         public static string About(Opponent opponent)
         {
             var parts = new List<string> { NameOf(opponent.Level) };
-            if (opponent.Slips >= 0.2) parts.Add(Say("slips a lot", "hay đi hớ"));
+            if (opponent.Slips >= 0.3) parts.Add(Say("slips a lot", "hay đi hớ"));
             else if (opponent.Slips >= 0.08) parts.Add(Say("slips now and then", "thỉnh thoảng đi hớ"));
             else if (opponent.Slips > 0) parts.Add(Say("rarely slips", "hiếm khi đi hớ"));
 

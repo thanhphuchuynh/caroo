@@ -87,6 +87,7 @@ check help-animated -help -animate &
 check boss -boss &
 check boss-small -boss -vietnamese -size 900x640 &
 check full -full &
+check rule-items -rule-items &
 check full-small -full -vietnamese -size 900x640 &
 wait
 

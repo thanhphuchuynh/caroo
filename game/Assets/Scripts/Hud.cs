@@ -353,7 +353,8 @@ namespace Caro5D.Game
             shopFull = Named(Text(counter, Texts.Full, "small"), "shop-full");
             var leaving = Box(counter, "leaving", "row");
             reroll = Button(leaving, "reroll", " ", app.Reroll);
-            Key(Button(leaving, "next-opponent", Texts.NextOpponent, app.NextOpponent, "main"), "Enter");
+            // No key does this. Enter opens the shop, and pressed twice it would leave it before anything was seen.
+            Button(leaving, "next-opponent", Texts.NextOpponent, app.NextOpponent, "main");
             Show(shop, false);
 
             // The end of a run: how far it got, the records, and what it unlocked.
@@ -729,7 +730,7 @@ namespace Caro5D.Game
             }
             else if (IsShown(shop))
             {
-                if (key == KeyCode.Return || key == KeyCode.KeypadEnter) app.NextOpponent();
+                // The shop is left with its button only.
             }
             else if (!IsShown(start) || key == KeyCode.L) keys[key]();
         }

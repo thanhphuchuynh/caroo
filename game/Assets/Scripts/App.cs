@@ -148,15 +148,21 @@ namespace Caro5D.Game
         /// <summary>The run and the book as they were kept. What cannot be read is as if it had never been there.</summary>
         void ReadRun()
         {
-            (Run, Book) = (null, RunBook.New);
-            try
+            // One by one, so that neither takes the other with it.
+            Book = Read(BookKey, RunBook.Read) ?? RunBook.New;
+            Run = Read(RunKey, Play.Run.Read);
+
+            T? Read<T>(string key, Func<string, T> read) where T : class
             {
-                if (Kept(BookKey) is var book && book != "") Book = RunBook.Read(book);
-                if (Kept(RunKey) is var run && run != "") Run = Play.Run.Read(run);
-            }
-            catch (FormatException error)
-            {
-                Debug.LogWarning($"What was kept of the runs cannot be read: {error.Message}");
+                try
+                {
+                    return Kept(key) is var text && text != "" ? read(text) : null;
+                }
+                catch (FormatException error)
+                {
+                    Debug.LogWarning($"What was kept as \"{key}\" cannot be read: {error.Message}");
+                    return null;
+                }
             }
         }
 
@@ -171,6 +177,9 @@ namespace Caro5D.Game
             Hud.ShowStart(true);
             Refresh();
         }
+
+        /// <summary>For a check: what is kept under this name becomes something that cannot be read.</summary>
+        public void Damage(string key) => kept[key] = "damaged";
 
         /// <summary>For a check: goes on with this run, as if it had been played up to here.</summary>
         public void ContinueWith(Run run)
@@ -301,8 +310,18 @@ namespace Caro5D.Game
         }
 
         /// <summary>
-        /// Looks at what the game on the table is worth now, and gives what is new in it. Nothing when nothing changed, and
-        /// null when a stone that had paid was taken back.
+        /// After something was taken back: the game is worth what it is worth now, and nothing pops. Going back from a lost
+        /// game, which is worth nothing, brings its points back, but they were seen and heard before.
+        /// </summary>
+        void LookBack()
+        {
+            Look();
+            Pop(nothing, 0);
+        }
+
+        /// <summary>
+        /// After a stone: looks at what the game on the table is worth now, and gives what is new in it. Null when it is worth
+        /// less, because it was lost.
         /// </summary>
         IReadOnlyList<Payment>? Look()
         {
@@ -442,7 +461,9 @@ namespace Caro5D.Game
             cellsHeard = cells;
             if (!View.IsWinDrawn || !isWinToCome) return;
             isWinToCome = false;
-            Speaker.Play(Session.State.WinningLine!.Side == Session.Computer ? Sound.Lose : Sound.Win, IsStill ? 0 : .4f);
+            // The stone that won can be taken back while its row is still being drawn.
+            if (!(Session.State.WinningLine is Line won)) return;
+            Speaker.Play(won.Side == Session.Computer ? Sound.Lose : Sound.Win, IsStill ? 0 : .4f);
             Hud.Refresh(notice, lesson);
             // After the sound of the win, what the win paid.
             if (toPop.Count > 0) Pop(toPop, AfterTheWin);
@@ -642,10 +663,9 @@ namespace Caro5D.Game
             isAtSlip = true;
             notice = saves?.Save(Session.State) == false ? Texts.NotSaved : Texts.Slipped(slip.Board);
             ForgetLooks();
-            var fresh = Look();
+            LookBack();
             MeasureNotes();
             Refresh();
-            Pay(fresh);
             Rig.Glide(LookAgain);
         }
 
@@ -820,11 +840,10 @@ namespace Caro5D.Game
             Speaker.Play(Sound.Erase);
             notice = Texts.Erased;
             ForgetLooks();
-            var fresh = Look();
+            LookBack();
             FollowTheRun();
             MeasureNotes();
             Refresh();
-            Pay(fresh);
             Rig.Glide(LookAgain);
         }
 
@@ -898,11 +917,10 @@ namespace Caro5D.Game
             Session.Undo();
             notice = saves?.Save(Session.State) == false ? Texts.NotSaved : "";
             ForgetLooks();
-            var fresh = Look();
+            LookBack();
             FollowTheRun();
             MeasureNotes();
             Refresh();
-            Pay(fresh);
             Rig.Glide(LookAgain);
         }
 

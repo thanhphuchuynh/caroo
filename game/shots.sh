@@ -81,6 +81,7 @@ shot run-end-small - -run -stop end -vietnamese -size 900x640 &
 wait
 shot boss - -boss &
 shot shop-full - -full &
+shot rule-items - -rule-items &
 shot advice - -help -stop advice &
 shot items cards -items &
 shot rules-small - -rules -vietnamese -size 900x640 &

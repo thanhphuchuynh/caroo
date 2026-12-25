@@ -90,14 +90,14 @@ namespace Caro5D.Play
         /// <summary>Harder each time. The lab tunes how often each one slips and what it holds.</summary>
         public static IReadOnlyList<Opponent> Ladder { get; } = new[]
         {
-            new Opponent(1, Level.Easy, 0.25, new PlayerSetup(6, 0, 0), Twist.NobodyHasCards),
+            new Opponent(1, Level.Easy, 0.30, new PlayerSetup(6, 0, 0), Twist.NobodyHasCards),
             new Opponent(2, Level.Easy, 0.10, new PlayerSetup(6, 1, 1)),
-            new Opponent(3, Level.Normal, 0, new PlayerSetup(3, 0, 0)),
-            new Opponent(4, Level.Normal, 0, new PlayerSetup(6, 1, 1), Twist.YouMoveSecond, isBoss: true),
-            new Opponent(5, Level.Normal, 0, new PlayerSetup(6, 1, 1)),
-            new Opponent(6, Level.Hard, 0, new PlayerSetup(6, 0, 0)),
-            new Opponent(7, Level.Hard, 0, new PlayerSetup(6, 1, 1)),
-            new Opponent(8, Level.Hard, 0, new PlayerSetup(9, 2, 2), isBoss: true),
+            new Opponent(3, Level.Normal, 0.30, new PlayerSetup(3, 0, 0)),
+            new Opponent(4, Level.Normal, 0.25, new PlayerSetup(6, 1, 1), Twist.YouMoveSecond, isBoss: true),
+            new Opponent(5, Level.Normal, 0.15, new PlayerSetup(6, 1, 1)),
+            new Opponent(6, Level.Hard, 0.40, new PlayerSetup(6, 0, 0)),
+            new Opponent(7, Level.Hard, 0.30, new PlayerSetup(6, 1, 1)),
+            new Opponent(8, Level.Hard, 0.20, new PlayerSetup(9, 2, 2), isBoss: true),
         };
 
         /// <summary>What an item costs in the shop. A game pays about as much as one item costs. The lab tunes these.</summary>

@@ -43,7 +43,7 @@ namespace Caro5D.Rules.Tests
         /// <summary>The eight of the first ladder, and then all that an opponent could be besides.</summary>
         public static string[] OfOpponents() => new[]
         {
-            Opponent(Level.Easy, 0.25, 6, 0, 0, Twist.NobodyHasCards),
+            Opponent(Level.Easy, 0.30, 6, 0, 0, Twist.NobodyHasCards),
             Opponent(Level.Easy, 0.10, 6, 1, 1),
             Opponent(Level.Normal, 0, 3, 0, 0),
             Opponent(Level.Normal, 0, 6, 1, 1, Twist.YouMoveSecond),
@@ -52,8 +52,8 @@ namespace Caro5D.Rules.Tests
             Opponent(Level.Hard, 0, 6, 1, 1),
             Opponent(Level.Hard, 0, 9, 2, 2),
 
-            Opponent(Level.Easy, 0.2, 6, 1, 1),
-            Opponent(Level.Easy, 0.19, 6, 1, 1),
+            Opponent(Level.Easy, 0.3, 6, 1, 1),
+            Opponent(Level.Easy, 0.29, 6, 1, 1),
             Opponent(Level.Easy, 0.08, 6, 1, 1),
             Opponent(Level.Easy, 0.07, 6, 1, 1),
             Opponent(Level.Normal, 0.001, 6, 1, 1),
@@ -118,7 +118,7 @@ namespace Caro5D.Rules.Tests
                 "One more Rotate card",
                 "The opponent starts with 2 energy less",
                 "Rows across two boards pay double",
-                "+40 for every time you go back",
+                "Going back in time pays 40 more",
                 "A double threat pays +100",
                 "The bonus for a fast win counts three times",
                 "+60 for a win without playing a card",
@@ -220,7 +220,7 @@ namespace Caro5D.Rules.Tests
                 "Thêm một thẻ Xoay",
                 "Đối thủ bắt đầu với ít hơn 2 năng lượng",
                 "Hàng nối hai bàn được điểm gấp đôi",
-                "+40 mỗi lần nhảy về quá khứ",
+                "Nhảy về quá khứ được thêm 40",
                 "Dọa đôi được +100",
                 "Thưởng thắng nhanh được nhân ba",
                 "+60 khi thắng mà không dùng thẻ",
