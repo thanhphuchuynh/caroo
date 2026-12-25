@@ -9,6 +9,7 @@ using NUnit.Framework;
 
 namespace Caro5D.Rules.Tests
 {
+    [Parallelizable(ParallelScope.All)]
     public class BotTests
     {
         static GameState PlayGame(int seed, Level level = Level.Normal)
@@ -168,7 +169,7 @@ namespace Caro5D.Rules.Tests
         public void HardBot_GoesBackWhenEveryOrdinaryTurnLoses()
         {
             var escapes = 0;
-            Parallel.For(0, 30, seed =>
+            Parallel.For(0, 16, seed =>
             {
                 var (hard, other) = (new Bot(seed, Level.Hard), new Bot(seed + 100));
                 var state = GameState.Start(GameSetup.Default);

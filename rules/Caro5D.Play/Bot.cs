@@ -67,15 +67,20 @@ namespace Caro5D.Play
 
             if (played >= 4 && Strike(state, plain) is Move strike) return strike;
 
-            // Energy does not come back. Going back is worth it for a threat on the new timeline, and for nothing else:
-            // a jump without one looks like a whim, and nobody learns from it why to go back.
-            List<Option>? jumps = null;
+            // Energy does not come back. Going back is worth it for a line on the new timeline that the next stone would
+            // finish, so that the opponent has to answer there, and for nothing else: a jump without one looks like a whim,
+            // and every jump makes all later turns one board longer.
             if (played >= JumpFrom && state.Energy(side) > 0)
             {
-                foreach (var jump in Jumps())
+                // Most old boards cannot give a threat whatever is played there, and they are not looked at.
+                var edge = state.Timelines[side == Side.X ? state.Timelines.Count - 1 : 0].Latest;
+                var jumps = new List<Option>();
+                foreach (var (timeline, board) in Threats.Past(state, side))
+                    if (CouldThreaten(board, edge, side)) AddAll(jumps, timeline, board);
+                foreach (var jump in BestFirst(jumps))
                 {
                     if (jump.Score <= plain[0].Score) break;
-                    if (!Threats.MadeWith(jump.Next, side)) continue;
+                    if (!Threats.MadeWith(jump.Next, side, mostMissing: 1)) continue;
                     if (IsSafe(jump)) return jump.Move;
                     break;
                 }
@@ -101,17 +106,13 @@ namespace Caro5D.Play
 
             // Every ordinary turn loses. In the past the opponent has to win all over again, and the lost boards wait.
             if (level == Level.Hard)
-                foreach (var jump in Jumps().Take(EscapeOptions))
-                    if (jump.Next.ToMove == opponent && IsSafe(jump)) return jump.Move;
-            return options[0].Move;
-
-            List<Option> Jumps()
             {
-                if (jumps != null) return jumps;
-                jumps = new List<Option>();
-                foreach (var (timeline, board) in Threats.Past(state, side)) AddAll(jumps, timeline, board);
-                return jumps = BestFirst(jumps);
+                var escapes = new List<Option>();
+                foreach (var (timeline, board) in Threats.Past(state, side)) AddAll(escapes, timeline, board);
+                foreach (var jump in BestFirst(escapes).Take(EscapeOptions))
+                    if (jump.Next.ToMove == opponent && IsSafe(jump)) return jump.Move;
             }
+            return options[0].Move;
 
             bool IsSafe(Option option)
             {
@@ -137,6 +138,29 @@ namespace Caro5D.Play
                 var score = Score(result.State, side);
                 if (score > moreThan) to.Add(new Option(move, result.State, score));
             }
+        }
+
+        /// <summary>
+        /// False when no stone on this old board can make a line that is one stone short, with the timeline that going back
+        /// there makes. Such a line needs three stones of the side in a row of five on the old board, or three stones side by
+        /// side that were played on the timeline at the edge, which becomes the neighbour. Saves trying every cell of every
+        /// old board.
+        /// </summary>
+        static bool CouldThreaten(Board old, Board edge, Side side)
+        {
+            var own = old.Of(side);
+            var enemies = old.Of(side.Opponent());
+            var played = edge.PlayedHere(side);
+            var enemiesOfBoth = enemies | edge.Of(side.Opponent());
+            var onOld = LineTable.CountFor(old.Radius);
+            var count = LineTable.CountFor(Math.Max(old.Radius, edge.Radius));
+            for (var l = 0; l < count; l++)
+            {
+                ref readonly var line = ref LineTable.Lines[l];
+                if (l < onOld && !(line.All & enemies).Any && (line.All & own).Count() >= 3) return true;
+                if (!(line.All & enemiesOfBoth).Any && (!line.First3.Without(played).Any || !line.Last3.Without(played).Any)) return true;
+            }
+            return false;
         }
 
         /// <summary>

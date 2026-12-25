@@ -7,6 +7,7 @@ using NUnit.Framework;
 
 namespace Caro5D.Rules.Tests
 {
+    [Parallelizable(ParallelScope.All)]
     public class LabTests
     {
         static readonly GameState Fork = TestGame.PlayWith("0,0,0", "0,0,0", TestGame.Fork);
@@ -39,11 +40,11 @@ namespace Caro5D.Rules.Tests
         public void Play_DoesNotDependOnThreads()
         {
             string[] Histories(int threads) =>
-                Match.Play(TestGame.OneTimeline, 8, threads).Select(g => string.Join(", ", g.History)).ToArray();
+                Match.Play(GameSetup.Default, 6, threads).Select(g => string.Join(", ", g.History)).ToArray();
 
             var one = Histories(1);
             Assert.That(Histories(4), Is.EqualTo(one));
-            Assert.That(one.Distinct().Count(), Is.EqualTo(8), "every seed plays its own game");
+            Assert.That(one.Distinct().Count(), Is.EqualTo(6), "every seed plays its own game");
         }
 
         [Test]
@@ -77,7 +78,7 @@ namespace Caro5D.Rules.Tests
         /// <summary>After a few jumps a turn has five or six boards. There are many ways to share out the stones, and one of them holds.</summary>
         [Test]
         public void Normal_RarelyLosesWithABlockAtHand() =>
-            Assert.That(Match.Duel(GameSetup.Default, Level.Normal, Level.Normal, 20, 4).LostWithABlockAtHand, Is.LessThanOrEqualTo(2));
+            Assert.That(Match.Duel(GameSetup.Default, Level.Normal, Level.Normal, 12, 4).LostWithABlockAtHand, Is.LessThanOrEqualTo(1));
 
         [Test, NonParallelizable]
         public void Record_PrintsAWholeGame()

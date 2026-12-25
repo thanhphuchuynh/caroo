@@ -119,12 +119,16 @@ namespace Caro5D.Play
             }
         }
 
-        /// <summary>True when the side has a threat that uses the timeline it made last.</summary>
-        public static bool MadeWith(GameState after, Side side)
+        /// <summary>
+        /// True when the side has a threat that uses the timeline it made last, and that needs no more stones than this:
+        /// two is any threat, one is a line that the next stone finishes.
+        /// </summary>
+        public static bool MadeWith(GameState after, Side side, int mostMissing = 2)
         {
             var made = side == Side.X ? after.Timelines.Count - 1 : 0;
             foreach (var threat in Of(after, side))
-                if (threat.First == made || threat.Second == made) return true;
+                if ((threat.First == made || threat.Second == made)
+                    && threat.MissingOnFirst.Count() + threat.MissingOnSecond.Count() <= mostMissing) return true;
             return false;
         }
 

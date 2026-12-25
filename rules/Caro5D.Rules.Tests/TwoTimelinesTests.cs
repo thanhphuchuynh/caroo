@@ -6,6 +6,7 @@ using NUnit.Framework;
 namespace Caro5D.Rules.Tests
 {
     /// <summary>Games that begin with two timelines, as the full game does.</summary>
+    [Parallelizable(ParallelScope.All)]
     public class TwoTimelinesTests
     {
         static readonly GameSetup Two = GameSetup.Default;

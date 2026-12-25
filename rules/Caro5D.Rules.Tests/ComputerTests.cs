@@ -6,6 +6,7 @@ using NUnit.Framework;
 namespace Caro5D.Rules.Tests
 {
     /// <summary>A game against the computer.</summary>
+    [Parallelizable(ParallelScope.All)]
     public class ComputerTests
     {
         static Session After(string moves, Side computer) => new Session(TestGame.PlayWith("6,1,1", "6,1,1", moves), computer);
