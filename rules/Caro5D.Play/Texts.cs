@@ -372,7 +372,12 @@ namespace Caro5D.Play
             "they count for a row on one board, but not for a row over two timelines.\n\n" +
             "S opens the light table: the latest boards of two timelines over each other, to see the rows between them. " +
             "Z takes your stone back until your opponent plays, and against the computer as often as you like. Drag to move, scroll to zoom, right-click to cancel. " +
-            "Hold the right button and drag to turn the view. T goes back to the fixed views.",
+            "Hold the right button and drag to turn the view. T goes back to the fixed views.\n\n" +
+            $"Points: against the computer a good turn pays. Stopping a row +{Scoring.Block}, a row that the next stone finishes +{Scoring.Threat}, " +
+            $"two such rows that cannot both be stopped +{Scoring.DoubleThreat}, going back in time +{Scoring.BackInTime}, a card +{Scoring.Card}. " +
+            $"A win pays {Scoring.Win}, a row over two timelines {Scoring.WinAcross}, and a fast win more. Pass up a win, and from then on only the win pays.\n\n" +
+            "A run: eight opponents, each harder than the one before. A win turns the points into coins for the shop, " +
+            "where things from the pencil case change the games that follow. Lose once, and the run is over.",
 
             "Thắng khi có 5 quân liền một hàng trên một bàn. Hoặc 3 quân liền nhau ở một timeline nối 2 quân tiếp theo của hàng đó ở timeline kề: " +
             "cả 5 phải là quân đậm, và không có quân địch nào nằm ở 5 ô đó trên cả hai bàn.\n\n" +
@@ -390,6 +395,12 @@ namespace Caro5D.Play
             "tính cho hàng trên một bàn, không tính cho hàng nối hai timeline.\n\n" +
             "Phím S soi đèn: áp bàn mới nhất của hai timeline kề nhau để thấy hàng nối. " +
             "Phím Z đi lại, tới khi đối thủ đánh. Đấu với máy thì đi lại bao nhiêu nước cũng được. Kéo để di chuyển, cuộn để phóng to thu nhỏ, bấm chuột phải để huỷ. " +
-            "Giữ chuột phải rồi kéo để xoay góc nhìn, phím T về góc có sẵn.");
+            "Giữ chuột phải rồi kéo để xoay góc nhìn, phím T về góc có sẵn.\n\n" +
+            $"Điểm: khi đấu với máy, lượt đi hay thì được điểm. Chặn một hàng +{Scoring.Block}, tạo hàng chỉ thiếu một quân +{Scoring.Threat}, " +
+            $"hai hàng như vậy mà đối thủ không chặn được cả hai +{Scoring.DoubleThreat}, nhảy về quá khứ +{Scoring.BackInTime}, dùng thẻ +{Scoring.Card}. " +
+            $"Thắng được {Scoring.Win}, thắng bằng hàng nối hai timeline được {Scoring.WinAcross}, thắng nhanh được thêm. " +
+            "Bỏ lỡ nước thắng thì từ đó chỉ còn nước thắng là được điểm.\n\n" +
+            "Vượt ải: tám đối thủ, người sau mạnh hơn người trước. Thắng thì điểm thành xu để tiêu trong cửa hàng, " +
+            "nơi những món trong hộp bút làm các ván sau khác đi. Thua một ván là dừng.");
     }
 }

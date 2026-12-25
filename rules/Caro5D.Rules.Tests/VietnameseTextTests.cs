@@ -228,9 +228,14 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test]
-        public void Rules_HaveNineParts()
+        public void Rules_HaveTheirParts()
         {
-            Assert.That(Texts.Rules.Split("\n\n"), Has.Length.EqualTo(9));
+            Assert.That(Texts.Rules.Split("\n\n"), Has.Length.EqualTo(11));
+            Assert.That(Texts.Rules, Does.Contain("Điểm: khi đấu với máy, lượt đi hay thì được điểm. Chặn một hàng +5, tạo hàng chỉ thiếu một quân +10, " +
+                "hai hàng như vậy mà đối thủ không chặn được cả hai +50, nhảy về quá khứ +30, dùng thẻ +20. Thắng được 100, thắng bằng hàng nối hai timeline được 250, thắng nhanh được thêm. " +
+                "Bỏ lỡ nước thắng thì từ đó chỉ còn nước thắng là được điểm."));
+            Assert.That(Texts.Rules, Does.Contain("Vượt ải: tám đối thủ, người sau mạnh hơn người trước. Thắng thì điểm thành xu để tiêu trong cửa hàng, " +
+                "nơi những món trong hộp bút làm các ván sau khác đi. Thua một ván là dừng."));
             Assert.That(Texts.Rules, Does.StartWith("Thắng khi có 5 quân liền một hàng trên một bàn."));
             Assert.That(Texts.Rules, Does.Not.Contain("\r"));
             Assert.That(Texts.Rules, Does.Contain("Ván đấu mở đầu bằng hai timeline, nên lượt đầu tiên đã đánh hai bàn."));

@@ -30,7 +30,18 @@ namespace Caro5D.Rules.Tests
             var texts = typeof(Texts).GetProperties(BindingFlags.Public | BindingFlags.Static).Where(p => p.PropertyType == typeof(string)).ToList();
             Assert.That(texts, Has.Count.GreaterThan(25));
             foreach (var text in texts) IsEnglish((string)text.GetValue(null)!);
-            Assert.That(Texts.Rules.Split("\n\n"), Has.Length.EqualTo(9));
+            Assert.That(Texts.Rules.Split("\n\n"), Has.Length.EqualTo(11));
+        }
+
+        /// <summary>The numbers come from the scoring itself, so tuning it cannot leave the page behind.</summary>
+        [Test]
+        public void TheRules_SayWhatPays_AndWhatARunIs()
+        {
+            Assert.That(Texts.Rules, Does.Contain("Points: against the computer a good turn pays. Stopping a row +5, a row that the next stone finishes +10, " +
+                "two such rows that cannot both be stopped +50, going back in time +30, a card +20. A win pays 100, a row over two timelines 250, and a fast win more. " +
+                "Pass up a win, and from then on only the win pays."));
+            Assert.That(Texts.Rules, Does.Contain("A run: eight opponents, each harder than the one before. A win turns the points into coins for the shop, " +
+                "where things from the pencil case change the games that follow. Lose once, and the run is over."));
         }
 
         /// <summary>Every game that the start screen offers begins with two timelines, the first one too.</summary>
