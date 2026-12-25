@@ -31,6 +31,7 @@ namespace Caro5D.Play
             MoveError.CellAlreadyPlayed => Say("This cell was already played from this board. Choose another one.", "Từ bàn này đã đánh ô này rồi. Chọn ô khác."),
             MoveError.NotEnoughEnergy => NotEnough(state.JumpCost(move.Timeline, move.Board), state.Energy(GameState.MoverOf(move.Board))),
             MoveError.NoCardLeft => Say("No card left.", "Hết thẻ này."),
+            MoveError.BoardAtMax => Say("The board cannot grow any more.", "Bàn không to thêm được nữa."),
             MoveError.RotationMakesLine => Say("It would make 5 in a row.", "Xoay xong có ngay hàng 5."),
             MoveError.RotationKeepsTurn => Say("Play the other boards first.", "Còn bàn khác phải đánh."),
             _ => throw new ArgumentOutOfRangeException(nameof(error), error, null),

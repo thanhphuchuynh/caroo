@@ -49,7 +49,7 @@ namespace Caro5D.Rules.Tests
         }
 
         [TestCase(0)]
-        [TestCase(3)]
+        [TestCase(4)]
         public void OtherNumbers_AreRefused(int timelines) =>
             Assert.Throws<ArgumentOutOfRangeException>(() => new GameSetup(new PlayerSetup(6, 1, 1), new PlayerSetup(6, 1, 1), timelines));
 
@@ -64,7 +64,7 @@ namespace Caro5D.Rules.Tests
                 Assert.That(() => GameRecord.Read(Text.Substring(0, length)), Throws.TypeOf<FormatException>().With.Message.StartsWith("Line "));
         }
 
-        [TestCase("timelines 3")]
+        [TestCase("timelines 4")]
         [TestCase("timelines")]
         [TestCase("timelines two")]
         [TestCase("timelines 2 2")]

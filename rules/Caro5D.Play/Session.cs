@@ -104,7 +104,7 @@ namespace Caro5D.Play
         public bool Counts => Computer != null && !IsPractice && SameHand(State.Setup.X, State.Setup.O);
 
         static bool SameHand(PlayerSetup x, PlayerSetup o) =>
-            (x.Energy, x.ExpandCards, x.RotateCards) == (o.Energy, o.ExpandCards, o.RotateCards);
+            (x.Energy, x.ExpandCards, x.RotateCards, x.FlatJumps) == (o.Energy, o.ExpandCards, o.RotateCards, o.FlatJumps);
 
         /// <summary>Plays the stone, or previews it when it is a jump, when a card goes with it, or when a preview is open.</summary>
         public void Click(Spot spot)

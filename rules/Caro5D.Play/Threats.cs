@@ -191,11 +191,13 @@ namespace Caro5D.Play
             var energy = state.Energy(side);
             if (energy == 0) return past;
             foreach (var timeline in state.Timelines)
-            {
-                var latest = timeline.Latest.Number;
-                for (var number = latest - 1; number >= timeline.FirstNumber && (latest - number + 1) / 2 <= energy; number--)
-                    if (number % 2 == (side == Side.X ? 0 : 1)) past.Add((timeline, timeline.BoardAt(number)!));
-            }
+                for (var number = timeline.Latest.Number - 1; number >= timeline.FirstNumber; number--)
+                {
+                    if (GameState.MoverOf(number) != side) continue;
+                    // An older board never costs less.
+                    if (state.JumpCost(timeline.Id, number) > energy) break;
+                    past.Add((timeline, timeline.BoardAt(number)!));
+                }
             return past;
         }
     }

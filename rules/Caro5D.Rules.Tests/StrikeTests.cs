@@ -79,8 +79,25 @@ namespace Caro5D.Rules.Tests
             Assert.That(onlyByJumping, Is.GreaterThanOrEqualTo(3));
         }
 
+        /// <summary>
+        /// On boards of 9 by 9, X went back with the card Expand, so timeline +1 is 11 by 11. X holds one more of them, and
+        /// can go back to board 4 of timeline 0 while timeline +1 is still to play. Neither stone gets the card on timeline +1.
+        /// </summary>
+        [Test]
+        public void Strike_DoesNotExpandABoardThatCannotGrow()
+        {
+            var big = new GameSetup(new PlayerSetup(6, 2, 0), new PlayerSetup(6, 1, 0), 1, radius: 4);
+            var state = TestGame.Play(GameState.Start(big), "0 0 0 0", "0 1 0 1", "0 2 1 0", "0 3 1 1", "0 4 -1 1", "0 5 -1 0", "0 2 3 3 expand", "1 3 4 4");
+            Assert.That((state.ExpandCards(Side.X), TestGame.Timeline(state, 1).Latest.CanGrow), Is.EqualTo((1, false)));
+            Assert.That(Threats.Past(state, Side.X).Select(p => (p.Timeline.Id, p.Board.Number)), Has.Member((0, 4)));
+            Assert.That(Attack(state, 2), Is.EqualTo(Verdict.No));
+        }
+
         [TestCase("0,1,0", 2, "0 0 0 -3, 0 1 -3 3, 0 2 1 -2, 0 3 3 3, 0 4 2 -1, 0 5 -3 -3",
             TestName = "Strike_UsesTheRingAnExpandCardAdds")]
+        [TestCase("6,2,0", 2, "0 0 2 -1, 0 1 2 3, 0 2 2 0, 0 3 2 -3, 0 4 2 1, 0 5 3 -1, 0 6 3 3, 0 7 -2 -2, 0 8 -3 -3, 0 9 -2 2, " +
+            "0 10 -3 3, 0 11 -1 0, 0 12 -3 0, 0 13 0 -3, 0 6 1 3, 1 7 -2 -3, 1 8 3 2, 1 9 -2 3, 1 10 3 3, 1 11 -3 1",
+            TestName = "Strike_ExpandsANewTimelineAndItsNeighbourInOneTurn")]
         [TestCase("1,0,0", 3, "0 0 0 0, 0 1 -1 2, 0 0 1 -2, 1 1 2 -2, 1 2 -1 0, 0 2 1 -2, 1 3 0 0, 0 3 1 0, 0 4 -1 1, 1 4 1 -1, " +
             "0 5 2 0, 1 5 0 2, 1 6 -1 -2, 0 6 2 2, 1 7 1 0, 0 7 -1 -2",
             TestName = "Strike_GoesOnAfterADefenderWithTwoBoardsStopsEveryThreat")]
@@ -96,7 +113,7 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test]
-        public void TwoTurnStrike_MatchesBruteForce([Values("0,0,0", "1,0,0", "0,1,0", "1,0,1")] string hand)
+        public void TwoTurnStrike_MatchesBruteForce([Values("0,0,0", "1,0,0", "0,1,0", "1,0,1", "0,2,0", "1,0,0,flat")] string hand)
         {
             int wins = 0, others = 0;
             // Brute force is slow with a rotate card: it tries every cell with every card.

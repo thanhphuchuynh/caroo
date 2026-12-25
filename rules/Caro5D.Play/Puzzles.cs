@@ -78,6 +78,6 @@ namespace Caro5D.Play
 
         /// <summary>The same game, but X began with another hand.</summary>
         static GameState Again(GameState game, PlayerSetup x) =>
-            game.History.Aggregate(GameState.Start(new GameSetup(x, game.Setup.O, game.Setup.Timelines)), (state, move) => state.TryApply(move).State);
+            game.History.Aggregate(GameState.Start(new GameSetup(x, game.Setup.O, game.Setup.Timelines, game.Setup.Radius)), (state, move) => state.TryApply(move).State);
     }
 }

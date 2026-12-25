@@ -34,14 +34,14 @@ namespace Caro5D.Rules.Tests
         /// <summary>X has four in a row with one free end, and O moves next.</summary>
         public const string FourToBlock = "0 0 -1 0, 0 1 -2 0, 0 2 0 0, 0 3 3 -2, 0 4 1 0, 0 5 -3 2, 0 6 2 0";
 
-        /// <summary>Plays comma-separated moves. Each hand is "energy,expandCards,rotateCards".</summary>
+        /// <summary>Plays comma-separated moves. Each hand is "energy,expandCards,rotateCards", and ",flat" after that for flat jumps.</summary>
         public static GameState PlayWith(string x, string o, string moves) =>
             Play(GameState.Start(new GameSetup(Hand(x), Hand(o))), moves.Split(','));
 
         static PlayerSetup Hand(string text)
         {
-            var parts = text.Split(',').Select(int.Parse).ToArray();
-            return new PlayerSetup(parts[0], parts[1], parts[2]);
+            var parts = text.Split(',').Take(3).Select(int.Parse).ToArray();
+            return new PlayerSetup(parts[0], parts[1], parts[2], text.EndsWith(",flat"));
         }
 
         public static GameState Play(params string[] moves) => Play(GameState.Start(TestGame.OneTimeline), moves);

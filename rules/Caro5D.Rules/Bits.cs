@@ -13,7 +13,7 @@ namespace Caro5D.Rules
     /// </summary>
     internal readonly struct Bits
     {
-        const int MaxRadius = 5;
+        public const int MaxRadius = 5;
         const int Width = 2 * MaxRadius + 1;
 
         public readonly ulong Lo;
@@ -60,7 +60,7 @@ namespace Caro5D.Rules
 
     internal static class LineTable
     {
-        const int MaxRadius = 5;
+        const int MaxRadius = Bits.MaxRadius;
         static readonly int[] counts = new int[MaxRadius + 1];
         static readonly Bits[] inside = new Bits[MaxRadius + 1];
 

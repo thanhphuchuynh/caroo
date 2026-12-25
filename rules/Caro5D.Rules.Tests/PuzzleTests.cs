@@ -146,6 +146,15 @@ namespace Caro5D.Rules.Tests
             Assert.That(Puzzles.Fits(PuzzleGroup.Cards, Force().Start), Is.False);
         }
 
+        /// <summary>X holds the card Expand, but the open three wins without it. O's stones are in the ring that only a board of 9 by 9 has.</summary>
+        [Test]
+        public void OnBoardsOfNineByNine_AWinWithoutTheCard_IsNoPuzzleAboutCards()
+        {
+            var big = new GameSetup(new PlayerSetup(0, 1, 0), new PlayerSetup(0, 0, 0), 1, radius: 4);
+            var start = TestGame.Play(GameState.Start(big), "0 0 0 0", "0 1 -4 -4", "0 2 1 0", "0 3 4 -4", "0 4 -1 0", "0 5 -4 4");
+            Assert.That(Puzzles.Fits(PuzzleGroup.Cards, start), Is.False);
+        }
+
         [Test]
         public void APuzzle_BeginsWithXToMove()
         {
