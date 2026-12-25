@@ -61,6 +61,13 @@ shot moving-1 before-jump -look timelines -preview "0 4 0 2 flipv" -freeze .3 &
 shot moving-2 before-jump -look timelines -preview "0 4 0 2 flipv" -freeze .75 &
 shot long long -moves 202 -time &
 wait
+# The puzzles: the list, and each one as it begins.
+shot puzzle-list - -puzzle-list &
+shot puzzle-list-small - -puzzle-list -vietnamese -size 900x640 &
+for number in 1 2 3 4; do shot puzzle-$number - -puzzle $number & done
+wait
+for number in 5 6 7 8 9 10 11 12; do shot puzzle-$number - -puzzle $number & done
+wait
 grep -h "boards:" "$out/long.out" "$out/long.log" | sort -u
 
 [ ! -e "$out/failed" ]

@@ -127,8 +127,17 @@ namespace Caro5D.Game
             if (Has("-review")) yield return Review(app);
             if (Has("-sounds")) yield return Hear(app);
             if (Has("-win-drawn")) yield return WinDrawn(app);
+            if (Has("-puzzles")) yield return SolvePuzzles(app);
             if (Argument("-cancel") is string cancelled) yield return CancelPreview(app, Move.Parse(cancelled));
 
+            // For pictures: a puzzle at its start, or the list of them.
+            if (Argument("-puzzle") is string opened)
+            {
+                app.Hud.ShowStart(false);
+                app.StartPuzzle(int.Parse(opened));
+                for (var i = 0; i < 3; i++) yield return null;
+            }
+            if (Has("-puzzle-list")) app.Hud.ShowPuzzles();
             if (Has("-plain")) app.ToggleNearWins();
             if (Has("-rules")) app.Hud.ShowRules();
             var preview = Argument("-preview");
@@ -140,7 +149,7 @@ namespace Caro5D.Game
                 app.Session.ChooseCard(move.Card);
                 if (app.Session.Pending == null || app.Session.Message != "") Debug.LogError($"cannot preview {preview}: {app.Session.Message}");
             }
-            if (Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds") || Has("-win-drawn"))
+            if (Argument("-puzzle") != null || Has("-puzzle-list") || Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds") || Has("-win-drawn") || Has("-puzzles"))
             {
                 app.View.Finish();
                 if (Argument("-shot") is string picture) yield return Shoot(picture);
@@ -547,6 +556,101 @@ namespace Caro5D.Game
             if (app.View.WinCells != 5 || !app.IsResultShown) Debug.LogError($"{app.View.WinCells} cells of the row are drawn in the end");
             if (!IsShown(root.Q("play-again")) || !root.Q("turn").ClassListContains("won")) Debug.LogError("the strip does not say who won");
             if (!sounds.EndsWith(wanted) || sounds.Contains("Note") != Moves) Debug.LogError($"winning sounds like \"{sounds}\"");
+        }
+
+        /// <summary>
+        /// Opens the list, solves all twelve puzzles by following the hint, and on the way: half a turn is not judged and can
+        /// be taken back, a wrong turn is refuted and can be tried again, nothing is marked that gives the answer away, and
+        /// the list knows what was solved.
+        /// </summary>
+        IEnumerator SolvePuzzles(App app)
+        {
+            var root = app.Rig.Surface.panel.visualTree;
+            string Strip() => root.Q("turn").Q<Label>().text;
+            IEnumerator Settle()
+            {
+                yield return WaitUntil(() => !app.IsBusy && !app.IsJudging && (!app.Session.IsComputersTurn || app.Puzzle!.State != PuzzleState.Solving
+                    || app.Session.State.Result != GameResult.InProgress), "the puzzle to go on", 20);
+            }
+
+            yield return Click(app, "puzzles");
+            var count = root.Q<Label>("solved-count")?.text;
+            if (!IsShown(root.Q("puzzle-list")) || count != Texts.SolvedCount(0, 12)) Debug.LogError($"the list of puzzles says \"{count}\"");
+
+            // -first: only so many, because with everything moving twelve take longer than a check may.
+            var last = Argument("-first") is string first ? int.Parse(first) : Puzzles.All.Count;
+            for (var number = 1; number <= last; number++)
+            {
+                yield return Click(app, number == 1 ? "puzzle-1" : "next-puzzle");
+                yield return Settle();
+                if (!(app.Puzzle is PuzzleRun run) || run.Puzzle.Number != number || app.Session != run.Session || app.Hud.IsCovering)
+                {
+                    Debug.LogError($"puzzle {number} did not open");
+                    yield break;
+                }
+                if (app.IsHelping || root.Q("near-wins").enabledSelf || IsShown(root.Q("chance")) || IsShown(root.Q("danger")))
+                    Debug.LogError($"puzzle {number} shows who can win, which gives the answer away");
+                if (Strip() != Texts.Puzzle(number, run.Puzzle.Turns)) Debug.LogError($"puzzle {number} begins with \"{Strip()}\"");
+
+                if (number == 1)
+                {
+                    // Two boards: after one stone nothing is judged, and Z takes it back.
+                    yield return Click(app, "hint");
+                    yield return Play(app, run.HintMove!);
+                    yield return Settle();
+                    if (run.State != PuzzleState.Solving || app.Session.State.History.Count != run.Puzzle.Start.History.Count + 1 || IsShown(root.Q("retry")))
+                        Debug.LogError("half a turn was judged");
+                    yield return Click(app, "undo");
+                    if (app.Session.State != run.Puzzle.Start) Debug.LogError("the stone of a turn that goes on cannot be taken back");
+                }
+
+                if (number == 4)
+                {
+                    // A stone in the corner threatens nothing. O answers, and the puzzle says that it got out.
+                    yield return Play(app, run.Session.State.LegalMoves().First());
+                    yield return Settle();
+                    if (run.State != PuzzleState.Refuted || app.Session.State.ToMove != Side.X || Strip() != Texts.Refuted || !IsShown(root.Q("retry")) || IsShown(root.Q("next-puzzle")))
+                        Debug.LogError($"after a wrong turn: {run.State}, {app.Session.State.ToMove} to move, \"{Strip()}\"");
+                    if (app.Session.CanUndo && root.Q("undo").enabledSelf) Debug.LogError("a turn that was judged can be taken back");
+                    yield return Click(app, "retry");
+                    yield return Settle();
+                    if (app.Session.State != run.Puzzle.Start || run.State != PuzzleState.Solving || Strip() != Texts.Puzzle(4, 2)) Debug.LogError("trying again does not start again");
+                }
+
+                for (var stone = 0; stone < 12 && run.State == PuzzleState.Solving; stone++)
+                {
+                    var hinted = run.HintMove;
+                    yield return Click(app, "hint");
+                    var pointed = app.View.PointedAt.Count == 1 ? app.View.PointedAt[0] : (Spot?)null;
+                    if (hinted == null || pointed == null || !pointed.Value.Equals(new Spot(hinted.Timeline, hinted.Board, hinted.Cell)))
+                    {
+                        Debug.LogError($"puzzle {number}: the hint points at {app.View.PointedAt.Count} cells, and the way to win begins with {hinted}");
+                        yield break;
+                    }
+                    if (hinted.Card != Card.None && !app.Hud.Message.Contains(Texts.Of(hinted.Card))) Debug.LogError($"the hint does not name the card {hinted.Card}: \"{app.Hud.Message}\"");
+                    yield return Play(app, hinted);
+                    yield return Settle();
+                }
+                yield return WaitUntil(() => app.IsResultShown, "the row that won");
+                yield return null;
+                if (run.State != PuzzleState.Solved || !app.IsSolved(number) || Strip() != Texts.Solved || !IsShown(root.Q("next-puzzle")))
+                    Debug.LogError($"puzzle {number} is {run.State}, and the strip says \"{Strip()}\"");
+                if (app.TallyOf(app.Level).Wins != 0 || IsShown(root.Q("tally")) || IsShown(root.Q("play-again"))) Debug.LogError("a puzzle counts as a game");
+            }
+
+            // After the last one, back to the list, which knows what was solved. From an earlier one, by way of the start screen.
+            if (last == Puzzles.All.Count) yield return Click(app, "next-puzzle");
+            else
+            {
+                yield return Click(app, "again");
+                yield return Click(app, "puzzles");
+            }
+            count = root.Q<Label>("solved-count")?.text;
+            if (!IsShown(root.Q("puzzle-list")) || count != Texts.SolvedCount(last, 12) || !root.Q($"puzzle-{last}").ClassListContains("solved")
+                || root.Q("puzzle-12").ClassListContains("solved") != (last == 12))
+                Debug.LogError($"after puzzle {last} the list says \"{count}\"");
+            yield return Click(app, "close-puzzles");
+            if (IsShown(root.Q("puzzle-list")) || !IsShown(root.Q("start"))) Debug.LogError("closing the list does not lead to the start screen");
         }
 
         /// <summary>The mouse plays its side like the bot does, until the game is over.</summary>

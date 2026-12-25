@@ -124,7 +124,9 @@ namespace Caro5D.Game
         readonly VisualElement game, turn, preview, start, rules, leave;
         readonly Label status, todo, message, tally, levelTally;
         readonly VisualElement results;
-        readonly Button playAgain, tryNext, backToSlip, hint;
+        readonly Button playAgain, tryNext, backToSlip, hint, retry, nextPuzzle;
+        readonly VisualElement puzzleList;
+        readonly Label solvedCount;
         readonly Button chance, danger;
         readonly VisualElement signs;
         readonly VisualElement legend;
@@ -173,6 +175,8 @@ namespace Caro5D.Game
             playAgain = Key(Button(results, "play-again", Texts.PlayAgain, app.PlayAgain, "main"), "Enter");
             backToSlip = Button(results, "back-to-slip", Texts.BackTo(0), app.BackToSlip);
             tryNext = Button(results, "try-next", Texts.Try(Level.Normal), app.TryNextLevel);
+            retry = Button(results, "retry", Texts.Retry, app.RetryPuzzle, "main");
+            nextPuzzle = Button(results, "next-puzzle", Texts.NextPuzzle, app.NextPuzzle, "main");
             again = Button(results, "again", Texts.NewGame, () => ShowStart(true));
             message = Text(middle, "", "message");
             var helps = Box(middle, "helps", "row");
@@ -235,6 +239,7 @@ namespace Caro5D.Game
             Button(go, "play", Texts.Play, Play, App.IsNew ? null : "main");
             Button(go, "learn", Texts.Learn, Learn, App.IsNew ? "main" : null);
             Button(go, "start-rules", Texts.ShowRules, ShowRules);
+            Button(go, "puzzles", Texts.Puzzles, ShowPuzzles);
             Choose(App.IsNew ? GameSetup.First : GameSetup.Default);
             var languages = Box(card, "languages", "row");
             foreach (Language language in Enum.GetValues(typeof(Language)))
@@ -250,6 +255,30 @@ namespace Caro5D.Game
                 ShowStart(true);
             }, "main");
             Key(Button(answers, "keep-playing", Texts.KeepPlaying, () => Show(leave!, false)), "Esc");
+
+            // The twelve puzzles, by what they teach. Every one can be opened at once.
+            puzzleList = Overlay(root, "puzzle-list", true);
+            var list = puzzleList.Q("card");
+            Text(list, Texts.Puzzles, "big");
+            solvedCount = Text(list, "", "small");
+            solvedCount.name = "solved-count";
+            foreach (var group in Puzzles.All.GroupBy(p => p.Group))
+            {
+                var row = Box(list, $"group-{group.Key}", "row");
+                row.AddToClassList("group");
+                var name = Box(row, "name", "column");
+                Text(name, Texts.NameOf(group.Key), "group-name");
+                Text(name, Texts.About(group.Key), "small");
+                foreach (var puzzle in group)
+                    Button(row, $"puzzle-{puzzle.Number}", puzzle.Number.ToString(), () =>
+                    {
+                        Show(puzzleList!, false);
+                        ShowStart(false);
+                        app.StartPuzzle(puzzle.Number);
+                    }, "puzzle");
+            }
+            Key(Button(list, "close-puzzles", Texts.Close, () => Show(puzzleList!, false), "main"), "Esc");
+            Show(puzzleList, false);
 
             rules = Overlay(root, "rules", false);
             Text(rules.Q("card"), Texts.RulesTitle, "big");
@@ -286,7 +315,9 @@ namespace Caro5D.Game
         /// <summary>Confirms a preview. After the game there is none, and Enter starts the next one.</summary>
         void Enter()
         {
-            if (app.Session.State.Result != GameResult.InProgress) app.PlayAgain();
+            if (app.Verdict == PuzzleState.Solved) app.NextPuzzle();
+            else if (app.Verdict == PuzzleState.Refuted) app.RetryPuzzle();
+            else if (app.Puzzle == null && app.Session.State.Result != GameResult.InProgress) app.PlayAgain();
             else app.Act(app.Session.Confirm);
         }
 
@@ -385,6 +416,15 @@ namespace Caro5D.Game
 
         public void ShowRules() => Show(rules, true);
 
+        /// <summary>The list of puzzles, over the start screen, with what was solved.</summary>
+        public void ShowPuzzles()
+        {
+            ShowStart(true);
+            foreach (var puzzle in Puzzles.All) puzzleList.Q($"puzzle-{puzzle.Number}").EnableInClassList("solved", app.IsSolved(puzzle.Number));
+            solvedCount.text = Texts.SolvedCount(Puzzles.All.Count(p => app.IsSolved(p.Number)), Puzzles.All.Count);
+            Show(puzzleList, true);
+        }
+
         /// <summary>Sets the start screen.</summary>
         public void Choose(GameSetup setup)
         {
@@ -446,7 +486,7 @@ namespace Caro5D.Game
         void AskNewGame()
         {
             var state = app.Session.State;
-            if (state.Result == GameResult.InProgress && state.History.Count > 0 && !isLesson) Show(leave, true);
+            if (state.Result == GameResult.InProgress && state.History.Count > 0 && !isLesson && app.Puzzle == null) Show(leave, true);
             else ShowStart(true);
         }
 
@@ -465,6 +505,10 @@ namespace Caro5D.Game
             {
                 if (closes) Show(rules, false);
             }
+            else if (IsShown(puzzleList))
+            {
+                if (closes) Show(puzzleList, false);
+            }
             else if (IsShown(leave))
             {
                 if (closes) Show(leave, false);
@@ -473,7 +517,7 @@ namespace Caro5D.Game
         }
 
         /// <summary>True while a page covers the table.</summary>
-        public bool IsCovering => IsShown(start) || IsShown(leave) || IsShown(rules);
+        public bool IsCovering => IsShown(start) || IsShown(leave) || IsShown(rules) || IsShown(puzzleList);
 
         public IEnumerable<KeyCode> Keys => keys.Keys;
         public string Message => message.text;
@@ -520,8 +564,11 @@ namespace Caro5D.Game
                 return;
             }
 
+            // A puzzle says how it stands, once the search has looked at the turn. Until then the strip keeps what it said.
+            var (run, verdict) = (app.Puzzle, app.Verdict);
             var side = state.ToMove ?? state.WinningLine?.Side;
-            status.text = Texts.Status(state, session.Computer);
+            if (run == null) status.text = Texts.Status(state, session.Computer);
+            else if (verdict != null) status.text = run.Text;
             todo.text = state.WinningLine != null ? Texts.How(state) : Texts.Todo(state);
             Show(todo, todo.text != "");
 
@@ -536,11 +583,14 @@ namespace Caro5D.Game
             }
             turn.EnableInClassList("won", state.WinningLine != null);
             var isOver = state.Result != GameResult.InProgress;
-            Show(results, isOver);
-            tally.text = !isOver || lesson != null || session.Computer == null ? "" : session.IsPractice ? Texts.Practice
+            Show(results, run == null ? isOver : verdict == PuzzleState.Solved || verdict == PuzzleState.Refuted);
+            tally.text = !isOver || lesson != null || run != null || session.Computer == null ? "" : session.IsPractice ? Texts.Practice
                 : session.Counts ? Texts.Of(app.Level, app.TallyOf(app.Level)) : "";
             Show(tally, tally.text != "");
             playAgain.Q<Label>().text = lesson != null ? Texts.PlayFirstGame : Texts.PlayAgain;
+            Show(playAgain, run == null);
+            Show(retry, verdict == PuzzleState.Refuted);
+            Show(nextPuzzle, verdict == PuzzleState.Solved);
             Show(backToSlip, app.Slip != null);
             if (app.Slip is Slip slip) backToSlip.Q<Label>().text = Texts.BackTo(slip.Board);
             Show(hint, app.CanHint);
@@ -561,7 +611,8 @@ namespace Caro5D.Game
             nearWins.EnableInClassList("on", app.ShowNearWins);
             sound.EnableInClassList("on", app.Speaker.IsOn);
             light.EnableInClassList("on", app.View.IsLit);
-            undo.SetEnabled(session.CanUndo && lesson == null);
+            undo.SetEnabled(lesson == null && (app.Puzzle != null ? app.Puzzle.CanUndo : session.CanUndo));
+            nearWins.SetEnabled(app.Puzzle == null);
             var lit = app.View.Lit;
             Show(legend, lit != null);
             if (lit != null) (lowerSheet.text, upperSheet.text) = (Texts.Sheet(lit.Lower), Texts.Sheet(lit.Upper));

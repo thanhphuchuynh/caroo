@@ -260,6 +260,10 @@ namespace Caro5D.Rules.Tests
             }));
 
         [Test]
+        public void TheHintOfAPuzzle_NamesTheCard_AndOsWinIsSaid() =>
+            Assert.That(new[] { Texts.HintWith(Card.Expand), Texts.OWinsFirst }, Is.EqualTo(new[] { "Đánh kèm thẻ Mở rộng.", "O xong hàng trước." }));
+
+        [Test]
         public void EveryGroupOfPuzzles_HasANameAndALine()
         {
             var groups = Enum.GetValues(typeof(PuzzleGroup)).Cast<PuzzleGroup>().ToList();

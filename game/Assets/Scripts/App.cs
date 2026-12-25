@@ -58,7 +58,7 @@ namespace Caro5D.Game
         float plannedAt;
 
         /// <summary>The next move of the computer. It is worked out next to the drawing, so that nothing stutters.</summary>
-        Task<Move>? thinking;
+        Task<Move?>? thinking;
 
         /// <summary>How the computer chooses, from a seed, the level and the game. A check breaks it on purpose.</summary>
         public Func<int, Level, GameState, Move> Think { get; set; } = (seed, level, state) => new Bot(seed, level).Choose(state);
@@ -84,6 +84,81 @@ namespace Caro5D.Game
 
         /// <summary>The cells of the hint, while it is shown.</summary>
         IReadOnlyList<Spot> hinted = new Spot[0];
+
+        /// <summary>The puzzle that is being solved, or null in a game.</summary>
+        public PuzzleRun? Puzzle { get; private set; }
+
+        /// <summary>
+        /// True while a turn of the puzzle is over and the search has not said yet whether it was right. Until then nobody
+        /// may ask the puzzle how it stands: the search runs next to the drawing, and asking would wait for it.
+        /// </summary>
+        public bool IsJudging { get; private set; }
+
+        readonly HashSet<int> solved = new HashSet<int>();
+
+        public bool IsSolved(int number) => solved.Contains(number);
+
+        static string PuzzleKey(int number) => $"puzzle-{number}";
+
+        void ReadSolved()
+        {
+            if (Application.isBatchMode) return;
+            foreach (var puzzle in Puzzles.All)
+                if (PlayerPrefs.GetInt(PuzzleKey(puzzle.Number), 0) == 1) solved.Add(puzzle.Number);
+        }
+
+        /// <summary>Opens a puzzle. Nothing of it goes into the tally or into the folder of games.</summary>
+        public void StartPuzzle(int number)
+        {
+            StartGame(Puzzles.All[number - 1].Start.Setup);
+            saves = null;
+            Puzzle = new PuzzleRun(Puzzles.All[number - 1]);
+            Session = Puzzle.Session;
+            MeasureNotes();
+            Refresh();
+            LookAtPuzzle();
+        }
+
+        /// <summary>
+        /// The boards to play, as large as they fit. How they came about does not matter, except for the boards that X has
+        /// the energy to go back to: those are shown too.
+        /// </summary>
+        void LookAtPuzzle()
+        {
+            var state = Session.State;
+            var from = state.PresentNumber!.Value - 2 * state.Energy(Side.X);
+            var boards = state.Energy(Side.X) == 0 ? DueBoards()
+                : state.Timelines.SelectMany(t => t.Boards.Where(b => b.Number >= from).Select(b => (t.Id, b.Number))).ToList();
+            LookAt(boards, 0, true);
+        }
+
+        /// <summary>The puzzle once more from its start.</summary>
+        public void RetryPuzzle()
+        {
+            if (Puzzle == null) return;
+            LightOff();
+            View.Finish();
+            (planned, thinking, IsJudging) = (null, null, false);
+            hinted = new Spot[0];
+            Speaker.Play(Sound.Erase);
+            Puzzle.Retry();
+            Session = Puzzle.Session;
+            notice = "";
+            MeasureNotes();
+            Refresh();
+            LookAtPuzzle();
+        }
+
+        /// <summary>The puzzle after this one, or the list after the last.</summary>
+        public void NextPuzzle()
+        {
+            if (Puzzle == null) return;
+            if (Puzzle.Puzzle.Number < Puzzles.All.Count) StartPuzzle(Puzzle.Puzzle.Number + 1);
+            else Hud.ShowPuzzles();
+        }
+
+        /// <summary>How the puzzle stands, or null in a game and while the search still has to say.</summary>
+        public PuzzleState? Verdict => Puzzle == null || IsJudging ? (PuzzleState?)null : Puzzle.State;
 
         /// <summary>How many cells of the row that won have had their note.</summary>
         int cellsHeard;
@@ -189,6 +264,7 @@ namespace Caro5D.Game
             View.Init(Rig, names);
             Session = new Session(check?.Game ?? GameState.Start(GameSetup.Default));
             ReadTallies();
+            ReadSolved();
             Speaker = new Speaker(gameObject, check != null || PlayerPrefs.GetInt(SoundKey, 1) == 1);
             Hud.Pressed += () => Speaker.Play(Sound.Press);
             around = new VisualElement { name = "around", pickingMode = PickingMode.Ignore };
@@ -260,7 +336,7 @@ namespace Caro5D.Game
             var state = Session.State;
             if (hasEnded || state.Result == GameResult.InProgress) return;
             hasEnded = true;
-            if (lesson != null || !Session.Counts || !(state.WinningLine is Line win)) return;
+            if (lesson != null || Puzzle != null || !Session.Counts || !(state.WinningLine is Line win)) return;
 
             var tally = TallyOf(Level).After(win.Side != Session.Computer);
             tallies[Level] = tally;
@@ -272,7 +348,7 @@ namespace Caro5D.Game
         void ReviewIfLost()
         {
             var state = Session.State;
-            if (lesson != null || Session.Computer == null || state.WinningLine?.Side != Session.Computer) return;
+            if (lesson != null || Puzzle != null || Session.Computer == null || state.WinningLine?.Side != Session.Computer) return;
             reviewed = state;
             reviewing = Task.Run(() => Review.Find(state));
         }
@@ -300,20 +376,32 @@ namespace Caro5D.Game
             Rig.Glide(LookAgain);
         }
 
-        /// <summary>True while a turn that would have held can be shown.</summary>
-        public bool CanHint => isAtSlip && Slip != null && Slip.Better.Count > 0;
+        /// <summary>True while a turn that would have held can be shown, or the next stone of a puzzle.</summary>
+        public bool CanHint => Puzzle != null ? !IsJudging && !Session.IsComputersTurn && Session.State.Result == GameResult.InProgress
+            : isAtSlip && Slip != null && Slip.Better.Count > 0;
 
-        /// <summary>Marks the stones of a turn that would have held.</summary>
+        /// <summary>
+        /// Marks the stones of a turn that would have held. In a puzzle: the first stone of a win from where the player is,
+        /// and when the puzzle went wrong, from its start.
+        /// </summary>
         public void ShowHint()
         {
             if (!CanHint) return;
-            hinted = Slip!.Better.Select(m => new Spot(m.Timeline, m.Board, m.Cell)).ToList();
+            if (Puzzle == null) hinted = Slip!.Better.Select(m => new Spot(m.Timeline, m.Board, m.Cell)).ToList();
+            else
+            {
+                if (Puzzle.State == PuzzleState.Refuted) RetryPuzzle();
+                var move = Puzzle.HintMove;
+                hinted = Puzzle.Hint();
+                notice = move != null && move.Card != Card.None ? Texts.HintWith(move.Card) : "";
+            }
+            MeasureNotes();
             Refresh();
             LookAt(hinted.Select(h => (h.Timeline, h.Board)).Distinct().ToList(), 0, true);
         }
 
         /// <summary>The level to try next: after three wins in a row that counted, when there is a harder one.</summary>
-        public Level? NextLevel => lesson == null && Session.Counts && Session.State.WinningLine is Line win && win.Side != Session.Computer
+        public Level? NextLevel => lesson == null && Puzzle == null && Session.Counts && Session.State.WinningLine is Line win && win.Side != Session.Computer
             && TallyOf(Level).Streak >= 3 && Level != Level.Hard ? Level + 1 : (Level?)null;
 
         /// <summary>The same game once more. After the lesson: the first game, against the easy computer.</summary>
@@ -358,7 +446,7 @@ namespace Caro5D.Game
             // Nothing of the game before may go on: not its light table, and no move that was still to come.
             LightOff();
             View.Finish();
-            (planned, thinking, hasEnded) = (null, null, false);
+            (planned, thinking, hasEnded, Puzzle, IsJudging) = (null, null, false, null, false);
             ForgetSlip();
             Remember(PlayedKey, 1);
             if (computer != null) Remember(LevelKey, (int)level);
@@ -386,6 +474,9 @@ namespace Caro5D.Game
             var isPlayed = Session.State != state;
             if (isPlayed)
             {
+                hinted = new Spot[0];
+                IsJudging = Puzzle != null && Session.IsComputersTurn;
+                if (Puzzle != null && Session.State.WinningLine?.Side == Side.X && solved.Add(Puzzle.Puzzle.Number)) Remember(PuzzleKey(Puzzle.Puzzle.Number), 1);
                 isWinToCome = Session.State.WinningLine != null;
                 Speaker.Play(Sounds.Of(state, Session.State));
                 ForgetSlip();
@@ -411,7 +502,8 @@ namespace Caro5D.Game
         /// <summary>Takes the last stone back.</summary>
         public void Undo()
         {
-            if (lesson != null || !Session.CanUndo) return;
+            // In a puzzle only the stones of the turn that goes on come back: a turn that was judged stays.
+            if (lesson != null || (Puzzle != null ? !Puzzle.CanUndo : !Session.CanUndo)) return;
             LightOff();
             View.Finish();
             planned = null;
@@ -446,12 +538,17 @@ namespace Caro5D.Game
             var isAnswer = lesson?.Reply != null || Session.IsComputersTurn;
             planned = lesson?.Reply != null ? (Action?)PlayReply : Session.IsComputersTurn ? (Action)PlayForComputer
                 : Session.State.WinningLine?.IsCross == true ? (Action)NextLight : null;
-            if (Session.IsComputersTurn)
+            if (Session.IsComputersTurn && Puzzle is PuzzleRun run)
+            {
+                // The judge looks at the turn that is over, and gives the stone that O answers with, if there is one to play.
+                thinking = Task.Run(() => run.Reply);
+            }
+            else if (Session.IsComputersTurn)
             {
                 // In a check the same game has to come out every time.
                 var (state, seed) = (Session.State, Application.isBatchMode ? Session.State.History.Count : UnityEngine.Random.Range(0, int.MaxValue));
                 var (think, level) = (Think, Level);
-                thinking = Task.Run(() => think(seed, level, state));
+                thinking = Task.Run<Move?>(() => think(seed, level, state));
             }
 
             // Time to see what was played before, and the row that won.
@@ -471,7 +568,7 @@ namespace Caro5D.Game
 
         void PlayForComputer()
         {
-            Move move;
+            Move? move;
             try
             {
                 move = thinking!.Result;
@@ -482,7 +579,15 @@ namespace Caro5D.Game
                 Debug.LogException(error.InnerException);
                 move = Session.State.LegalMoves().First();
             }
-            Act(() => Session.PlayForComputer(move));
+
+            // The puzzle is judged now. When there is nothing left for O to show, the strip says how it stands.
+            IsJudging = false;
+            if (move != null) Act(() => Session.PlayForComputer(move));
+            else
+            {
+                MeasureNotes();
+                Refresh();
+            }
         }
 
         /// <summary>
@@ -506,8 +611,8 @@ namespace Caro5D.Game
         public void Refresh(MotionStart start = MotionStart.Skip)
         {
             var old = View.Table?.Centre(1, 1).ToUnity();
-            // The lesson marks one thing at a time.
-            View.Show(Session.Shown, Session.State, ShowNearWins && lesson == null, start);
+            // The lesson marks one thing at a time, and a puzzle nothing that gives the answer away.
+            View.Show(Session.Shown, Session.State, ShowNearWins && lesson == null && Puzzle == null, start);
             View.Point(lesson != null && Session.Pending == null ? lesson.Targets : hinted);
             if (old is Vector2 step) Rig.Stretch(View.Table!.Centre(1, 1).ToUnity() / step);
             Hud.Refresh(notice, lesson);
@@ -719,7 +824,7 @@ namespace Caro5D.Game
         void LookAt(IReadOnlyCollection<(int, int)> boards, float rightInset, bool mayZoomIn) => Rig.Glide(() => Frame(boards, rightInset, mayZoomIn));
 
         /// <summary>True while the strip says what the player could do, and what the opponent threatens.</summary>
-        public bool IsHelping => ShowNearWins && lesson == null && Session.Pending == null && !Session.IsComputersTurn;
+        public bool IsHelping => ShowNearWins && lesson == null && Puzzle == null && Session.Pending == null && !Session.IsComputersTurn;
 
         /// <summary>Tells the camera how much of the top is covered now: by the strip with the turn, a note, and the names of two sheets.</summary>
         void MeasureNotes()
@@ -732,7 +837,10 @@ namespace Caro5D.Game
 
             // Room for the word NOW between the strip and the boards, but three boards need the height themselves.
             var now = state.PlayableTimelines.Count < 3 ? 28 : 0;
-            Rig.NoteInset = (isWon ? 168 + ResultExtra(state) : 74 + now + 17 * lines) + (hasNote ? 84 : 0) + (View.IsLit ? 42 : 0) + (CanHint ? 34 : 0);
+            // A puzzle that went wrong has two buttons on its strip. A note may also be there for a hint that names a card.
+            var puzzleExtra = Verdict == PuzzleState.Refuted && !isWon ? 44 : 0;
+            Rig.NoteInset = (isWon ? 168 + ResultExtra(state) : 74 + now + 17 * lines + puzzleExtra) + (hasNote || (Puzzle != null && notice != "") ? 84 : 0)
+                + (View.IsLit ? 42 : 0) + (CanHint ? 34 : 0);
         }
 
         /// <summary>
@@ -742,6 +850,7 @@ namespace Caro5D.Game
         /// </summary>
         float ResultExtra(GameState state)
         {
+            if (Puzzle != null) return 0;
             var hasTally = lesson == null && Session.Computer != null && (Session.IsPractice || Session.Counts);
             // After a game that the computer won, a third button comes a moment later, and the room for it is kept at once.
             var buttons = 2 + (NextLevel != null || (Session.Computer != null && state.WinningLine!.Side == Session.Computer) ? 1 : 0);

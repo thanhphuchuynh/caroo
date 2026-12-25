@@ -183,6 +183,13 @@ namespace Caro5D.Rules.Tests
             }));
 
         [Test]
+        public void TheHintOfAPuzzle_NamesTheCard_AndOsWinIsSaid() =>
+            Assert.That(new[] { Texts.HintWith(Card.Expand), Texts.HintWith(Card.FlipAntiDiagonal), Texts.OWinsFirst }, Is.EqualTo(new[]
+            {
+                "Play it with the card Expand.", $"Play it with the card {Texts.Of(Card.FlipAntiDiagonal)}.", "O finishes a row first.",
+            }));
+
+        [Test]
         public void EveryGroupOfPuzzles_HasANameAndALine()
         {
             var groups = Enum.GetValues(typeof(PuzzleGroup)).Cast<PuzzleGroup>().ToList();

@@ -14,11 +14,12 @@ Dành cho người tổ chức buổi chơi thử. Người chơi chỉ cần đ
 
 1. **Ngôn ngữ:** app mở ra bằng tiếng Anh. Người chơi muốn tiếng Việt thì bấm "Tiếng Việt" ở cuối màn bắt đầu. App nhớ lựa chọn này cho lần sau.
 2. **Bài học 1 phút:** bấm "Learn it" ("Học chơi"). Bài này dạy chiêu chính: về quá khứ để nối một hàng qua hai timeline. Ghi lại nếu người chơi vẫn không hiểu sau bài này.
-3. **Ván đầu:** bấm "Two players" ("2 người"), vì app chọn sẵn đấu với máy. Rồi bấm "First game (no cards)" ("Ván đầu (không thẻ)") và "Play" ("Chơi"). Ván này không có thẻ nhưng đã mở bằng hai timeline.
-4. **Ván sau:** bấm "Full game" ("Đầy đủ"), rồi "Play" ("Chơi"). Ván này có đủ thẻ và mở đầu bằng hai timeline.
-5. **So hai cách mở đầu:** sau ván "Full game" ("Đầy đủ"), chơi thêm một ván đủ thẻ nhưng tắt "Start with two timelines" ("Mở đầu bằng 2 timeline"). Hỏi ván nào vui hơn và ván nào rối hơn.
-6. Chỉ đưa trang "Rules" ("Luật") trong app. Không giải thích thêm.
-7. Người chơi hỏi luật thì ghi lại câu hỏi và lúc hỏi, rồi mới trả lời.
+3. **Ba câu đố đầu:** ở màn bắt đầu bấm "Puzzles" ("Câu đố"), giải câu 1 tới 3. Ba câu này dạy cách nhìn ra hàng nối hai bàn. Ghi lại câu nào phải bấm "Hint" ("Gợi ý").
+4. **Ván đầu:** bấm "Two players" ("2 người"), vì app chọn sẵn đấu với máy. Rồi bấm "First game (no cards)" ("Ván đầu (không thẻ)") và "Play" ("Chơi"). Ván này không có thẻ nhưng đã mở bằng hai timeline.
+5. **Ván sau:** bấm "Full game" ("Đầy đủ"), rồi "Play" ("Chơi"). Ván này có đủ thẻ và mở đầu bằng hai timeline.
+6. **So hai cách mở đầu:** sau ván "Full game" ("Đầy đủ"), chơi thêm một ván đủ thẻ nhưng tắt "Start with two timelines" ("Mở đầu bằng 2 timeline"). Hỏi ván nào vui hơn và ván nào rối hơn.
+7. Chỉ đưa trang "Rules" ("Luật") trong app. Không giải thích thêm.
+8. Người chơi hỏi luật thì ghi lại câu hỏi và lúc hỏi, rồi mới trả lời.
 
 Cách điều khiển: bấm để đánh, kéo để di chuyển, cuộn để phóng to thu nhỏ, bấm chuột phải để huỷ. Giữ chuột phải rồi kéo để xoay góc nhìn, phím T đổi giữa ba góc có sẵn. Chuột chỉ có một nút thì giữ Option hoặc Shift rồi kéo. Phím Z đi lại, tới khi đối thủ đánh quân đầu tiên. Đấu với máy thì đi lại bao nhiêu nước cũng được. Phím S soi đèn: áp hai bàn mới nhất của hai timeline kề nhau để thấy hàng xuyên bàn. Dòng chữ báo ai sắp thắng cũng bấm được, bấm vào thì tới đúng bàn đó. Các phím khác ghi sẵn trên nút.
 

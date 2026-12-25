@@ -404,6 +404,43 @@ Button:disabled {
     margin: 3px 4px;
 }
 
+/* The list of puzzles: a line for each thing they teach, with its three puzzles. */
+#puzzle-list .group {
+    margin-top: 10px;
+    align-items: center;
+    flex-wrap: nowrap;
+}
+
+#puzzle-list #name {
+    width: 250px;
+}
+
+.cover .group-name {
+    font-size: 17px;
+    -unity-font-definition: resource("Mali-Bold");
+}
+
+Button.puzzle {
+    width: 54px;
+    margin: 2px 5px;
+    padding: 7px 0;
+    justify-content: center;
+}
+
+.cover .puzzle .caption {
+    font-size: 18px;
+}
+
+Button.solved {
+    background-color: rgb(255, 226, 92);
+    border-color: rgb(160, 116, 10);
+}
+
+#puzzle-list #close-puzzles {
+    margin-top: 14px;
+    align-self: center;
+}
+
 /* Under a note: what the player can ask for. */
 #helps {
     justify-content: center;
