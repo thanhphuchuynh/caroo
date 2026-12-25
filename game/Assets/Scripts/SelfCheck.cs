@@ -1062,7 +1062,30 @@ namespace Caro5D.Game
             if (IsReady(Item.Eraser)) Debug.LogError("the Eraser is ready before any turn was answered");
             yield return Click(app, "item-Eraser");
             if (!app.Hud.Message.Contains(Texts.About(Item.Eraser))) Debug.LogError($"an Eraser that cannot be used says \"{app.Hud.Message}\"");
-            foreach (var _ in new[] { 0, 1 }) yield return Stone(FarAway(app.Session.State));
+
+            // The Magnifier marks the stones of this turn and says what they are good for, once.
+            var start = app.Session.State;
+            var advice = Advice.For(start);
+            if (!IsReady(Item.Magnifier)) Debug.LogError("the Magnifier is not ready on the player's turn");
+            yield return Click(app, "item-Magnifier");
+            yield return WaitUntil(() => app.View.PointedAt.Count > 0, "the advice", 30);
+            var marked = app.View.PointedAt.Select(s => $"{s.Timeline} {s.Board} {s.Cell}").ToList();
+            if (!marked.SequenceEqual(advice.Moves.Select(m => $"{m.Timeline} {m.Board} {m.Cell}")) || !app.Hud.Message.Contains(Texts.Of(advice)))
+                Debug.LogError($"the Magnifier marks {string.Join(", ", marked)} and says \"{app.Hud.Message}\"; the advice is {string.Join(", ", advice.Moves)}");
+            if (IsReady(Item.Magnifier) || app.Session.CanAdvise || app.Session.State != start) Debug.LogError("the Magnifier is still ready after it was used, or it played something");
+            if (Argument("-stop") == "advice") yield break;
+            yield return Click(app, "item-Magnifier");
+            if (!app.Hud.Message.Contains(Texts.About(Item.Magnifier))) Debug.LogError($"a Magnifier that was used says \"{app.Hud.Message}\"");
+
+            // The stones it marked are played one by one, and each mark goes with its stone.
+            for (var i = 0; i < advice.Moves.Count; i++)
+            {
+                yield return Click(app, "item-Magnifier");
+                if (app.View.PointedAt.Count != advice.Moves.Count - i) Debug.LogError($"before stone {i + 1} of the advice {app.View.PointedAt.Count} cells are marked");
+                yield return Stone(advice.Moves[i]);
+            }
+            if (app.View.PointedAt.Count != 0) Debug.LogError("the marks of the advice stay after its turn");
+            if (app.Session.State.ToMove != Side.X) yield break;
             if (!IsReady(Item.Eraser) || !app.Session.CanErase) Debug.LogError("the Eraser is not ready after the computer answered");
 
             // The game is lost. The Eraser is offered next to the end of the run, and takes the last turn back.
@@ -1082,6 +1105,7 @@ namespace Caro5D.Game
             app.Reopen();
             yield return null;
             yield return Click(app, "run");
+            if (app.Session.CanAdvise || IsReady(Item.Magnifier)) Debug.LogError("closing the app brings the Magnifier back");
             if (app.Session.State.History.Count != back.History.Count || app.Session.CanErase || IsReady(Item.Eraser))
                 Debug.LogError($"after closing the app the game has {app.Session.State.History.Count} stones, and the Eraser is ready: {app.Session.CanErase}");
 

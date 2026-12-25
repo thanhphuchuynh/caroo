@@ -15,6 +15,9 @@ namespace Caro5D.Play
         /// <summary>After a game of the run that was lost, for somebody who has the Eraser.</summary>
         public static string UseEraser => Say("Take the last turn back", "Xóa lượt vừa đi");
 
+        /// <summary>While the Magnifier is at work.</summary>
+        public static string Looking => Say("Looking at the boards ...", "Đang xem các bàn ...");
+
         /// <summary>The second press of Drop, which gives nothing back.</summary>
         public static string DropSure => Say("Drop for good?", "Bỏ luôn?");
 

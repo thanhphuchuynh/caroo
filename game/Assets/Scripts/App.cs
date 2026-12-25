@@ -742,6 +742,7 @@ namespace Caro5D.Game
             LightOff();
             View.Finish();
             (planned, thinking, hasEnded, Puzzle, IsJudging) = (null, null, false, null, false);
+            (advising, advised) = (null, null);
             ForgetSlip();
             Level = level;
             lesson = null;
@@ -773,12 +774,17 @@ namespace Caro5D.Game
             if (isPlayed) FollowTheRun();
             if (isPlayed)
             {
-                hinted = new Spot[0];
+                // A stone that was played where the Magnifier pointed takes its own mark away. Any other stone takes all of them.
+                var last = Session.State.History[Session.State.History.Count - 1];
+                bool IsThere(Spot spot) => spot.Timeline == last.Timeline && spot.Board == last.Board && spot.Cell.Equals(last.Cell);
+                var followed = IsRunGame && Session.State.History.Count == state.History.Count + 1 && hinted.Any(IsThere);
+                IReadOnlyList<Spot> left = followed ? hinted.Where(h => !IsThere(h)).ToList() : new List<Spot>();
                 IsJudging = Puzzle != null && Session.IsComputersTurn;
                 if (Puzzle != null && Session.State.WinningLine?.Side == Side.X && solved.Add(Puzzle.Puzzle.Number)) Remember(PuzzleKey(Puzzle.Puzzle.Number), 1);
                 isWinToCome = Session.State.WinningLine != null;
                 Speaker.Play(Sounds.Of(state, Session.State));
                 ForgetSlip();
+                hinted = left;
                 CountResult();
                 ReviewIfLost();
             }
@@ -821,15 +827,54 @@ namespace Caro5D.Game
             Rig.Glide(LookAgain);
         }
 
+        /// <summary>The advice that is being worked out next to the drawing, and the game it is for.</summary>
+        Task<Advice>? advising;
+        GameState? advised;
+
+        /// <summary>
+        /// The Magnifier of a run: marks the stones of this turn that win by force, or that hold. Once in a game. Looking
+        /// takes a moment, and what it finds is for the game as it was when it was asked.
+        /// </summary>
+        public void Advise()
+        {
+            if (!(Session.TakeAdvice() is GameState state)) return;
+            LightOff();
+            // The run remembers at once that it is used: closing the app is no way to ask again.
+            FollowTheRun();
+            (advised, advising) = (state, Task.Run(() => Advice.For(state)));
+            notice = Texts.Looking;
+            MeasureNotes();
+            Refresh();
+        }
+
+        /// <summary>The advice is there. It is shown, unless the player has played on meanwhile.</summary>
+        void ShowAdvice()
+        {
+            var done = advising!;
+            advising = null;
+            if (done.IsFaulted) Debug.LogException(done.Exception!.InnerException);
+            if (done.IsFaulted || Session.State != advised)
+            {
+                if (notice == Texts.Looking) Say("");
+                return;
+            }
+            hinted = done.Result.Moves.Select(m => new Spot(m.Timeline, m.Board, m.Cell)).ToList();
+            notice = Texts.Of(done.Result);
+            MeasureNotes();
+            Refresh();
+            LookAt(hinted.Select(h => (h.Timeline, h.Board)).Distinct().ToList(), 0, true);
+        }
+
         /// <summary>From a thing on the label of the player: uses it when that is possible now, and else says what it does.</summary>
         public void Use(Item item)
         {
             if (item == Item.Eraser && Session.CanErase) Erase();
+            else if (item == Item.Magnifier && Session.CanAdvise) Advise();
             else Say($"{Texts.NameOf(item)}: {Texts.About(item)}");
         }
 
         /// <summary>True while pressing this thing on the label does something.</summary>
-        public bool CanUse(Item item) => item == Item.Eraser && Session.CanErase;
+        public bool CanUse(Item item) => (item == Item.Eraser && Session.CanErase) || (item == Item.Magnifier && Session.CanAdvise);
 
         /// <summary>Shows a note until the next thing happens.</summary>
         public void Say(string text)
@@ -1175,7 +1220,8 @@ namespace Caro5D.Game
             var isWon = state.WinningLine != null;
             var isHelping = IsHelping;
             var lines = new[] { Texts.Todo(state), isHelping ? Texts.Chance(state) : "", isHelping ? Texts.Danger(state) : "" }.Count(t => t != "");
-            var hasNote = lesson != null || Session.Message != "" || (View.IsLit && !isWon) || isAtSlip;
+            // In a run a note can be what the Magnifier found, or what a thing on the label does.
+            var hasNote = lesson != null || Session.Message != "" || (View.IsLit && !isWon) || isAtSlip || (IsRunGame && notice != "");
 
             // Room for the word NOW between the strip and the boards, but three boards need the height themselves.
             var now = state.PlayableTimelines.Count < 3 ? 28 : 0;
@@ -1273,6 +1319,7 @@ namespace Caro5D.Game
             FollowTheWin();
             if (planned != null && MayGoOn) DoPlanned();
             if (reviewing != null && reviewing.IsCompleted) ShowSlip();
+            if (advising != null && advising.IsCompleted) ShowAdvice();
             if (modifiers.Any(Input.GetKey))
             {
                 if (Input.GetKeyDown(KeyCode.Z)) Hud.Press(KeyCode.Z);
