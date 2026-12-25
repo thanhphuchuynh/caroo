@@ -155,6 +155,8 @@ namespace Caro5D.Rules.Tests
             Assert.That(new Session(TestGame.PlayWith("6,1,1", "6,1,1", "0 0 0 0"), Side.O).Counts);
             Assert.That(new Session(TestGame.PlayWith("9,1,1", "6,1,1", "0 0 0 0"), Side.O).Counts, Is.False);
             Assert.That(new Session(TestGame.PlayWith("6,1,1", "6,0,1", "0 0 0 0"), Side.O).Counts, Is.False);
+            var flatForX = new GameSetup(new PlayerSetup(6, 1, 1, flatJumps: true), new PlayerSetup(6, 1, 1));
+            Assert.That(new Session(GameState.Start(flatForX), Side.O).Counts, Is.False);
         }
 
         [Test]
