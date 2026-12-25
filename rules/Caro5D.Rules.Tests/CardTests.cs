@@ -48,6 +48,32 @@ namespace Caro5D.Rules.Tests
             Assert.That(TestGame.Try(state, "0 8 5 -5 rot90"), Is.EqualTo(MoveError.NoCardLeft));
         }
 
+        /// <summary>Timeline 0 has grown twice, and X is to move on board 6 with what is left of this hand.</summary>
+        static GameState AtElevenByEleven(string x) =>
+            TestGame.PlayWith(x, "6,1,1", "0 0 0 0 expand, 0 1 0 1, 0 2 1 0 expand, 0 3 1 1, 0 4 2 2, 0 5 2 1");
+
+        [Test]
+        public void Expand_StopsAtElevenByEleven()
+        {
+            var state = AtElevenByEleven("6,3,1");
+            Assert.That(Radii(state, 0), Is.EqualTo(new[] { 3, 4, 4, 5, 5, 5, 5 }));
+
+            var result = state.TryApply(Move.Parse("0 6 5 5 expand"));
+            Assert.That(result.Error, Is.EqualTo(MoveError.BoardAtMax));
+            Assert.That(result.State, Is.SameAs(state));
+            Assert.That(state.ExpandCards(Side.X), Is.EqualTo(1), "the card stays in the hand");
+            Assert.That(TestGame.Try(state, "0 6 5 5"), Is.EqualTo(MoveError.None));
+
+            Assert.That(TestGame.Try(state, "0 4 3 3 expand"), Is.EqualTo(MoveError.BoardAtMax), "going back to a board of that size");
+            Assert.That(Radii(TestGame.Play(state, "0 2 3 3 expand"), 1), Is.EqualTo(new[] { 5 }), "an older board is smaller");
+            Assert.That(state.LegalMoves().Where(m => m.Card == Card.Expand).Select(m => m.Board).Distinct(), Is.EqualTo(new[] { 0, 2 }));
+        }
+
+        [TestCase("6,2,1", "0 6 5 5 expand", MoveError.NoCardLeft)]
+        [TestCase("0,3,1", "0 4 3 3 expand", MoveError.NotEnoughEnergy)]
+        public void BoardAtMax_ComesAfterWhatTheHandLacks(string x, string move, MoveError expected) =>
+            Assert.That(TestGame.Try(AtElevenByEleven(x), move), Is.EqualTo(expected));
+
         [Test]
         public void ExpandOnJump_KeepsOldTimelineSize_AndLinesStillMatch()
         {

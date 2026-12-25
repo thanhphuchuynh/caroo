@@ -21,6 +21,9 @@ namespace Caro5D.Rules
         NotEnoughEnergy,
         NoCardLeft,
 
+        /// <summary>The card Expand on a board of 11 by 11, which is as large as a board gets.</summary>
+        BoardAtMax,
+
         /// <summary>The rotated board would finish a line at once, for either side.</summary>
         RotationMakesLine,
 
@@ -130,6 +133,7 @@ namespace Caro5D.Rules
             var expands = move.Card == Card.Expand;
             var rotates = move.Card.IsRotation();
             if ((expands && hand.ExpandCards == 0) || (rotates && hand.RotateCards == 0)) return Fail(MoveError.NoCardLeft);
+            if (expands && !board.CanGrow) return Fail(MoveError.BoardAtMax);
 
             var target = !isJump ? source.Id : side == Side.X ? Timelines[Timelines.Count - 1].Id + 1 : Timelines[0].Id - 1;
             var placed = board.Place(move.Cell, new Stone(side, target), expands);
