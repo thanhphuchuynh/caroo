@@ -240,8 +240,10 @@ namespace Caro5D.Rules.Tests
         public void AStoneWithACard_NamesTheCard()
         {
             Assert.That(Texts.Of(Of(AdviceKind.Wins, "0 6 2 0 expand")), Is.EqualTo("This stone wins by force. Play it with the card Expand."));
+            // Several stones, and more than one card: every card is named with the timeline of its stone.
             Assert.That(Texts.Of(Of(AdviceKind.Holds, "0 6 2 0", "1 6 0 0 rot90", "2 6 0 0 expand")),
-                Is.EqualTo("This holds: after it nothing can be forced against you. Play it with the card Rotate 90°."), "the first card");
+                Is.EqualTo("This holds: after it nothing can be forced against you. On timeline +1: Rotate 90°. On timeline +2: Expand."));
+            Assert.That(Texts.Of(Of(AdviceKind.Wins, "0 6 2 0 expand", "1 6 0 0")), Is.EqualTo("These stones win by force. On timeline 0: Expand."));
         }
 
         [Test]
@@ -274,8 +276,12 @@ namespace Caro5D.Rules.Tests
             }));
 
         [Test]
-        public void AStoneWithACard_NamesTheCard() =>
+        public void AStoneWithACard_NamesTheCard()
+        {
             Assert.That(Texts.Of(Of(AdviceKind.Wins, "0 6 2 0 expand")), Is.EqualTo("Quân này thắng chắc. Đánh kèm thẻ Mở rộng."));
+            Assert.That(Texts.Of(Of(AdviceKind.Holds, "0 6 2 0", "1 6 0 0 rot90", "2 6 0 0 expand")),
+                Is.EqualTo("Đi thế này thì giữ được: sau đó không ai ép được bạn. Ở timeline +1: Xoay 90°. Ở timeline +2: Mở rộng."));
+        }
 
         [Test]
         public void TheEraser_SaysThatItIsUsedUp() => Assert.That(Texts.Erased, Is.EqualTo("Đã xóa lượt vừa rồi. Cục tẩy đã dùng hết."));

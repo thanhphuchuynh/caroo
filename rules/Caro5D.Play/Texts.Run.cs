@@ -37,7 +37,7 @@ namespace Caro5D.Play
             Item.OldPhoto => Say("The opponent starts with 2 energy less", "Đối thủ bắt đầu với ít hơn 2 năng lượng"),
             Item.Highlighter => Say("Rows across two boards pay double", "Hàng nối hai bàn được điểm gấp đôi"),
             Item.TimeCard => Say("+40 for every time you go back", "+40 mỗi lần nhảy về quá khứ"),
-            Item.RedPen => Say("A double threat pays +100", "Dọa thắng hai chỗ cùng lúc được +100"),
+            Item.RedPen => Say("A double threat pays +100", "Dọa đôi được +100"),
             Item.Stopwatch => Say("The bonus for a fast win counts three times", "Thưởng thắng nhanh được nhân ba"),
             Item.CleanSheet => Say("+60 for a win without playing a card", "+60 khi thắng mà không dùng thẻ"),
             Item.PiggyBank => Say("Before every game: +1 coin for every 10 you hold, at most +30", "Trước mỗi ván: cứ 10 xu đang có được +1 xu, tối đa +30"),

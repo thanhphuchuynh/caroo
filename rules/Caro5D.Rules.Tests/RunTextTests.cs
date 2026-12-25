@@ -221,7 +221,7 @@ namespace Caro5D.Rules.Tests
                 "Đối thủ bắt đầu với ít hơn 2 năng lượng",
                 "Hàng nối hai bàn được điểm gấp đôi",
                 "+40 mỗi lần nhảy về quá khứ",
-                "Dọa thắng hai chỗ cùng lúc được +100",
+                "Dọa đôi được +100",
                 "Thưởng thắng nhanh được nhân ba",
                 "+60 khi thắng mà không dùng thẻ",
                 "Trước mỗi ván: cứ 10 xu đang có được +1 xu, tối đa +30",
