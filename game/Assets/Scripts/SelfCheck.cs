@@ -177,8 +177,39 @@ namespace Caro5D.Game
                 app.View.Freeze(float.Parse(seconds, CultureInfo.InvariantCulture));
             }
             if (Has("-time")) Measure(app);
+            if (Has("-items"))
+            {
+                ShowItems(app);
+                yield return null;
+            }
             if (Argument("-shot") is string shot) yield return Shoot(shot);
             Application.Quit(failed ? 1 : 0);
+        }
+
+        /// <summary>For a picture: every item of a run, large and as small as it is by the player's label.</summary>
+        static void ShowItems(App app)
+        {
+            var page = new VisualElement { name = "all-items" };
+            page.StretchToParentSize();
+            page.style.flexDirection = FlexDirection.Row;
+            page.style.flexWrap = Wrap.Wrap;
+            page.style.backgroundColor = new Color(.99f, .98f, .95f);
+            foreach (Item item in Enum.GetValues(typeof(Item)))
+            {
+                var box = new VisualElement();
+                box.style.width = 156;
+                box.style.height = 190;
+                box.style.alignItems = Align.Center;
+                foreach (var size in new[] { 112, 28 })
+                {
+                    var drawing = Drawings.Of(item, "item-picture");
+                    drawing.style.width = drawing.style.height = size;
+                    box.Add(drawing);
+                }
+                box.Add(new Label(item.ToString()));
+                page.Add(box);
+            }
+            app.Rig.Surface.panel.visualTree.Add(page);
         }
 
         /// <summary>Plays a recorded game again with mouse events, and compares the result with the record, move by move.</summary>

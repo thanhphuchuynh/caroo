@@ -189,6 +189,154 @@ namespace Caro5D.Game
             Stroke(p, ink, 1.5f * unit, At(-3 * size, -3.8f * size), At(-3 * size, 6 * size));
         });
 
+        static readonly Color yellow = new Color32(255, 224, 84, 255), pink = new Color32(255, 150, 150, 255), sky = new Color32(150, 204, 255, 255);
+        static readonly Color sepia = new Color32(204, 170, 122, 255), brown = new Color32(150, 112, 70, 255), tape = new Color32(240, 222, 160, 255);
+
+        /// <summary>A thing from the pencil case, as a little sketch: what the player buys in the shop of a run.</summary>
+        public static Drawing Of(Item item, string style) => new Drawing(style, (p, r) =>
+        {
+            var unit = Mathf.Min(r.width, r.height) / 24;
+            Vector2 At(float x, float y) => r.center + new Vector2(x - 12, y - 12) * unit;
+            void Pen(params Vector2[] points) => Stroke(p, ink, 1.7f * unit, points);
+            void Thin(params Vector2[] points) => Stroke(p, ink, 1.1f * unit, points);
+            void Shape(Color color, params Vector2[] points)
+            {
+                Fill(p, color, points);
+                Pen(points.Append(points[0]).ToArray());
+            }
+            void Round(Color color, Vector2 at, float radius)
+            {
+                Dot(p, color, at, radius * unit);
+                Circle(p, ink, 1.7f * unit, at, radius * unit);
+            }
+            Color red = Palette.Of(Side.X), blue = Palette.Of(Side.O), gold = Palette.Gold;
+
+            switch (item)
+            {
+                case Item.Battery:
+                    Shape(paper, At(8, 6), At(16, 6), At(16, 21), At(8, 21));
+                    Fill(p, gold, At(8, 12.5f), At(16, 12.5f), At(16, 21), At(8, 21));
+                    Pen(At(8, 6), At(16, 6), At(16, 21), At(8, 21), At(8, 6));
+                    Pen(At(8, 12.5f), At(16, 12.5f));
+                    Pen(At(10.5f, 6), At(10.5f, 3.5f), At(13.5f, 3.5f), At(13.5f, 6));
+                    Thin(At(10.2f, 9.3f), At(13.8f, 9.3f));
+                    Thin(At(12, 7.5f), At(12, 11.1f));
+                    break;
+                case Item.Tape:
+                    Fill(p, tape, At(11, 5), At(21.5f, 5), At(21.5f, 9.5f), At(15, 9.5f));
+                    Pen(At(11, 5), At(21.5f, 5), At(21.5f, 9.5f), At(18, 9.5f));
+                    Round(tape, At(11, 13), 8);
+                    Round(paper, At(11, 13), 3);
+                    break;
+                case Item.Compass:
+                    Circle(p, blue, 1.5f * unit, At(12, 8), 13 * unit, 62, 118);
+                    Pen(At(12, 5), At(6.5f, 19.5f));
+                    Pen(At(12, 5), At(17.5f, 19.5f));
+                    Pen(At(9.4f, 12), At(14.6f, 12));
+                    Fill(p, gold, At(16.2f, 16), At(18.7f, 16.6f), At(17.5f, 19.8f));
+                    Round(ink, At(12, 4.6f), 1.5f);
+                    break;
+                case Item.OldPhoto:
+                    Shape(paper, At(3.5f, 4.5f), At(20.5f, 4.5f), At(20.5f, 20.5f), At(3.5f, 20.5f));
+                    Fill(p, sepia, At(5.7f, 6.7f), At(18.3f, 6.7f), At(18.3f, 16.3f), At(5.7f, 16.3f));
+                    Fill(p, brown, At(5.7f, 16.3f), At(10.3f, 10.5f), At(13, 13.8f), At(15, 11.8f), At(18.3f, 16.3f));
+                    Dot(p, paper, At(15.3f, 9.2f), 1.5f * unit);
+                    break;
+                case Item.Highlighter:
+                    Stroke(p, yellow, 4.2f * unit, At(3.5f, 20.5f), At(14, 20.5f));
+                    Shape(yellow, At(8, 13.5f), At(16, 5.5f), At(19.5f, 9), At(11.5f, 17));
+                    Shape(ink, At(8, 13.5f), At(5.3f, 18.2f), At(11.5f, 17));
+                    Pen(At(14.4f, 7.1f), At(17.9f, 10.6f));
+                    break;
+                case Item.TimeCard:
+                    Shape(paper, At(5, 3), At(16, 3), At(19, 6), At(19, 21), At(5, 21));
+                    Round(sky, At(12, 10.5f), 4.4f);
+                    Thin(At(12, 10.5f), At(12, 7.8f));
+                    Thin(At(12, 10.5f), At(14.2f, 11.6f));
+                    Thin(At(8, 17.2f), At(16, 17.2f));
+                    Thin(At(8, 19), At(13, 19));
+                    break;
+                case Item.RedPen:
+                    Shape(red, At(6.5f, 14), At(15.5f, 4), At(20, 8), At(11, 18));
+                    Shape(paper, At(6.5f, 14), At(11, 18), At(4.5f, 20.5f));
+                    Stroke(p, red, 1.9f * unit, At(13.5f, 19.5f), At(15.8f, 21.8f), At(20.5f, 15.5f));
+                    break;
+                case Item.Stopwatch:
+                    Pen(At(12, 7), At(12, 4));
+                    Pen(At(10, 3.8f), At(14, 3.8f));
+                    Pen(At(17.3f, 8.9f), At(18.9f, 7.3f));
+                    Round(paper, At(12, 14), 7);
+                    Fill(p, gold, At(12, 14), At(12, 8.4f), At(15.2f, 9.4f), At(17, 11.6f));
+                    Thin(At(12, 14), At(12, 8.4f));
+                    Thin(At(12, 14), At(17, 11.6f));
+                    Dot(p, ink, At(12, 14), 1.1f * unit);
+                    break;
+                case Item.CleanSheet:
+                    Shape(paper, At(5, 3), At(14.5f, 3), At(19, 7.5f), At(19, 21), At(5, 21));
+                    Pen(At(14.5f, 3), At(14.5f, 7.5f), At(19, 7.5f));
+                    Stroke(p, gold, 1.8f * unit, At(11.5f, 10), At(11.5f, 17));
+                    Stroke(p, gold, 1.8f * unit, At(8, 13.5f), At(15, 13.5f));
+                    Stroke(p, gold, 1.3f * unit, At(9.2f, 11.2f), At(13.8f, 15.8f));
+                    Stroke(p, gold, 1.3f * unit, At(13.8f, 11.2f), At(9.2f, 15.8f));
+                    break;
+                case Item.PiggyBank:
+                    Round(gold, At(12, 4), 2.2f);
+                    Pen(At(8, 18.5f), At(8, 21.5f));
+                    Pen(At(14.5f, 18.5f), At(14.5f, 21.5f));
+                    Shape(pink, At(6.5f, 9.8f), At(8, 6.2f), At(10.5f, 8.6f));
+                    Round(pink, At(11.3f, 13.8f), 6.4f);
+                    Round(pink, At(18.6f, 13.6f), 2.3f);
+                    Pen(At(9.6f, 8.6f), At(13.4f, 8.6f));
+                    Dot(p, ink, At(14.6f, 11.8f), .9f * unit);
+                    Thin(At(5, 13.5f), At(3.2f, 12.4f), At(3.6f, 14.8f));
+                    break;
+                case Item.Sticker:
+                    Shape(gold, Enumerable.Range(0, 10).Select(i =>
+                    {
+                        var angle = (-90 + 36 * i) * Mathf.Deg2Rad;
+                        var reach = i % 2 == 0 ? 9.5f : 4.2f;
+                        return At(12 + reach * Mathf.Cos(angle), 12.6f + reach * Mathf.Sin(angle));
+                    }).ToArray());
+                    break;
+                case Item.Eraser:
+                    Shape(pink, At(3.9f, 14.9f), At(9.4f, 9.4f), At(14.6f, 14.6f), At(9.1f, 20.1f));
+                    Shape(blue, At(9.4f, 9.4f), At(14.9f, 3.9f), At(20.1f, 9.1f), At(14.6f, 14.6f));
+                    Dot(p, ink, At(4.5f, 21), .7f * unit);
+                    Dot(p, ink, At(6.8f, 22.2f), .7f * unit);
+                    break;
+                case Item.Magnifier:
+                    Stroke(p, ink, 3.2f * unit, At(14.8f, 14.8f), At(20.5f, 20.5f));
+                    Round(sky, At(10, 10), 6.3f);
+                    Stroke(p, paper, 1.5f * unit, At(6.8f, 9), At(8.6f, 6.9f));
+                    break;
+                case Item.Hourglass:
+                    Fill(p, paper, At(7.5f, 3.5f), At(16.5f, 3.5f), At(16.5f, 6.5f), At(12, 12), At(16.5f, 17.5f), At(16.5f, 20.5f), At(7.5f, 20.5f), At(7.5f, 17.5f), At(12, 12), At(7.5f, 6.5f));
+                    Fill(p, gold, At(9.6f, 8), At(14.4f, 8), At(12, 11));
+                    Fill(p, gold, At(8.4f, 20), At(15.6f, 20), At(12, 15.6f));
+                    Pen(At(7.5f, 3.5f), At(7.5f, 6.5f), At(12, 12), At(7.5f, 17.5f), At(7.5f, 20.5f));
+                    Pen(At(16.5f, 3.5f), At(16.5f, 6.5f), At(12, 12), At(16.5f, 17.5f), At(16.5f, 20.5f));
+                    Pen(At(5.5f, 3.2f), At(18.5f, 3.2f));
+                    Pen(At(5.5f, 20.8f), At(18.5f, 20.8f));
+                    break;
+                case Item.BigSheet:
+                    Fill(p, paper, At(3.5f, 3.5f), At(20.5f, 3.5f), At(20.5f, 20.5f), At(3.5f, 20.5f));
+                    for (var line = 1; line < 6; line++)
+                    {
+                        var at = 3.5f + line * 17f / 6;
+                        Stroke(p, Palette.Grid, 1.1f * unit, At(at, 3.5f), At(at, 20.5f));
+                        Stroke(p, Palette.Grid, 1.1f * unit, At(3.5f, at), At(20.5f, at));
+                    }
+                    Pen(At(3.5f, 3.5f), At(20.5f, 3.5f), At(20.5f, 20.5f), At(3.5f, 20.5f), At(3.5f, 3.5f));
+                    break;
+                case Item.ThirdNotebook:
+                    Shape(yellow, At(9.5f, 3), At(21, 3), At(21, 12.5f), At(9.5f, 12.5f));
+                    Shape(pink, At(6.2f, 7), At(17.7f, 7), At(17.7f, 16.5f), At(6.2f, 16.5f));
+                    Shape(sky, At(3, 11), At(14.5f, 11), At(14.5f, 20.5f), At(3, 20.5f));
+                    Thin(At(5.2f, 11), At(5.2f, 20.5f));
+                    break;
+            }
+        });
+
         public static Drawing Of(Icon icon, string style) => new Drawing(style, (p, r) =>
         {
             var unit = Mathf.Min(r.width, r.height) / 24;
