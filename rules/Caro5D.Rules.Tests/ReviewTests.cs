@@ -66,5 +66,52 @@ namespace Caro5D.Rules.Tests
 
         [Test]
         public void WithoutAWinner_ThereIsNoSlip() => Assert.That(Review.Find(GameState.Start(GameSetup.Default)), Is.Null);
+
+        /// <summary>
+        /// Not part of the suite: how many lost games get a hint, and how long the review takes. In each row the first level
+        /// plays X with the seed and the computer plays O with the seed plus fifty, and only the games that O wins count.
+        /// The reviews run one after the other, so the times mean something only when nothing else runs. The lines show
+        /// with --logger:"console;verbosity=detailed".
+        /// </summary>
+        [Test, Explicit]
+        public void HowManyLostGames_GetAHint_AndHowLongItTakes()
+        {
+            var rows = new (string Name, Level Loser, Level Computer, GameSetup Setup, int Games, bool OneBoardOnly)[]
+            {
+                ("Easy vs Easy, first game", Level.Easy, Level.Easy, GameSetup.First, 60, false),
+                ("Easy vs Normal, first game", Level.Easy, Level.Normal, GameSetup.First, 60, false),
+                ("Easy vs Normal, full", Level.Easy, Level.Normal, GameSetup.Default, 100, false),
+                ("Easy vs Hard, full", Level.Easy, Level.Hard, GameSetup.Default, 30, false),
+                ("Normal vs Hard, full", Level.Normal, Level.Hard, GameSetup.Default, 100, false),
+                ("Easy vs Normal, one timeline, one board at the slip", Level.Easy, Level.Normal, TestGame.OneTimeline, 60, true),
+            };
+            foreach (var row in rows)
+            {
+                var ends = new GameState[row.Games];
+                Parallel.For(0, row.Games, seed =>
+                {
+                    var (x, o) = (new Bot(seed, row.Loser), new Bot(seed + 50, row.Computer));
+                    var state = GameState.Start(row.Setup);
+                    while (state.Result == GameResult.InProgress) state = state.TryApply((state.ToMove == Side.X ? x : o).Choose(state)).State;
+                    ends[seed] = state;
+                });
+
+                var reviewed = new List<(Slip Slip, double Seconds)>();
+                foreach (var end in ends.Where(e => e.Result == GameResult.OWins))
+                {
+                    var watch = System.Diagnostics.Stopwatch.StartNew();
+                    var slip = Review.Find(end)!;
+                    if (!row.OneBoardOnly || slip.Before.PlayableTimelines.Count == 1) reviewed.Add((slip, watch.Elapsed.TotalSeconds));
+                }
+
+                // The number of boards to play at the slip says most about the chance of a hint.
+                var byBoards = reviewed.GroupBy(r => r.Slip.Before.PlayableTimelines.Count).OrderBy(g => g.Key)
+                    .Select(g => $"{g.Key}: {g.Count(r => r.Slip.Better.Count > 0)} of {g.Count()}");
+                TestContext.Out.WriteLine(System.FormattableString.Invariant(
+                    $"{row.Name} | lost {reviewed.Count} of {row.Games} | with a hint {reviewed.Count(r => r.Slip.Better.Count > 0)} | ")
+                    + System.FormattableString.Invariant($"mean {reviewed.Average(r => r.Seconds):F2} s, slowest {reviewed.Max(r => r.Seconds):F2} s | ")
+                    + "by boards to play at the slip: " + string.Join(", ", byBoards));
+            }
+        }
     }
 }
