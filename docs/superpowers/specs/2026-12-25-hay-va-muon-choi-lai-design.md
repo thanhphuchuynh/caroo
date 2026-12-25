@@ -153,3 +153,7 @@ Thường · thắng 12, thua 7 · chuỗi thắng 0
 - **Chưa ai nghe âm thanh.** Tôi chỉ kiểm bằng số: độ dài, độ lớn, không vỡ tiếng, nốt cao dần. Các phép kiểm tra của app không phát tiếng thật, nên đường phát tiếng của Unity chưa được chạy lần nào. File để nghe: `game/out/sounds/*.wav`, tạo bằng `rules/dotnet.sh run --project rules/Caro5D.Lab -c Release -- sounds game/out/sounds`.
 - **Chưa người thật nào chơi.** Mọi số đo là máy đấu máy.
 - Bộ kiểm thử giờ chạy khoảng 2 phút, trước là 30 giây: ván của máy Thường không còn kết thúc sớm vì lỗi.
+
+### The hint after a lost game (2026-12-25, later)
+
+The review found that "Back to board N" almost never had a hint in a game with two timelines. The search now takes earlier stones of the turn back. Same lost games, with a hint before and after: Easy against Easy, first game, 20 and 30 of 30; Easy against Normal, first game, 17 and 22 of 40; full game, 6 and 18 of 70; one timeline, 40 and 43 of 43. With one or two boards to play it is always there. With three or more, after somebody went back in time, it is mostly missing: to say that a turn holds takes about a million moves there.

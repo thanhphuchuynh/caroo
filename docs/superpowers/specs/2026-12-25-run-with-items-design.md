@@ -52,7 +52,7 @@ They are worked out when a turn of the player ends, from the game before and aft
 | Stopped a row of the computer that it could have finished next turn | +5 | 3 per turn, 6 per game |
 | Made a row that can be finished next turn (what the app marks as a near win) | +10 | 2 per turn, 6 per game; each row once per game |
 | Made a double threat: ordinary stones cannot stop every row | +50 | once per turn |
-| Went back in time | +30 | per jump |
+| Went back in time | +30 | per jump, 3 per game |
 | Played a card | +20 | per card |
 | Won with a row on one board | +100 | |
 | Won with a row across two boards | +250 | |
@@ -61,6 +61,7 @@ They are worked out when a turn of the player ends, from the game before and aft
 - A lost game pays nothing.
 - **Once a win is passed up, only the win pays.** When a stone would have won at the start of a turn, an ordinary one or one that goes back, and the player did not win in that turn, that turn and every later one pay nothing for blocks, threats, double threats, going back or cards. The win itself still pays, with its bonus for speed.
 - That rule, "each row once per game" and the limits per game are what keeps stalling from paying. Without them a new double threat every turn (+50) would beat finishing the game (10 lost for a slower win). The builder check found this, and the builder of the points found three ways around a weaker rule; with this one, in all three, stalling pays less than winning at once (210 against 240, 340 against 360, 230 against 240).
+- **Going back pays three times in a game.** Measured without the limit: a normal level that went back as often as its energy allowed won as often as before, earned 483 coins in a won game instead of 309, and took twice as many stones.
 - **Exactly, as built:**
   - A turn is every run of the player's stones with no stone of the other side between them. A win in turn N under 12 pays 10 x (12 - N).
   - A threat is a row of five cells with no enemy stone that needs one more stone on one board, or one on each of two neighbouring boards, on boards the player can play next turn. The same five cells on the same timelines are one row, whatever the board numbers.
@@ -78,14 +79,16 @@ They are worked out when a turn of the player ends, from the game before and aft
 ```
 RUN · opponent 3 of 8                                   coins 240
 
- 1 ✓      2 ✓      3        4 BOSS    5       6       7       8 BOSS
- Easy     Easy     Normal   Normal    Normal  Hard    Hard    Hard
- slips    slips    3 energy you move          no              9 energy,
- a lot    a little no cards second            cards           two of each card
+ 1 ✓        2 ✓       3          4 BOSS      5         6          7         8 BOSS
+ Easy       Easy      Normal     Normal      Normal    Hard       Hard      Hard
+ slips      slips     slips      slips now   slips now slips      slips     slips now
+ a lot,     now and   a lot,     and then,   and then  a lot,     a lot     and then,
+ no cards   then      3 energy,  you move              no cards             9 energy, two
+ for anybody          no cards   second                                     of each card
 ```
 
 - **Eight opponents**, harder each time, with a boss at 4 and at 8. Each is a level of the computer, the hand it gets, and at most one twist. Everything about the opponent is shown before the game.
-- Opponents 1 and 2 are the easy level with slips: about every fourth, then every tenth stone is a random one next to the stones on the board. Without that, a newcomer modelled by the easy level would lose the first game 4 times out of 10. A stone that wins at once is never slipped.
+- Opponents 1 and 2 are the easy level with slips: about every third, then every tenth stone is a random one next to the stones on the board. Without that, a newcomer modelled by the easy level would lose the first game 4 times out of 10. A stone that wins at once is never slipped.
 - Any opponent may slip, and its card says how often. The lab sets these numbers (section 9): the sketch above shows the levels, not the final strength.
 - The player's hand is the usual one (6 energy, one Expand, one Rotate; no cards against opponent 1) plus what the items add.
 - **Win:** the points of that game become coins, and the shop opens.
@@ -127,7 +130,7 @@ Sixteen to begin with, in the language of the desk: things from a pencil case. E
 | Compass | one more Rotate card | hand |
 | Old photo | the opponent starts with 2 energy less | hand |
 | Highlighter | rows across two boards pay double, as threats and as wins | points |
-| Time card | +40 for every time you go back | points |
+| Time card | going back in time pays 40 more | points |
 | Red pen | a double threat pays +100 | points |
 | Stopwatch | the bonus for a fast win counts three times | points |
 | Clean sheet | +60 for a win without playing a card | points |
@@ -232,6 +235,8 @@ Everything of sections 4 to 8 is built, in all three steps. Where the result dif
 - **"Other three"** shows three others, and cannot be asked for when there are none.
 - **The start screen and the end of a run** say what unlocks the next two items ("Reach opponent 4 for two new items"). Not in the design; it gives the next run a reason.
 - **A hand with two or three cards of a kind** counts them down on its button ("Expand x2").
+- **The shop is left with its button only.** Enter leads into it, and pressed twice it would leave it again unseen.
+- **Taking something back never pops anything.** The points change on the label.
 - **A drawn game** of a run is played again.
 - **The rules page** has a paragraph on points and one on runs.
 - **Kept between sessions:** the run as text under `run` (with the game that goes on as one line, and what help was used), the records and unlocked items under `run-book`. A text that cannot be read counts as none.

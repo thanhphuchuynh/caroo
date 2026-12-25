@@ -14,7 +14,7 @@
 
 **Execution:** the user asked for several agents in parallel. Lanes R, P and H start at once, each in its own git worktree. Lane M starts when R is merged. Lane L starts when R, P, H and M are merged. The screens (lane U) are built in the main checkout by the coordinator, because `App.cs` and `Hud.cs` are shared by every screen.
 
-**Status, 2026-12-25:** lanes R, P, H, M and U are done and merged on `feat/run` (suite 1,078, `game/check.sh` 61). Lane L (the lab and the tuning) and the rework of `Review.Better` were still running when this was written. The final review of the branch follows.
+**Status, 2026-12-25:** all lanes are done and merged on `feat/run`. The agent for lane L, the one for `Review.Better` and the final reviewer were stopped before they reported. Their work was finished by the coordinator: the tuning from the measurements that were there, the review search from the code that was there, and the final review by reading. That review was not done by a fresh pair of eyes.
 
 ## Global Constraints
 
@@ -66,7 +66,7 @@ public static class Scoring
 }
 ```
 
-- Block 5 (3 per turn, 6 per game), Threat 10 (2 per turn, 6 per game, each row once per game), DoubleThreat 50, BackInTime 30, Card 20, Win 100, WinAcross 250, FastWin 10 per turn under 12, CleanSheet 60 (item). A game that is over and not won by the player pays nothing.
+- Block 5 (3 per turn, 6 per game), Threat 10 (2 per turn, 6 per game, each row once per game), DoubleThreat 50, BackInTime 30 (3 per game), Card 20, Win 100, WinAcross 250, FastWin 10 per turn under 12, CleanSheet 60 (item). A game that is over and not won by the player pays nothing.
 - A turn that began with a win at hand (`Threats.WinningMove(start, allowJumps: false) != null`) and did not win pays nothing, and a row made in it is not paid later.
 - Items: Highlighter (threat across two timelines 20, WinAcross 500), TimeCard (BackInTime 70), RedPen (DoubleThreat 100), Stopwatch (FastWin three times), CleanSheet.
 - `Texts.Of(PointKind)`, `Texts.Pop(Payment)` (`"+10 Threat"`), `Texts.Score(score, best)` (`"Score 340 · best 520"` / `"Điểm 340 · cao nhất 520"`).
