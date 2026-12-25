@@ -182,6 +182,31 @@ An earlier target, "no item is bought in fewer than 3% or more than 40% of shops
 
 These are stand-ins. No person has played yet, and the first playtest sets the real numbers.
 
+### Measured on 2026-12-25
+
+The final ladder. The prices of section 7 did not have to change.
+
+| # | Level | Stones that are slips | Holds | |
+|---|---|---|---|---|
+| 1 | Easy | 30% | 6 energy | nobody has cards |
+| 2 | Easy | 10% | the usual hand | |
+| 3 | Normal | 30% | 3 energy, no cards | |
+| 4 | Normal | 25% | the usual hand | boss, you move second |
+| 5 | Normal | 15% | the usual hand | |
+| 6 | Hard | 40% | 6 energy, no cards | |
+| 7 | Hard | 30% | the usual hand | |
+| 8 | Hard | 20% | 9 energy, two of each card | boss |
+
+| The player is modelled by | Target | First ladder | Final ladder |
+|---|---|---|---|
+| the easy level (300 runs) | beats opponent 1 at least 75%, opponent 2 at least 60% | 80%, 71% | 81%, 71% |
+| the normal level (200 runs) | reaches opponent 5 in at least half; clears 10 to 30% | 23%; 0.3% | 52%; 14% |
+| the hard level (150 runs) | clears 40 to 70% | 11% | 59% |
+| any level | can afford an item in 80% of the shops; a cleared run ends with 4 or 5 items | 97 to 99%; 5 | 98 to 100%; 5 |
+| the normal level (120 runs each) | with any one item from the first game on, clears less than twice as often as with none (14%) | | Hourglass 16%, Big sheet 17%, Battery and Tape 18%, Old photo 19%, Compass 21%, Third notebook 23% |
+
+With so few runs a share of 15% can be off by 3 to 4 points. The items that only pay points, and the Eraser and the Magnifier, do nothing for a computer that plays the player, so only people can say what they are worth. Again with `run 200 normal` and `run-with Battery 120 normal` in the lab, two to four minutes each.
+
 ## 10. How it is built
 
 - **Everything that decides is in `Caro5D.Play`**, pure C# with NUnit tests: the points of a game (worked out from the game itself, so taking back needs no special case), the run (opponents, coins, items, shop, what is unlocked, its saved text), and the advice for the Magnifier. Unity draws, plays sounds and stores text.
@@ -242,6 +267,6 @@ Everything of sections 4 to 8 is built, in all three steps. Where the result dif
 - **Kept between sessions:** the run as text under `run` (with the game that goes on as one line, and what help was used), the records and unlocked items under `run-book`. A text that cannot be read counts as none.
 - **Not built:** a page that shows all sixteen items with the locked ones. An idea for later.
 
-Checked: 1,078 unit tests, and 61 runs of the app without a window, among them a run from the start screen through two games and two shops, closing the app in a game and in a shop, losing, giving up, the boss as O, the Eraser after a lost game, the Magnifier, five items, each in English and in Vietnamese in a small window.
+Checked: 1,101 unit tests, and 62 runs of the app without a window, among them a run from the start screen through two games and two shops, closing the app in a game and in a shop, losing, giving up, the boss as O, the Eraser after a lost game, the Magnifier, five items, each in English and in Vietnamese in a small window.
 
 Not checked by anybody: how it plays for a person, and how it sounds.
