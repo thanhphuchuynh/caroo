@@ -188,7 +188,7 @@ The final ladder. The prices of section 7 did not have to change.
 
 | # | Level | Stones that are slips | Holds | |
 |---|---|---|---|---|
-| 1 | Easy | 30% | 6 energy | one board, nobody has cards |
+| 1 | Easy | 30% | 6 energy | nobody has cards |
 | 2 | Easy | 10% | the usual hand | |
 | 3 | Normal | 30% | 3 energy, no cards | |
 | 4 | Normal | 25% | the usual hand | boss, you move second |
@@ -197,13 +197,17 @@ The final ladder. The prices of section 7 did not have to change.
 | 7 | Hard | 30% | the usual hand | |
 | 8 | Hard | 20% | 9 energy, two of each card | boss |
 
-| The player is modelled by | Target | First ladder | Final ladder |
-|---|---|---|---|
-| the easy level (300 runs) | beats opponent 1 at least 75%, opponent 2 at least 60% | 80%, 71% | 81%, 71% |
-| the normal level (200 runs) | reaches opponent 5 in at least half; clears 10 to 30% | 23%; 0.3% | 52%; 14% |
-| the hard level (150 runs) | clears 40 to 70% | 11% | 59% |
-| any level | can afford an item in 80% of the shops; a cleared run ends with 4 or 5 items | 97 to 99%; 5 | 98 to 100%; 5 |
-| the normal level (120 runs each) | with any one item from the first game on, clears less than twice as often as with none (14%) | | Hourglass 16%, Big sheet 17%, Battery and Tape 18%, Old photo 19%, Compass 21%, Third notebook 23% |
+Every game begins with one board (since the evening of 2026-12-25). The ladder was tuned for two, and did not have to change.
+
+| The player is modelled by | Target | First ladder, two boards | Final ladder, two boards | Final ladder, one board |
+|---|---|---|---|---|
+| the easy level (300 runs) | beats opponent 1 at least 75%, opponent 2 at least 60% | 80%, 71% | 81%, 71% | 86%, 73% |
+| the normal level (200 runs) | reaches opponent 5 in at least half; clears 10 to 30% | 23%; 0.3% | 52%; 14% | 78%; 25% |
+| the hard level (150 runs, 100 for one board) | clears 40 to 70% | 11% | 59% | 59% |
+| any level | can afford an item in 80% of the shops; a cleared run ends with 4 or 5 items | 97 to 99%; 5 | 98 to 100%; 5 | 94 to 97%; 5 |
+| the normal level (100 to 120 runs each) | with any one item from the first game on, clears less than twice as often as with none | | 16 to 23% against 14% | 19 to 27% against 25% |
+
+On one board none of the seven items that change a game for the computer makes a measurable difference to it.
 
 With so few runs a share of 15% can be off by 3 to 4 points. The items that only pay points, and the Eraser and the Magnifier, do nothing for a computer that plays the player, so only people can say what they are worth. Again with `run 200 normal` and `run-with Battery 120 normal` in the lab, two to four minutes each.
 
@@ -261,13 +265,13 @@ Everything of sections 4 to 8 is built, in all three steps. Where the result dif
 - **The start screen and the end of a run** say what unlocks the next two items ("Reach opponent 4 for two new items"). Not in the design; it gives the next run a reason.
 - **A hand with two or three cards of a kind** counts them down on its button ("Expand x2").
 - **The shop is left with its button only.** Enter leads into it, and pressed twice it would leave it again unseen.
-- **The first game of a run has one board.** The second one comes with opponent 2, and a note says why both are played: "Two boards from now on, play both every turn. A row can cross them: 3 stones on one, the next 2 on the other." It is shown until a run has got past that opponent. Asked for on 2026-12-25, after "why do I have to play two boards at once?". Measured with 300 runs of the easy level and the first eight items: it beats opponent 1 in 86% of the games and opponent 2 in 67%, a win of the first game pays 205 coins on average instead of 269, and 95% of all shops have something the player can afford. Two bots without slips drew 2 of 100 such games.
+- **Every game begins with one board**, in a run and outside it. A second one is there when somebody goes back in time. Decided by the user on 2026-12-25, after "why do I have to play two boards at once?". The Third notebook still starts a game with three. The rules page says why all boards that are due have to be played.
 - **Taking something back never pops anything.** The points change on the label.
 - **A drawn game** of a run is played again.
 - **The rules page** has a paragraph on points and one on runs.
 - **Kept between sessions:** the run as text under `run` (with the game that goes on as one line, and what help was used), the records and unlocked items under `run-book`. A text that cannot be read counts as none.
 - **Not built:** a page that shows all sixteen items with the locked ones. An idea for later.
 
-Checked: 1,101 unit tests, and 62 runs of the app without a window, among them a run from the start screen through two games and two shops, closing the app in a game and in a shop, losing, giving up, the boss as O, the Eraser after a lost game, the Magnifier, five items, each in English and in Vietnamese in a small window.
+Checked: 1,100 unit tests, and 62 runs of the app without a window, among them a run from the start screen through two games and two shops, closing the app in a game and in a shop, losing, giving up, the boss as O, the Eraser after a lost game, the Magnifier, five items, each in English and in Vietnamese in a small window.
 
 Not checked by anybody: how it plays for a person, and how it sounds.
