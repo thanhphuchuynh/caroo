@@ -62,6 +62,28 @@ namespace Caro5D.Rules.Tests
             Assert.That(new StrikeSearch(1_000_000).Hold(state, Side.X, 1), Is.EqualTo(Verdict.Win));
         }
 
+        /// <summary>X has four in a row on timeline 1. O plays both boards this turn, and only the stone on timeline 1 can stop it.</summary>
+        const string FourOnOneOfTwoBoards = "1 0 0 1, 0 0 0 -1, 1 1 0 -1, 0 1 -1 0, 1 2 1 1, 0 2 -2 1, 0 3 -1 1, 1 3 -1 -2, " +
+            "1 4 -1 1, 0 4 -2 -1 flipv, 0 5 -1 1, 1 5 2 1, 1 6 -3 1, 0 6 -1 -2";
+
+        static GameState AfterTheTurnOf(Bot bot, string moves)
+        {
+            var state = TestGame.Play(GameState.Start(GameSetup.Default), moves.Split(','));
+            var side = state.ToMove;
+            while (state.ToMove == side) state = state.TryApply(bot.Choose(state)).State;
+            return state;
+        }
+
+        [Test]
+        public void Bot_StopsAFourWithTheBoardItIsOn([Range(0, 7)] int seed) =>
+            Assert.That(Threats.WinningMove(AfterTheTurnOf(new Bot(seed), FourOnOneOfTwoBoards), allowJumps: false), Is.Null);
+
+        /// <summary>The easy level plays each stone on its own. A threat on the other board gets past it, and a new player finds that out.</summary>
+        [Test]
+        public void EasyBot_CanBeBeatenWithAThreatOnTheOtherBoard() =>
+            Assert.That(Enumerable.Range(0, 8).Count(seed =>
+                Threats.WinningMove(AfterTheTurnOf(new Bot(seed, Level.Easy), FourOnOneOfTwoBoards), allowJumps: false) != null), Is.GreaterThan(0));
+
         [Test]
         public void EasyBot_TakesTheWinAndBlocks([Range(0, 3)] int seed)
         {

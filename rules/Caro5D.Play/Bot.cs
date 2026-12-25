@@ -19,6 +19,12 @@ namespace Caro5D.Play
         const int StrikeTurns = 2;
         const double JumpChance = 0.08;
 
+        /// <summary>How many of the best moves are checked against a strike of the opponent.</summary>
+        const int StrikeOptions = 4;
+
+        /// <summary>How many stones are tried to see whether a turn can still end without a loss.</summary>
+        const int SafeTries = 3000;
+
         /// <summary>How many plain stones, the best ones first, are tried when there is a forced win.</summary>
         const int PlainStones = 8;
 
@@ -65,9 +71,21 @@ namespace Caro5D.Play
                 options = BestFirst(options);
             }
 
-            foreach (var option in options.Take(4))
+            // A turn can have several stones. One that is not the last must leave the others a way to stop every win.
+            var isPressed = Threats.Of(state, opponent).Count > 0;
+            var looked = 0;
+            foreach (var option in options)
+            {
+                if (option.Next.ToMove == side)
+                {
+                    var tries = SafeTries;
+                    if (!isPressed || CanEndSafely(option.Next, side, ref tries)) return option.Move;
+                    continue;
+                }
+                if (looked++ == StrikeOptions) break;
                 if (option.Next.ToMove != opponent
                     || new StrikeSearch(StrikeBudget).Attack(option.Next, StrikeTurns) != Verdict.Win) return option.Move;
+            }
             return options[0].Move;
 
             void AddAll(List<Option> to, Timeline timeline, Board board)
@@ -83,6 +101,35 @@ namespace Caro5D.Play
                 var score = Score(result.State, side);
                 if (score > moreThan) to.Add(new Option(move, result.State, score));
             }
+        }
+
+        /// <summary>
+        /// True when the side whose turn goes on can still end it without leaving a win at once. Only a stone on a threat of
+        /// the opponent stops one, so those cells are tried, and one other cell for a board with nothing to stop. True as well
+        /// when the tries run out, because then nothing is known.
+        /// </summary>
+        static bool CanEndSafely(GameState state, Side side, ref int tries)
+        {
+            if (state.ToMove == null) return true;
+            if (state.ToMove != side) return Threats.WinningMove(state) == null;
+
+            Bits threatened = default;
+            foreach (var threat in Threats.Of(state, side.Opponent())) threatened |= threat.Cells;
+            foreach (var timeline in state.Timelines)
+            {
+                if (!state.PlayableTimelines.Contains(timeline.Id)) continue;
+                var free = timeline.FreeCells(timeline.Latest);
+                var cells = free & threatened;
+                var others = free.Without(threatened);
+                if (others.Any) cells |= Bits.At(others.FirstIndex());
+                for (; cells.Any; cells = cells.WithoutFirst())
+                {
+                    if (--tries < 0) return true;
+                    var next = state.TryApply(new Move(timeline.Id, timeline.Latest.Number, cells.FirstCell()));
+                    if (next.Error == MoveError.None && CanEndSafely(next.State, side, ref tries)) return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>
