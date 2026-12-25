@@ -61,6 +61,19 @@ namespace Caro5D.Rules.Tests
             Assert.That(Match.Summary(new[] { games[2] }), Does.Contain("cross 0% of wins"), "no win at all");
         }
 
+        [Test]
+        public void Duel_DoesNotDependOnThreads() =>
+            Assert.That(Match.Duel(GameSetup.Default, Level.Normal, Level.Easy, 3, 4).Summary,
+                Is.EqualTo(Match.Duel(GameSetup.Default, Level.Normal, Level.Easy, 3, 1).Summary));
+
+        [Test]
+        public void Duel_PlaysBothColours()
+        {
+            var duel = Match.Duel(GameSetup.Default, Level.Easy, Level.Easy, 4, 2);
+            Assert.That(duel.Turns.Count, Is.EqualTo(8));
+            Assert.That(duel.Summary, Does.StartWith("Easy vs Easy | 8 games | A wins "));
+        }
+
         [Test, NonParallelizable]
         public void Record_PrintsAWholeGame()
         {
@@ -94,6 +107,10 @@ namespace Caro5D.Rules.Tests
         [TestCase("record 3 6,1,1 6,1")]
         [TestCase("record 3 6,1,1 6,1,1 3")]
         [TestCase("play 3 6,1,1 6,1,1 x")]
+        [TestCase("duel 0 normal easy")]
+        [TestCase("duel 4 normal king")]
+        [TestCase("duel 4 normal")]
+        [TestCase("duel 4 normal easy 3")]
         [TestCase("openings 1")]
         [TestCase("openings -1 2 6,1,1 6,1,1")]
         [TestCase("openings 1 two 6,1,1 6,1,1")]

@@ -49,5 +49,110 @@ namespace Caro5D.Lab
         }
 
         static string Hand(PlayerSetup hand) => FormattableString.Invariant($"{hand.Energy},{hand.ExpandCards},{hand.RotateCards}");
+
+        /// <summary>
+        /// Level A against level B, this many games with each colour. Game i uses the seeds 2i+1 and 2i+2, so the result does
+        /// not depend on the number of threads.
+        /// </summary>
+        public static DuelResult Duel(GameSetup setup, Level a, Level b, int games, int threads)
+        {
+            var played = new DuelGame[2 * games];
+            Parallel.For(0, 2 * games, new ParallelOptions { MaxDegreeOfParallelism = threads }, i =>
+            {
+                var aIsX = i < games;
+                played[i] = new DuelGame(setup, new Bot(2 * i + 1, aIsX ? a : b), new Bot(2 * i + 2, aIsX ? b : a), aIsX ? Side.X : Side.O);
+            });
+            return new DuelResult(a, b, played);
+        }
+    }
+
+    /// <summary>One game of a duel, and what happened in it.</summary>
+    sealed class DuelGame
+    {
+        const long BlockBudget = 400_000;
+
+        /// <summary>The side that level A played.</summary>
+        public Side A { get; }
+        public GameState End { get; }
+        public int Turns { get; }
+
+        /// <summary>By side.</summary>
+        public int[] Jumps { get; } = new int[2];
+
+        public bool WinnerJumpedLate { get; }
+
+        /// <summary>True when the loser could have stopped the last win with ordinary stones.</summary>
+        public bool LostWithABlockAtHand { get; }
+
+        public DuelGame(GameSetup setup, Bot x, Bot o, Side a)
+        {
+            A = a;
+            var state = GameState.Start(setup);
+            Side? last = null;
+            var starts = new List<GameState>();
+            var jumpTurns = new List<(int Turn, Side Side)>();
+            while (state.Result == GameResult.InProgress)
+            {
+                var side = state.ToMove!.Value;
+                if (side != last) starts.Add(state);
+                last = side;
+
+                var move = (side == Side.X ? x : o).Choose(state);
+                if (state.JumpCost(move.Timeline, move.Board) > 0)
+                {
+                    Jumps[(int)side]++;
+                    jumpTurns.Add((starts.Count, side));
+                }
+                state = state.TryApply(move).State;
+            }
+
+            End = state;
+            Turns = starts.Count;
+            if (!(state.WinningLine?.Side is Side winner)) return;
+
+            // The winner's last turn is the last one of the game, and its turn before that is two earlier.
+            WinnerJumpedLate = jumpTurns.Any(j => j.Side == winner && j.Turn >= Turns - 2);
+            var before = starts.LastOrDefault(s => s.ToMove == winner.Opponent());
+            LostWithABlockAtHand = before != null && new StrikeSearch(BlockBudget).Hold(before, winner, 1) == Verdict.No;
+        }
+    }
+
+    sealed class DuelResult
+    {
+        readonly IReadOnlyList<DuelGame> games;
+
+        public Level A { get; }
+        public Level B { get; }
+
+        /// <summary>The number of turns of every game.</summary>
+        public IReadOnlyList<int> Turns { get; }
+
+        public DuelResult(Level a, Level b, IReadOnlyList<DuelGame> games)
+        {
+            (A, B, this.games) = (a, b, games);
+            Turns = games.Select(g => g.Turns).ToList();
+        }
+
+        public string Summary
+        {
+            get
+            {
+                bool WonByA(DuelGame g) => g.End.WinningLine?.Side == g.A;
+                bool LostByA(DuelGame g) => g.End.WinningLine != null && !WonByA(g);
+                double Percent(IEnumerable<DuelGame> of, Func<DuelGame, bool> counts) => of.Any() ? 100.0 * of.Count(counts) / of.Count() : 0;
+                double PerGame(Func<DuelGame, int> count) => games.Sum(count) / (double)games.Count;
+
+                var asX = games.Where(g => g.A == Side.X).ToList();
+                var asO = games.Where(g => g.A == Side.O).ToList();
+                var sorted = Turns.OrderBy(t => t).ToList();
+                return FormattableString.Invariant($"{A} vs {B} | {games.Count} games | ")
+                    + FormattableString.Invariant($"A wins {Percent(games, WonByA):F0}% (as X {Percent(asX, WonByA):F0}%, as O {Percent(asO, WonByA):F0}%) | ")
+                    + FormattableString.Invariant($"draws {Percent(games, g => g.End.Result == GameResult.Draw):F0}% | ")
+                    + FormattableString.Invariant($"jumps per game A {PerGame(g => g.Jumps[(int)g.A]):F2} B {PerGame(g => g.Jumps[(int)g.A.Opponent()]):F2} | ")
+                    + FormattableString.Invariant($"A's wins with a jump in its last two turns {Percent(games.Where(WonByA), g => g.WinnerJumpedLate):F0}% | ")
+                    + $"lost with a block at hand: A {games.Count(g => LostByA(g) && g.LostWithABlockAtHand)} B {games.Count(g => WonByA(g) && g.LostWithABlockAtHand)} | "
+                    + $"turns: median {sorted[sorted.Count / 2]}, longest tenth {sorted[sorted.Count * 9 / 10]}";
+            }
+        }
     }
 }

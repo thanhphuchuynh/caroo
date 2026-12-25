@@ -13,9 +13,10 @@ namespace Caro5D.Lab
         const string Usage =
             "play <games> <X hand> <O hand> [timelines]  the bot plays itself\n" +
             "record <seed> <X hand> <O hand> [timelines] prints one game of the bot against itself, as a saved game\n" +
+            "duel <games> <level A> <level B> [timelines] two levels play each other, <games> times with each colour\n" +
             "openings <quiet> <turns> <X hand> <O hand>  looks for forced wins from the first move:\n" +
             "                                            up to <quiet> quiet moves, then a strike of up to <turns> turns\n" +
-            "A hand is energy,expandCards,rotateCards, for example 6,1,1. A game begins with 1 timeline, or with 2.";
+            "A hand is energy,expandCards,rotateCards, for example 6,1,1. A game begins with 1 timeline, or with 2. A level is easy or normal.";
 
         static readonly Cell Centre = new Cell(0, 0);
 
@@ -42,6 +43,12 @@ namespace Caro5D.Lab
                 Console.Write(GameRecord.Write(Match.Play(hands, seed)));
                 return 0;
             }
+            if (isPlay && args[0] == "duel" && Number(args[1], 1) is int each && LevelOf(args[2]) is Level a && LevelOf(args[3]) is Level b)
+            {
+                var full = new GameSetup(GameSetup.Default.X, GameSetup.Default.O, timelines);
+                Console.WriteLine(Match.Duel(full, a, b, each, Threads).Summary);
+                return 0;
+            }
             if (args.Length == 5 && args[0] == "openings" && Number(args[1], 0) is int quiet && Number(args[2], 1) is int turns
                 && Setup(args[3], args[4]) is GameSetup setup)
                 return CheckOpenings(setup, quiet, turns);
@@ -51,6 +58,8 @@ namespace Caro5D.Lab
         }
 
         static int? Number(string text, int min) => int.TryParse(text, out var number) && number >= min ? number : (int?)null;
+
+        static Level? LevelOf(string text) => Enum.TryParse<Level>(text, true, out var level) && Enum.IsDefined(typeof(Level), level) ? level : (Level?)null;
 
         static GameSetup? Setup(string x, string o, int timelines = 1) =>
             Hand(x) is PlayerSetup handX && Hand(o) is PlayerSetup handO ? new GameSetup(handX, handO, timelines) : null;
