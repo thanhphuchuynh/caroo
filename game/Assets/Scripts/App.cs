@@ -840,8 +840,6 @@ namespace Caro5D.Game
         {
             if (!(Session.TakeAdvice() is GameState state)) return;
             LightOff();
-            // The run remembers at once that it is used: closing the app is no way to ask again.
-            FollowTheRun();
             (advised, advising) = (state, Task.Run(() => Advice.For(state)));
             notice = Texts.Looking;
             MeasureNotes();
@@ -861,6 +859,9 @@ namespace Caro5D.Game
             }
             hinted = done.Result.Moves.Select(m => new Spot(m.Timeline, m.Board, m.Cell)).ToList();
             notice = Texts.Of(done.Result);
+            // Now that the player has seen it, the run remembers that it is used. Closing the app while it was still being
+            // worked out costs nothing, and after this it is no way to ask again.
+            FollowTheRun();
             MeasureNotes();
             Refresh();
             LookAt(hinted.Select(h => (h.Timeline, h.Board)).Distinct().ToList(), 0, true);

@@ -1071,6 +1071,16 @@ namespace Caro5D.Game
             var start = app.Session.State;
             var advice = Advice.For(start);
             if (!IsReady(Item.Magnifier)) Debug.LogError("the Magnifier is not ready on the player's turn");
+
+            // The app is closed while the Magnifier is still looking. Nothing was shown, so it is not used up.
+            yield return Click(app, "item-Magnifier");
+            app.Reopen();
+            yield return null;
+            yield return Click(app, "run");
+            if (!app.Session.CanAdvise || !IsReady(Item.Magnifier) || app.Session.State.History.Count != start.History.Count)
+                Debug.LogError("closing the app while the Magnifier was looking used it up");
+            start = app.Session.State;
+
             yield return Click(app, "item-Magnifier");
             yield return WaitUntil(() => app.View.PointedAt.Count > 0, "the advice", 30);
             var marked = app.View.PointedAt.Select(s => $"{s.Timeline} {s.Board} {s.Cell}").ToList();
