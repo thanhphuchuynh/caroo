@@ -325,6 +325,7 @@ namespace Caro5D.Rules.Tests
             var poor = Shop(49, All);
             Assert.That(poor.CanReroll, Is.False);
             Assert.Throws<InvalidOperationException>(() => poor.Reroll());
+            Assert.That(Shop(50, All).Reroll().Coins, Is.EqualTo(0), "the price to the coin is enough");
 
             var once = Shop(149, All).Reroll();
             Assert.That((once.Coins, once.CanReroll), Is.EqualTo((99, false)), "the second time costs 100");
