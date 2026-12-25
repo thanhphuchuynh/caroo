@@ -128,6 +128,7 @@ namespace Caro5D.Game
             if (Has("-sounds")) yield return Hear(app);
             if (Has("-win-drawn")) yield return WinDrawn(app);
             if (Has("-puzzles")) yield return SolvePuzzles(app);
+            if (Has("-points")) yield return Points(app);
             if (Argument("-cancel") is string cancelled) yield return CancelPreview(app, Move.Parse(cancelled));
 
             // For pictures: a puzzle at its start, or the list of them.
@@ -149,7 +150,7 @@ namespace Caro5D.Game
                 app.Session.ChooseCard(move.Card);
                 if (app.Session.Pending == null || app.Session.Message != "") Debug.LogError($"cannot preview {preview}: {app.Session.Message}");
             }
-            if (Argument("-puzzle") != null || Has("-puzzle-list") || Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds") || Has("-win-drawn") || Has("-puzzles"))
+            if (Argument("-puzzle") != null || Has("-puzzle-list") || Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds") || Has("-win-drawn") || Has("-puzzles") || Has("-points"))
             {
                 app.View.Finish();
                 if (Argument("-shot") is string picture) yield return Shoot(picture);
@@ -718,6 +719,129 @@ namespace Caro5D.Game
                 Debug.LogError($"after puzzle {last} the list says \"{count}\"");
             yield return Click(app, "close-puzzles");
             if (IsShown(root.Q("puzzle-list")) || !IsShown(root.Q("start"))) Debug.LogError("closing the list does not lead to the start screen");
+        }
+
+        /// <summary>A computer that plays far from everything, the same way every time: the first free one of these cells.</summary>
+        static Move FarAway(GameState state)
+        {
+            var timeline = state.Timelines.First(t => state.PlayableTimelines.Contains(t.Id));
+            var cells = new[] { new Cell(-3, -3), new Cell(3, 3), new Cell(-3, 3), new Cell(3, -3), new Cell(-3, 0), new Cell(3, 0), new Cell(0, 3), new Cell(0, -3) };
+            return cells.Select(cell => new Move(timeline.Id, timeline.Latest.Number, cell)).First(move => state.TryApply(move).Error == MoveError.None);
+        }
+
+        /// <summary>
+        /// A game against the computer pays points while it goes on. What a turn paid pops by the player's label with a tick
+        /// for each, the label adds it up, a stone taken back takes its points back, and the strip of a game that was won says
+        /// the score and the best one. Nothing of this is there between two people, in the lesson or in a puzzle.
+        /// </summary>
+        IEnumerator Points(App app)
+        {
+            var root = app.Rig.Surface.panel.visualTree;
+            var heard = app.Speaker.Heard;
+            app.Think = (seed, level, state) => FarAway(state);
+            List<string> Pops() => root.Q("pops").Query<Label>().ToList().Select(label => label.text).ToList();
+            string Label() => root.Q<Label>("score-X") is Label label && IsShown(label) ? label.text : "(none)";
+            int Coins(int since) => heard.Skip(since).Count(sound => sound == Sound.Coin);
+            IEnumerator Stone(int timeline, int x, int y)
+            {
+                var board = app.Session.State.Timelines.Single(t => t.Id == timeline).Latest.Number;
+                yield return Play(app, new Move(timeline, board, new Cell(x, y)));
+                yield return WaitUntil(() => !app.IsBusy && (!app.Session.IsComputersTurn || app.Session.State.Result != GameResult.InProgress), "the computer");
+                yield return null;
+                yield return null;
+            }
+
+            // What the stone that was just played added to the list of payments, as the pops say it.
+            List<string> Fresh(GameState before)
+            {
+                var (was, now) = (Scoring.Of(before, Side.X), Scoring.Of(app.Session.State, Side.X));
+                var same = 0;
+                while (same < was.Count && same < now.Count && was[same].Equals(now[same])) same++;
+                return now.Skip(same).Select(Texts.Pop).ToList();
+            }
+            void Compare(string when, IReadOnlyList<string> fresh, int coinsBefore)
+            {
+                var total = Scoring.Total(Scoring.Of(app.Session.State, Side.X));
+                if (app.Points != total || Label() != Texts.ScoreOf(total)) Debug.LogError($"{when}: the label says \"{Label()}\" and the app {app.Points}, and the game is worth {total}");
+                if (fresh.Count > 0 && !Pops().SequenceEqual(fresh)) Debug.LogError($"{when}: the pops are \"{string.Join(", ", Pops())}\", and the turn paid \"{string.Join(", ", fresh)}\"");
+                if (Coins(coinsBefore) != fresh.Count) Debug.LogError($"{when}: {Coins(coinsBefore)} coins were heard for {fresh.Count} payments");
+            }
+
+            yield return Click(app, "play-X");
+            yield return Click(app, "first-game");
+            yield return Click(app, "play");
+            if (Label() != Texts.ScoreOf(0) || Pops().Count != 0) Debug.LogError($"a game begins with \"{Label()}\" and {Pops().Count} pops");
+
+            // Three stones on one timeline and two on the other make a row over both. Every turn is one stone on each.
+            var paidInAll = 0;
+            foreach (var (first, second) in new[] { ((-1, 0), (2, 0)), ((0, 0), (3, 0)) })
+            {
+                var (before, count) = (app.Session.State, heard.Count);
+                yield return Stone(0, first.Item1, first.Item2);
+                // A turn is paid when it is over, not stone by stone.
+                if (Fresh(before).Count != 0 || Coins(count) != 0) Debug.LogError("half a turn was paid");
+                yield return Stone(1, second.Item1, second.Item2);
+                var fresh = Fresh(before);
+                paidInAll += fresh.Count;
+                Compare($"after the turn that ends with {second}", fresh, count);
+            }
+            if (paidInAll == 0) Debug.LogError("two turns that make a row over two timelines paid nothing");
+            // For a picture: -stop turn ends here, -stop win after the game.
+            if (Argument("-stop") == "turn") yield break;
+
+            // The last stone back: its points go, and so do the pops. Played again, they come once.
+            var (whole, worth) = (app.Session.State, app.Points);
+            yield return Click(app, "undo");
+            yield return null;
+            var half = Scoring.Total(Scoring.Of(app.Session.State, Side.X));
+            if (app.Session.State == whole || app.Points != half || Label() != Texts.ScoreOf(half) || (half < worth && Pops().Count != 0))
+                Debug.LogError($"after taking a stone back the label says \"{Label()}\", with {Pops().Count} pops; the game is worth {half}");
+            // Nobody clicks as fast as a check: all at once, the tick would be one sound too many.
+            yield return new WaitForSecondsRealtime(.2f);
+            var (again, againCount) = (app.Session.State, heard.Count);
+            yield return Stone(1, 3, 0);
+            Compare("after playing the stone again", Fresh(again), againCount);
+            if (app.Points != worth) Debug.LogError($"the same game is worth {app.Points} now, and was worth {worth}");
+
+            // The stone that wins. Its payments come when the strip says who won.
+            var (last, lastCount) = (app.Session.State, heard.Count);
+            yield return Stone(0, 1, 0);
+            yield return WaitUntil(() => app.IsResultShown, "the row that won");
+            yield return null;
+            yield return null;
+            var won = Fresh(last);
+            if (app.Session.State.WinningLine?.Side != Side.X || won.Count == 0) Debug.LogError($"the last stone wins for {app.Session.State.WinningLine?.Side} and pays {won.Count} things");
+            Compare("after the win", won, lastCount);
+            if (Argument("-stop") == "win") yield break;
+            // A stone that the computer had answered was taken back, so this was practice: a score, but no best.
+            var score = root.Q<Label>("score");
+            if (!IsShown(score) || score.text != Texts.ScoreOf(app.Points) || app.BestOf(app.Level) != 0)
+                Debug.LogError($"the strip of a practice game that was won says \"{score?.text}\" about the score, and the best is {app.BestOf(app.Level)}");
+
+            // The next game starts at nothing. Won without taking anything back, it sets the best.
+            yield return Click(app, "play-again");
+            if (app.Points != 0 || Label() != Texts.ScoreOf(0) || Pops().Count != 0) Debug.LogError($"the next game begins with \"{Label()}\" and {Pops().Count} pops");
+            foreach (var (timeline, x) in new[] { (0, -1), (1, 2), (0, 0), (1, 3), (0, 1) }) yield return Stone(timeline, x, 0);
+            yield return WaitUntil(() => app.IsResultShown, "the row that won");
+            yield return null;
+            yield return null;
+            if (app.Points == 0 || score.text != Texts.Score(app.Points, app.Points) || app.BestOf(app.Level) != app.Points)
+                Debug.LogError($"the strip of a game that counts says \"{score.text}\"; it was worth {app.Points}, and the best is {app.BestOf(app.Level)}");
+
+            // Where nothing is paid, nothing about points is seen.
+            yield return Click(app, "new-game");
+            yield return Click(app, "two-players");
+            yield return Click(app, "play");
+            yield return Play(app, app.Session.State.LegalMoves().First());
+            if (Label() != "(none)" || IsShown(root.Q("score-O")) || Pops().Count != 0 || app.Points != 0) Debug.LogError($"between two people the label says \"{Label()}\"");
+            yield return Click(app, "new-game");
+            yield return Click(app, "leave-game");
+            yield return Click(app, "learn");
+            if (Label() != "(none)" || IsShown(root.Q("score-O"))) Debug.LogError($"in the lesson the label says \"{Label()}\"");
+            app.Hud.ShowStart(false);
+            app.StartPuzzle(1);
+            yield return null;
+            if (Label() != "(none)" || IsShown(root.Q("score-O"))) Debug.LogError($"in a puzzle the label says \"{Label()}\"");
         }
 
         static IEnumerable<Move> Ordinary(GameState state) =>

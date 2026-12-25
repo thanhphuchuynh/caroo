@@ -17,10 +17,14 @@ namespace Caro5D.Game
         const float Moment = .05f;
         const float Loudness = .7f;
 
-        readonly AudioSource source;
+        /// <summary>How much higher each step is: up a scale, for things that come one after the other.</summary>
+        static readonly float[] pitches = { 1, 9 / 8f, 5 / 4f, 4 / 3f, 3 / 2f, 5 / 3f, 15 / 8f, 2 };
+
+        /// <summary>One for each step, because the pitch belongs to the source and not to a sound.</summary>
+        readonly AudioSource[] sources;
         readonly Dictionary<Sound, AudioClip> clips = new Dictionary<Sound, AudioClip>();
         readonly List<Sound> heard = new List<Sound>();
-        readonly List<(float At, Sound Sound)> waiting = new List<(float, Sound)>();
+        readonly List<(float At, Sound Sound, int Step)> waiting = new List<(float, Sound, int)>();
         readonly List<float> starts = new List<float>();
 
         public bool IsOn { get; set; }
@@ -32,14 +36,19 @@ namespace Caro5D.Game
         public int Started { get; private set; }
 
         /// <summary>True while the source plays something. A check asks, because it cannot listen.</summary>
-        public bool IsPlaying => source.isPlaying;
+        public bool IsPlaying => sources.Any(source => source.isPlaying);
 
         public Speaker(GameObject on, bool isOn)
         {
             IsOn = isOn;
             if (Application.isBatchMode) AudioListener.volume = 0;
-            source = on.AddComponent<AudioSource>();
-            source.playOnAwake = false;
+            sources = pitches.Select(pitch =>
+            {
+                var source = on.AddComponent<AudioSource>();
+                source.playOnAwake = false;
+                source.pitch = pitch;
+                return source;
+            }).ToArray();
             foreach (Sound sound in System.Enum.GetValues(typeof(Sound)))
             {
                 var samples = Sounds.Samples(sound);
@@ -50,7 +59,8 @@ namespace Caro5D.Game
         }
 
         /// <summary>Asks for a sound, now or some seconds later. It is dropped when the sound is off, or when too many start together.</summary>
-        public void Play(Sound sound, float delay = 0)
+        /// <param name="step">How many steps of the scale higher than the sound is made.</param>
+        public void Play(Sound sound, float delay = 0, int step = 0)
         {
             if (!IsOn) return;
             var at = Time.unscaledTime + delay;
@@ -58,7 +68,7 @@ namespace Caro5D.Game
             if (starts.Count(start => Mathf.Abs(start - at) < Moment) >= MostAtOnce) return;
             starts.Add(at);
             heard.Add(sound);
-            waiting.Add((at, sound));
+            waiting.Add((at, sound, Mathf.Min(step, pitches.Length - 1)));
         }
 
         /// <summary>The sounds of one move, one after the other.</summary>
@@ -80,7 +90,7 @@ namespace Caro5D.Game
                 if (waiting[i].At > Time.unscaledTime) continue;
                 if (IsOn)
                 {
-                    source.PlayOneShot(clips[waiting[i].Sound], Loudness);
+                    sources[waiting[i].Step].PlayOneShot(clips[waiting[i].Sound], Loudness);
                     Started++;
                 }
                 waiting.RemoveAt(i);

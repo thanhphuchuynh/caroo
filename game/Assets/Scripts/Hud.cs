@@ -67,15 +67,20 @@ namespace Caro5D.Game
         sealed class Hand
         {
             readonly Side side;
+            readonly App app;
             readonly VisualElement box;
             readonly Drawing dots;
-            readonly Label energy;
+            readonly Label energy, score;
             readonly Button expand, rotate;
             int atStart, left, after;
+
+            /// <summary>Where the label ends, on the panel.</summary>
+            public float Bottom => box.layout.yMax;
 
             public Hand(VisualElement parent, Side side, App app)
             {
                 this.side = side;
+                this.app = app;
                 box = Box(parent, $"hand-{side}", "hand");
                 Drawings.NameLabel(box, side);
                 var top = Box(box, "top", "row");
@@ -87,10 +92,17 @@ namespace Caro5D.Game
                 var cards = Box(box, "cards", "row");
                 expand = CardButton(cards, $"expand-{side}", Card.Expand, Texts.Expand, "E", () => app.Act(() => app.Session.Want(Card.Expand)));
                 rotate = CardButton(cards, $"rotate-{side}", Card.Rotate90, Texts.Rotate, "R", () => app.Act(() => app.Session.Want(Card.Rotate90)));
+                score = Text(box, "", "score");
+                score.name = $"score-{side}";
             }
 
             public void Refresh(Session session)
             {
+                // What the game has paid so far stands on the label of the one who is paid.
+                var isPaid = app.IsScored && session.Computer == side.Opponent();
+                Show(score, isPaid);
+                if (isPaid) score.text = Texts.ScoreOf(app.Points);
+
                 var state = session.State;
                 var setup = side == Side.X ? state.Setup.X : state.Setup.O;
                 var isMoving = state.ToMove == side;
@@ -122,7 +134,9 @@ namespace Caro5D.Game
         readonly HandChoice x = new HandChoice(Side.X), o = new HandChoice(Side.O);
         readonly Hand[] hands;
         readonly VisualElement game, turn, preview, start, rules, leave;
-        readonly Label status, todo, message, tally, levelTally;
+        readonly Label status, todo, message, tally, score, levelTally;
+        readonly VisualElement pops;
+        int popped;
         readonly VisualElement results;
         readonly Button playAgain, tryNext, backToSlip, hint, retry, nextPuzzle;
         readonly VisualElement puzzleList;
@@ -171,6 +185,8 @@ namespace Caro5D.Game
             // After the game: what it did to the tally, and the next game one click away.
             tally = Text(turn, "", "small");
             tally.name = "tally";
+            score = Text(turn, "", "small");
+            score.name = "score";
             results = Box(turn, "results", "row");
             playAgain = Key(Button(results, "play-again", Texts.PlayAgain, app.PlayAgain, "main"), "Enter");
             backToSlip = Button(results, "back-to-slip", Texts.BackTo(0), app.BackToSlip);
@@ -205,6 +221,9 @@ namespace Caro5D.Game
 
             signs = Box(game, "signs", "row");
             signs.pickingMode = PickingMode.Ignore;
+
+            pops = Box(game, "pops", "column");
+            pops.pickingMode = PickingMode.Ignore;
 
             preview = Box(game, "preview", "page");
             Drawings.Page(preview, false);
@@ -547,6 +566,30 @@ namespace Caro5D.Game
             }
         }
 
+        /// <summary>
+        /// What was just paid: a little note for each payment under the label of the player, one after the other. They go
+        /// again by themselves, and at once when there is nothing to show.
+        /// </summary>
+        /// <param name="delay">Seconds until the first one comes.</param>
+        public void Pop(IReadOnlyList<Payment> payments, float delay)
+        {
+            pops.Clear();
+            var version = ++popped;
+            for (var i = 0; i < payments.Count; i++)
+            {
+                var note = Text(pops, Texts.Pop(payments[i]), "pop");
+                if (App.IsStill) continue;
+                note.AddToClassList("new");
+                note.schedule.Execute(() => note.RemoveFromClassList("new")).StartingIn((long)(1000 * (delay + App.PopGap * i)) + 20);
+            }
+            if (App.IsStill || payments.Count == 0) return;
+            pops.schedule.Execute(() =>
+            {
+                if (version != popped) return;
+                foreach (var note in pops.Children()) note.AddToClassList("gone");
+            }).StartingIn((long)(1000 * (delay + App.PopGap * payments.Count + 2.4f)));
+        }
+
         /// <param name="notice">Something the player should know that is not about the last move, or nothing.</param>
         /// <param name="lesson">The lesson that is going on, or null. What it says is always there.</param>
         public void Refresh(string notice, Lesson? lesson)
@@ -555,11 +598,16 @@ namespace Caro5D.Game
             var session = app.Session;
             var state = session.State;
             foreach (var hand in hands) hand.Refresh(session);
+            if (session.Computer is Side machine)
+            {
+                pops.EnableInClassList("right", machine == Side.X);
+                pops.style.top = hands[(int)machine.Opponent()].Bottom + 10;
+            }
 
             // The row that won is drawn first. Until then the strip keeps what it said, without the hints for a turn.
             if (!app.IsResultShown)
             {
-                foreach (var hidden in new VisualElement[] { todo, chance, danger, results, tally }) Show(hidden, false);
+                foreach (var hidden in new VisualElement[] { todo, chance, danger, results, tally, score }) Show(hidden, false);
                 RefreshRest(notice, lesson, session, state);
                 return;
             }
@@ -587,6 +635,9 @@ namespace Caro5D.Game
             tally.text = !isOver || lesson != null || run != null || session.Computer == null ? "" : session.IsPractice ? Texts.Practice
                 : session.Counts ? Texts.Of(app.Level, app.TallyOf(app.Level)) : "";
             Show(tally, tally.text != "");
+            // A game that counts can set a best. A practice game and one with uneven hands only say what they were worth.
+            score.text = !isOver || !app.HasScore ? "" : session.Counts ? Texts.Score(app.Points, app.BestOf(app.Level)) : Texts.ScoreOf(app.Points);
+            Show(score, score.text != "");
             playAgain.Q<Label>().text = lesson != null ? Texts.PlayFirstGame : Texts.PlayAgain;
             Show(playAgain, run == null);
             Show(retry, verdict == PuzzleState.Refuted);

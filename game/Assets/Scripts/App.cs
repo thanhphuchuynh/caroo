@@ -72,6 +72,66 @@ namespace Caro5D.Game
         /// <summary>True once this game ended for the first time. Only that end can go into the tally.</summary>
         bool hasEnded;
 
+        /// <summary>Between two payments that pop one after the other, in seconds.</summary>
+        public const float PopGap = .09f;
+
+        /// <summary>What a win paid comes this long after the strip says who won, when its own sound has been heard.</summary>
+        const float AfterTheWin = .8f;
+
+        static readonly IReadOnlyList<Payment> nothing = new Payment[0];
+
+        /// <summary>Works out the points of the game against the computer. Null where nothing is paid: between two people, in the lesson, in a puzzle.</summary>
+        Scorer? scorer;
+
+        /// <summary>What the game on the table has paid.</summary>
+        IReadOnlyList<Payment> paid = nothing;
+
+        /// <summary>What the turn that won paid. It pops when the strip says who won, not before the row is drawn.</summary>
+        IReadOnlyList<Payment> toPop = nothing;
+
+        /// <summary>True in a game that pays points.</summary>
+        public bool IsScored => scorer != null;
+
+        public int Points => Scoring.Total(paid);
+
+        /// <summary>The best score of a game that counted, against each level. Empty in a check.</summary>
+        readonly Dictionary<Level, int> bests = new Dictionary<Level, int>();
+
+        public int BestOf(Level level) => bests.TryGetValue(level, out var best) ? best : 0;
+
+        static string BestKey(Level level) => $"best-{level}";
+
+        /// <summary>
+        /// Looks at what the game on the table is worth now, and gives what is new in it. Nothing when nothing changed, and
+        /// null when a stone that had paid was taken back.
+        /// </summary>
+        IReadOnlyList<Payment>? Look()
+        {
+            if (scorer == null) return nothing;
+            var now = scorer.Look(Session.State);
+            var same = 0;
+            while (same < now.Count && same < paid.Count && now[same].Equals(paid[same])) same++;
+            var isLess = same < paid.Count;
+            paid = now;
+            return isLess && same == now.Count ? null : now.Skip(same).ToList();
+        }
+
+        /// <summary>Shows what Look found: at once, or when the row that won is drawn.</summary>
+        void Pay(IReadOnlyList<Payment>? fresh)
+        {
+            if (fresh == null) Pop(nothing, 0);
+            else if (fresh.Count > 0 && IsResultShown) Pop(fresh, Session.State.WinningLine != null ? AfterTheWin : 0);
+            else if (fresh.Count > 0) toPop = fresh;
+        }
+
+        /// <summary>Every payment pops by the label of the player, with a tick that is higher than the one before.</summary>
+        void Pop(IReadOnlyList<Payment> fresh, float delay)
+        {
+            toPop = nothing;
+            Hud.Pop(fresh, delay);
+            for (var i = 0; i < fresh.Count; i++) Speaker.Play(Sound.Coin, delay + PopGap * i, i);
+        }
+
         /// <summary>After a game the player lost to the computer: where it slipped, once that is worked out.</summary>
         public Slip? Slip { get; private set; }
 
@@ -185,6 +245,8 @@ namespace Caro5D.Game
             isWinToCome = false;
             Speaker.Play(Session.State.WinningLine!.Side == Session.Computer ? Sound.Lose : Sound.Win, IsStill ? 0 : .4f);
             Hud.Refresh(notice, lesson);
+            // After the sound of the win, what the win paid.
+            if (toPop.Count > 0) Pop(toPop, AfterTheWin);
         }
 
         /// <summary>Which pair of boards is on the light table.</summary>
@@ -327,6 +389,7 @@ namespace Caro5D.Game
             {
                 int Part(int part) => PlayerPrefs.GetInt(TallyKey(level, part), 0);
                 tallies[level] = new Tally(Part(0), Part(1), Part(2), Part(3));
+                bests[level] = PlayerPrefs.GetInt(BestKey(level), 0);
             }
         }
 
@@ -345,6 +408,10 @@ namespace Caro5D.Game
             tallies[Level] = tally;
             var parts = new[] { tally.Wins, tally.Losses, tally.Streak, tally.Best };
             for (var part = 0; part < parts.Length; part++) Remember(TallyKey(Level, part), parts[part]);
+
+            if (win.Side == Session.Computer || Points <= BestOf(Level)) return;
+            bests[Level] = Points;
+            Remember(BestKey(Level), Points);
         }
 
         /// <summary>The computer has just won: looks for the turn where the game slipped. A practice game gets that too.</summary>
@@ -374,8 +441,10 @@ namespace Caro5D.Game
             isAtSlip = true;
             notice = saves?.Save(Session.State) == false ? Texts.NotSaved : Texts.Slipped(slip.Board);
             ForgetLooks();
+            var fresh = Look();
             MeasureNotes();
             Refresh();
+            Pay(fresh);
             Rig.Glide(LookAgain);
         }
 
@@ -464,6 +533,9 @@ namespace Caro5D.Game
             if (computer != null) Remember(LevelKey, (int)level);
             Level = level;
             lesson = null;
+            scorer = computer is Side machine ? new Scorer(machine.Opponent()) : null;
+            (paid, toPop) = (nothing, nothing);
+            Hud.Pop(nothing, 0);
             Session = new Session(GameState.Start(setup), computer);
             saves = savesFolder != null ? new SavedGames(savesFolder) : null;
             notice = "";
@@ -484,6 +556,7 @@ namespace Caro5D.Game
             notice = "";
             ForgetLooks();
             var isPlayed = Session.State != state;
+            var fresh = isPlayed ? Look() : nothing;
             if (isPlayed)
             {
                 hinted = new Spot[0];
@@ -502,6 +575,7 @@ namespace Caro5D.Game
             else if (Session.Pending == pending) Hud.Refresh(notice, lesson);
             else if (Session.Pending == null) Refresh(MotionStart.Skip);
             else Refresh(pending != null && SpotOf(pending) == SpotOf(Session.Pending) ? MotionStart.Card : MotionStart.Move);
+            Pay(fresh);
 
             if (isPlayed) Rig.Glide(() => LookAfterMove(state, pending != null));
             if (isPlayed) PlanNext();
@@ -524,8 +598,10 @@ namespace Caro5D.Game
             Session.Undo();
             notice = saves?.Save(Session.State) == false ? Texts.NotSaved : "";
             ForgetLooks();
+            var fresh = Look();
             MeasureNotes();
             Refresh();
+            Pay(fresh);
             Rig.Glide(LookAgain);
         }
 
@@ -855,6 +931,9 @@ namespace Caro5D.Game
                 + (View.IsLit ? 42 : 0) + (CanHint ? 34 : 0);
         }
 
+        /// <summary>True when the strip of the game that is over says a score: the player won a game that pays points.</summary>
+        public bool HasScore => scorer != null && Session.State.WinningLine is Line win && win.Side != Session.Computer;
+
         /// <summary>
         /// How much higher the strip of a game that was won is than its name and one button: a line for the tally, and in a
         /// narrow window a second line for the tally and for a row over two timelines, and a second row when there are more
@@ -866,7 +945,7 @@ namespace Caro5D.Game
             var hasTally = lesson == null && Session.Computer != null && (Session.IsPractice || Session.Counts);
             // After a game that the computer won, a third button comes a moment later, and the room for it is kept at once.
             var buttons = 2 + (NextLevel != null || (Session.Computer != null && state.WinningLine!.Side == Session.Computer) ? 1 : 0);
-            return (hasTally ? 20 : 0) + (!Hud.IsNarrow ? 0 : (hasTally ? 18 : 0) + (state.WinningLine!.IsCross ? 18 : 0) + (buttons > 2 ? 40 : 0));
+            return (hasTally ? 20 : 0) + (HasScore ? 20 : 0) + (!Hud.IsNarrow ? 0 : (hasTally ? 18 : 0) + (state.WinningLine!.IsCross ? 18 : 0) + (buttons > 2 ? 40 : 0));
         }
 
         void Frame(IReadOnlyCollection<(int Timeline, int Board)> boards, float rightInset, bool mayZoomIn) =>

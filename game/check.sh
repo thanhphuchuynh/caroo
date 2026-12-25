@@ -69,6 +69,9 @@ check win-at-once -open "$games/cross.txt" -moves -1 -win-drawn &
 check win-on-one-board -open "$games/cards.txt" -moves -1 -win-drawn -animate &
 check win-six -open "$games/six.txt" -moves -1 -win-drawn -animate &
 check win-six-at-once -open "$games/six.txt" -moves -1 -win-drawn &
+check points -points &
+check points-animated -points -animate &
+check points-vietnamese -points -vietnamese -size 900x640 &
 check hits -open "$games/cards.txt" -hits &
 check cancel -open "$games/cards.txt" -moves 10 -cancel "0 10 1 -1 expand" &
 wait
