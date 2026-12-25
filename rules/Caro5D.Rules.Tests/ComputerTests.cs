@@ -122,6 +122,34 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test]
+        public void GoingBackToAnEarlierTurn_MakesItAPracticeGame()
+        {
+            var session = After("0 0 0 0, 0 1 1 1", Side.O);
+            var turn = session.State;
+            session.Click(At(0, 2, 1, 0));
+            session.PlayForComputer(Move.Parse("0 3 2 2"));
+            session.Click(At(0, 4, 2, 0));
+
+            // The review plays the game again, so it asks with a state of its own.
+            var same = TestGame.PlayWith("6,1,1", "6,1,1", "0 0 0 0, 0 1 1 1");
+            Assert.That(session.RewindTo(same), Is.True);
+            Assert.That(session.State, Is.SameAs(turn));
+            Assert.That((session.IsPractice, session.CanUndo), Is.EqualTo((true, false)));
+        }
+
+        [Test]
+        public void GoingBackToATurnThatIsGone_ChangesNothing()
+        {
+            var session = After("0 0 0 0, 0 1 1 1", Side.O);
+            session.Click(At(0, 2, 1, 0));
+            var now = session.State;
+            Assert.That(session.RewindTo(TestGame.PlayWith("6,1,1", "6,1,1", "0 0 2 2, 0 1 1 1")), Is.False);
+            Assert.That(session.RewindTo(GameState.Start(GameSetup.Default)), Is.False);
+            Assert.That(session.State, Is.SameAs(now));
+            Assert.That(session.IsPractice, Is.False);
+        }
+
+        [Test]
         public void OnlyGamesWithTheSameHandForBoth_Count()
         {
             Assert.That(new Session(TestGame.PlayWith("6,1,1", "6,1,1", "0 0 0 0"), Side.O).Counts);

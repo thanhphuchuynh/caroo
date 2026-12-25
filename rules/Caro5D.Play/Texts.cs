@@ -283,6 +283,10 @@ namespace Caro5D.Play
         public static string TwoPlayers => Say("Two players", "2 người");
         public static string AgainstComputer(Side player) => Say($"Computer, I play {player}", $"Đấu máy, tôi cầm {player}");
 
+        public static string BackTo(int board) => Say($"Back to board {board}", $"Về lại bàn {board}");
+        public static string Slipped(int board) => Say($"From board {board} on the computer could force the win. Try something else.",
+            $"Từ bàn {board} máy ép thắng được. Thử nước khác.");
+        public static string Hint => Say("Hint", "Gợi ý");
         public static string PlayAgain => Say("Play again", "Chơi lại");
         public static string PlayFirstGame => Say("Play the first game", "Chơi ván đầu");
         public static string Practice => Say("Practice game, not counted", "Ván tập, không tính");

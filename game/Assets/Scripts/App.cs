@@ -71,6 +71,19 @@ namespace Caro5D.Game
         /// <summary>True once this game ended for the first time. Only that end can go into the tally.</summary>
         bool hasEnded;
 
+        /// <summary>After a game the player lost to the computer: where it slipped, once that is worked out.</summary>
+        public Slip? Slip { get; private set; }
+
+        /// <summary>The search for it, which runs next to the drawing, and the lost game it is for.</summary>
+        Task<Slip?>? reviewing;
+        GameState? reviewed;
+
+        /// <summary>True from going back to that board until the next stone. Only then a hint can be asked for.</summary>
+        bool isAtSlip;
+
+        /// <summary>The cells of the hint, while it is shown.</summary>
+        IReadOnlyList<Spot> hinted = new Spot[0];
+
         /// <summary>Which pair of boards is on the light table.</summary>
         int light;
 
@@ -218,6 +231,49 @@ namespace Caro5D.Game
             for (var part = 0; part < parts.Length; part++) Remember(TallyKey(Level, part), parts[part]);
         }
 
+        /// <summary>The computer has just won: looks for the turn where the game slipped. A practice game gets that too.</summary>
+        void ReviewIfLost()
+        {
+            var state = Session.State;
+            if (lesson != null || Session.Computer == null || state.WinningLine?.Side != Session.Computer) return;
+            reviewed = state;
+            reviewing = Task.Run(() => Review.Find(state));
+        }
+
+        void ForgetSlip()
+        {
+            (Slip, reviewing, reviewed, isAtSlip) = (null, null, null, false);
+            hinted = new Spot[0];
+        }
+
+        /// <summary>Back to the board where the lost game slipped, to try something else. From there on it is practice.</summary>
+        public void BackToSlip()
+        {
+            if (!(Slip is Slip slip)) return;
+            LightOff();
+            View.Finish();
+            planned = null;
+            if (!Session.RewindTo(slip.Before)) return;
+            isAtSlip = true;
+            notice = saves?.Save(Session.State) == false ? Texts.NotSaved : Texts.Slipped(slip.Board);
+            ForgetLooks();
+            MeasureNotes();
+            Refresh();
+            Rig.Glide(LookAgain);
+        }
+
+        /// <summary>True while a turn that would have held can be shown.</summary>
+        public bool CanHint => isAtSlip && Slip != null && Slip.Better.Count > 0;
+
+        /// <summary>Marks the stones of a turn that would have held.</summary>
+        public void ShowHint()
+        {
+            if (!CanHint) return;
+            hinted = Slip!.Better.Select(m => new Spot(m.Timeline, m.Board, m.Cell)).ToList();
+            Refresh();
+            LookAt(hinted.Select(h => (h.Timeline, h.Board)).Distinct().ToList(), 0, true);
+        }
+
         /// <summary>The level to try next: after three wins in a row that counted, when there is a harder one.</summary>
         public Level? NextLevel => lesson == null && Session.Counts && Session.State.WinningLine is Line win && win.Side != Session.Computer
             && TallyOf(Level).Streak >= 3 && Level != Level.Hard ? Level + 1 : (Level?)null;
@@ -265,6 +321,7 @@ namespace Caro5D.Game
             LightOff();
             View.Finish();
             (planned, thinking, hasEnded) = (null, null, false);
+            ForgetSlip();
             Remember(PlayedKey, 1);
             if (computer != null) Remember(LevelKey, (int)level);
             Level = level;
@@ -289,7 +346,12 @@ namespace Caro5D.Game
             notice = "";
             ForgetLooks();
             var isPlayed = Session.State != state;
-            if (isPlayed) CountResult();
+            if (isPlayed)
+            {
+                ForgetSlip();
+                CountResult();
+                ReviewIfLost();
+            }
             MeasureNotes();
             if (isPlayed && saves?.Save(Session.State) == false) notice = Texts.NotSaved;
 
@@ -313,6 +375,7 @@ namespace Caro5D.Game
             LightOff();
             View.Finish();
             planned = null;
+            ForgetSlip();
             Session.Undo();
             notice = saves?.Save(Session.State) == false ? Texts.NotSaved : "";
             ForgetLooks();
@@ -404,7 +467,7 @@ namespace Caro5D.Game
             var old = View.Table?.Centre(1, 1).ToUnity();
             // The lesson marks one thing at a time.
             View.Show(Session.Shown, Session.State, ShowNearWins && lesson == null, start);
-            View.Point(lesson != null && Session.Pending == null ? lesson.Targets : new Spot[0]);
+            View.Point(lesson != null && Session.Pending == null ? lesson.Targets : hinted);
             if (old is Vector2 step) Rig.Stretch(View.Table!.Centre(1, 1).ToUnity() / step);
             Hud.Refresh(notice, lesson);
         }
@@ -577,6 +640,17 @@ namespace Caro5D.Game
             Rig.Frame(Corners(AsManyAsFit(around, made, rightInset)), rightInset, Mathf.Max(Rig.CellWidth, 1.25f * SmallestCell));
         }
 
+        /// <summary>The search is done. What it found is offered, unless the player has moved on meanwhile.</summary>
+        void ShowSlip()
+        {
+            var done = reviewing!;
+            reviewing = null;
+            if (done.IsFaulted) Debug.LogException(done.Exception!.InnerException);
+            if (done.IsFaulted || Session.State != reviewed) return;
+            Slip = done.Result;
+            Hud.Refresh(notice, lesson);
+        }
+
         void LateUpdate()
         {
             if (Hud == null || View.Table == null || (hiddenVersion == Rig.Version && hiddenState == Session.Shown && hiddenLit == View.IsLit)) return;
@@ -613,22 +687,24 @@ namespace Caro5D.Game
             var isWon = state.WinningLine != null;
             var isHelping = IsHelping;
             var lines = new[] { Texts.Todo(state), isHelping ? Texts.Chance(state) : "", isHelping ? Texts.Danger(state) : "" }.Count(t => t != "");
-            var hasNote = lesson != null || Session.Message != "" || (View.IsLit && !isWon);
+            var hasNote = lesson != null || Session.Message != "" || (View.IsLit && !isWon) || isAtSlip;
 
             // Room for the word NOW between the strip and the boards, but three boards need the height themselves.
             var now = state.PlayableTimelines.Count < 3 ? 28 : 0;
-            Rig.NoteInset = (isWon ? 168 + ResultExtra(state) : 74 + now + 17 * lines) + (hasNote ? 84 : 0) + (View.IsLit ? 42 : 0);
+            Rig.NoteInset = (isWon ? 168 + ResultExtra(state) : 74 + now + 17 * lines) + (hasNote ? 84 : 0) + (View.IsLit ? 42 : 0) + (CanHint ? 34 : 0);
         }
 
         /// <summary>
         /// How much higher the strip of a game that was won is than its name and one button: a line for the tally, and in a
-        /// narrow window a second line for a row over two timelines, and a second row when there are more than two buttons.
+        /// narrow window a second line for the tally and for a row over two timelines, and a second row when there are more
+        /// than two buttons.
         /// </summary>
         float ResultExtra(GameState state)
         {
             var hasTally = lesson == null && Session.Computer != null && (Session.IsPractice || Session.Counts);
-            var buttons = 2 + (NextLevel != null ? 1 : 0);
-            return (hasTally ? 20 : 0) + (!Hud.IsNarrow ? 0 : (state.WinningLine!.IsCross ? 18 : 0) + (buttons > 2 ? 40 : 0));
+            // After a game that the computer won, a third button comes a moment later, and the room for it is kept at once.
+            var buttons = 2 + (NextLevel != null || (Session.Computer != null && state.WinningLine!.Side == Session.Computer) ? 1 : 0);
+            return (hasTally ? 20 : 0) + (!Hud.IsNarrow ? 0 : (hasTally ? 18 : 0) + (state.WinningLine!.IsCross ? 18 : 0) + (buttons > 2 ? 40 : 0));
         }
 
         void Frame(IReadOnlyCollection<(int Timeline, int Board)> boards, float rightInset, bool mayZoomIn) =>
@@ -699,6 +775,7 @@ namespace Caro5D.Game
         {
             if (Hud == null) return;
             if (planned != null && MayGoOn) DoPlanned();
+            if (reviewing != null && reviewing.IsCompleted) ShowSlip();
             if (modifiers.Any(Input.GetKey))
             {
                 if (Input.GetKeyDown(KeyCode.Z)) Hud.Press(KeyCode.Z);

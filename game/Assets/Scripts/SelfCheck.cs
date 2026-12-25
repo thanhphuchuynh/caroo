@@ -84,7 +84,8 @@ namespace Caro5D.Game
         /// <summary>No check takes this long. One that waits for something that never comes must not wait forever.</summary>
         void Update()
         {
-            const float LongestSeconds = 60;
+            // Losing a whole game against the computer, and looking for where it slipped, takes longer than the rest.
+            var LongestSeconds = Has("-review") ? 150 : 60;
             if (Time.realtimeSinceStartup < LongestSeconds || failed) return;
             Debug.LogError("this check does not come to an end");
             Application.Quit(1);
@@ -121,6 +122,7 @@ namespace Caro5D.Game
             if (Has("-signs")) yield return SignsWhileMoving(app);
             if (Has("-broken-computer")) yield return BrokenComputer(app);
             if (Has("-tally")) yield return Tally(app);
+            if (Has("-review")) yield return Review(app);
             if (Argument("-cancel") is string cancelled) yield return CancelPreview(app, Move.Parse(cancelled));
 
             if (Has("-plain")) app.ToggleNearWins();
@@ -134,7 +136,7 @@ namespace Caro5D.Game
                 app.Session.ChooseCard(move.Card);
                 if (app.Session.Pending == null || app.Session.Message != "") Debug.LogError($"cannot preview {preview}: {app.Session.Message}");
             }
-            if (Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally"))
+            if (Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review"))
             {
                 app.View.Finish();
                 if (Argument("-shot") is string picture) yield return Shoot(picture);
@@ -433,9 +435,9 @@ namespace Caro5D.Game
         }
 
         /// <summary>Waits for something that should come by itself, but not forever.</summary>
-        static IEnumerator WaitUntil(Func<bool> isThere, string what)
+        static IEnumerator WaitUntil(Func<bool> isThere, string what, float seconds = 5)
         {
-            var until = Time.realtimeSinceStartup + 5;
+            var until = Time.realtimeSinceStartup + seconds;
             while (!isThere() && Time.realtimeSinceStartup < until) yield return null;
             if (!isThere()) Debug.LogError($"waited in vain for {what}");
         }
@@ -449,15 +451,76 @@ namespace Caro5D.Game
         }
 
         /// <summary>The mouse plays its side like the bot does, until the game is over.</summary>
-        IEnumerator PlayToTheEnd(App app)
+        IEnumerator PlayToTheEnd(App app, Level like = Level.Normal, int seed = 0)
         {
-            for (var step = 0; step < 200; step++)
+            for (var step = 0; step < 300; step++)
             {
                 yield return WaitUntil(() => !app.IsBusy, "the computer");
                 if (app.Session.State.Result != GameResult.InProgress) yield break;
-                yield return Play(app, new Bot(step).Choose(app.Session.State));
+                yield return Play(app, new Bot(seed + step, like).Choose(app.Session.State));
             }
             Debug.LogError("the game does not come to an end");
+        }
+
+        /// <summary>
+        /// Loses against the computer, goes back to the board where the game slipped, asks for the hint, and sees that all of
+        /// this is practice: the lost game stays in the tally, and nothing else gets there.
+        /// </summary>
+        IEnumerator Review(App app)
+        {
+            var root = app.Rig.Surface.panel.visualTree;
+            foreach (var button in new[] { "level-Normal", "full-game", "play" }) yield return Click(app, button);
+
+            // The mouse plays like the easy level, which loses to Normal more often than not.
+            for (var game = 0; game < 10 && app.Session.State.Result != GameResult.OWins; game++)
+            {
+                if (game > 0) yield return Click(app, "play-again");
+                yield return PlayToTheEnd(app, Level.Easy, 1000 * game);
+            }
+            if (app.Session.State.Result != GameResult.OWins)
+            {
+                Debug.LogError("the mouse never lost");
+                yield break;
+            }
+            var counted = app.TallyOf(Level.Normal);
+            if (counted.Losses != 1 || counted.Streak != 0) Debug.LogError($"after the lost game the tally has {counted.Losses} losses");
+
+            yield return WaitUntil(() => app.Slip != null, "the board where the game slipped", 30);
+            if (!(app.Slip is Slip slip)) yield break;
+            Say($"the game of {app.Session.State.History.Count} moves slipped at board {slip.Board}, after {slip.Before.History.Count} moves; {slip.Better.Count} stones would have held");
+            if (Argument("-shot") != null && Has("-end")) yield break;
+            var offer = root.Q("back-to-slip")?.Q<Label>().text;
+            if (!IsShown(root.Q("back-to-slip")) || offer != Texts.BackTo(slip.Board)) Debug.LogError($"the strip offers \"{offer}\", not \"{Texts.BackTo(slip.Board)}\"");
+            if (IsShown(root.Q("hint"))) Debug.LogError("a hint is offered before going back");
+
+            yield return Click(app, "back-to-slip");
+            yield return WaitUntil(() => !app.IsBusy, "the game to go back");
+            var state = app.Session.State;
+            if (state.History.Count != slip.Before.History.Count || state.ToMove != Side.X || !app.Session.IsPractice)
+                Debug.LogError($"after going back: {state.History.Count} moves instead of {slip.Before.History.Count}, {state.ToMove} to move, practice {app.Session.IsPractice}");
+            if (!app.Hud.Message.Contains(Texts.Slipped(slip.Board))) Debug.LogError($"after going back it says \"{app.Hud.Message}\"");
+            if (IsShown(root.Q("hint")) != slip.Better.Count > 0) Debug.LogError($"{slip.Better.Count} stones would hold, and the hint is {(IsShown(root.Q("hint")) ? "" : "not ")}offered");
+
+            if (slip.Better.Count > 0)
+            {
+                yield return Click(app, "hint");
+                var pointed = string.Join(" ", app.View.PointedAt.Select(p => $"{p.Timeline} {p.Board} {p.Cell.X} {p.Cell.Y}").OrderBy(p => p));
+                var better = string.Join(" ", slip.Better.Select(m => m.ToString()).OrderBy(m => m));
+                if (pointed != better) Debug.LogError($"the hint points at {pointed}, but what holds is {better}");
+                if (Argument("-shot") != null) yield break;
+                yield return Play(app, slip.Better[0]);
+                if (app.View.PointedAt.Count > 0 || IsShown(root.Q("hint")) || app.Hud.Message.Contains(Texts.Slipped(slip.Board)))
+                    Debug.LogError("after a stone the hint is still there");
+            }
+
+            // Whatever comes of the practice game, the tally keeps the one loss.
+            yield return PlayToTheEnd(app, Level.Easy, 5000);
+            var after = app.TallyOf(Level.Normal);
+            if ((after.Wins, after.Losses) != (counted.Wins, counted.Losses)) Debug.LogError($"the practice game changed the tally to {after.Wins} wins and {after.Losses} losses");
+            if (root.Q<Label>("tally")?.text != Texts.Practice) Debug.LogError($"after the practice game the strip says \"{root.Q<Label>("tally")?.text}\"");
+            yield return Click(app, "play-again");
+            yield return WaitUntil(() => !app.IsBusy, "the next game");
+            if (app.Slip != null || app.Session.IsPractice || app.Session.State.History.Count != 0) Debug.LogError("the next game still knows about the lost one");
         }
 
         /// <summary>

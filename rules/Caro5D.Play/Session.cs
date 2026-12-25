@@ -75,8 +75,25 @@ namespace Caro5D.Play
         }
 
         /// <summary>
-        /// True once the player took back a stone that the computer had answered. A stone taken back before that is a slip of
-        /// the hand, after it the game is for trying things out.
+        /// Goes back to an earlier state of this game, to try something else from there. It is asked for with a state that
+        /// has the same moves, which need not be the same object. False, and nothing changes, when the game cannot go back
+        /// there any more.
+        /// </summary>
+        public bool RewindTo(GameState state)
+        {
+            bool IsThat(GameState other) => other.History.Count == state.History.Count
+                && other.History.Select(m => m.ToString()).SequenceEqual(state.History.Select(m => m.ToString()));
+
+            if (!taken.Any(IsThat)) return false;
+            while (!IsThat(State)) State = taken.Pop();
+            IsPractice = true;
+            Cancel();
+            return true;
+        }
+
+        /// <summary>
+        /// True once the player took back a stone that the computer had answered, or went back to an earlier turn. A stone
+        /// taken back before the answer is a slip of the hand, after it the game is for trying things out.
         /// </summary>
         public bool IsPractice { get; private set; }
 

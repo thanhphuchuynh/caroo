@@ -242,6 +242,13 @@ namespace Caro5D.Rules.Tests
             }));
 
         [Test]
+        public void AfterALostGame() =>
+            Assert.That(new[] { Texts.BackTo(14), Texts.Slipped(14), Texts.Hint }, Is.EqualTo(new[]
+            {
+                "Về lại bàn 14", "Từ bàn 14 máy ép thắng được. Thử nước khác.", "Gợi ý",
+            }));
+
+        [Test]
         public void EveryLevel_HasAName() =>
             Assert.That(Enum.GetValues(typeof(Level)).Cast<Level>().Select(Texts.NameOf), Is.EqualTo(new[] { "Dễ", "Thường", "Khó" }));
     }

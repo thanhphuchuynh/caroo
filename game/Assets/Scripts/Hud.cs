@@ -124,7 +124,7 @@ namespace Caro5D.Game
         readonly VisualElement game, turn, preview, start, rules, leave;
         readonly Label status, todo, message, tally, levelTally;
         readonly VisualElement results;
-        readonly Button playAgain, tryNext;
+        readonly Button playAgain, tryNext, backToSlip, hint;
         readonly Button chance, danger;
         readonly VisualElement signs;
         readonly VisualElement legend;
@@ -168,9 +168,13 @@ namespace Caro5D.Game
             tally.name = "tally";
             results = Box(turn, "results", "row");
             playAgain = Key(Button(results, "play-again", Texts.PlayAgain, app.PlayAgain, "main"), "Enter");
+            backToSlip = Button(results, "back-to-slip", Texts.BackTo(0), app.BackToSlip);
             tryNext = Button(results, "try-next", Texts.Try(Level.Normal), app.TryNextLevel);
             again = Button(results, "again", Texts.NewGame, () => ShowStart(true));
             message = Text(middle, "", "message");
+            var helps = Box(middle, "helps", "row");
+            helps.pickingMode = PickingMode.Ignore;
+            hint = Button(helps, "hint", Texts.Hint, app.ShowHint);
             legend = Box(middle, "legend", "row");
             legend.pickingMode = PickingMode.Ignore;
             lowerSheet = Text(legend, "", "sheet");
@@ -520,6 +524,9 @@ namespace Caro5D.Game
                 : session.Counts ? Texts.Of(app.Level, app.TallyOf(app.Level)) : "";
             Show(tally, tally.text != "");
             playAgain.Q<Label>().text = lesson != null ? Texts.PlayFirstGame : Texts.PlayAgain;
+            Show(backToSlip, app.Slip != null);
+            if (app.Slip is Slip slip) backToSlip.Q<Label>().text = Texts.BackTo(slip.Board);
+            Show(hint, app.CanHint);
             Show(tryNext, app.NextLevel != null);
             if (app.NextLevel is Level harder) tryNext.Q<Label>().text = Texts.Try(harder);
             turn.EnableInClassList("x", side == Side.X);

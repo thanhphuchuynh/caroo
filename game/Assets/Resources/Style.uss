@@ -404,6 +404,12 @@ Button:disabled {
     margin: 3px 4px;
 }
 
+/* Under a note: what the player can ask for. */
+#helps {
+    justify-content: center;
+    margin-top: 4px;
+}
+
 /* What the two colours on the light table mean. */
 #legend {
     margin-top: 12px;

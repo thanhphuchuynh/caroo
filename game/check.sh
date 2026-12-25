@@ -59,6 +59,7 @@ check signs -open "$games/five-timelines.txt" -signs &
 check broken-computer -broken-computer &
 check tally -tally &
 check tally-animated -tally -animate &
+check review -review &
 check hits -open "$games/cards.txt" -hits &
 check cancel -open "$games/cards.txt" -moves 10 -cancel "0 10 1 -1 expand" &
 wait
