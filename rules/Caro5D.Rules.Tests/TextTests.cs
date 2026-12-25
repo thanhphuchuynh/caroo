@@ -172,6 +172,25 @@ namespace Caro5D.Rules.Tests
             }));
 
         [Test]
+        public void Puzzles() =>
+            Assert.That(new[]
+            {
+                Texts.Puzzles, Texts.Puzzle(4, 2), Texts.Puzzle(1, 1), Texts.Solved, Texts.Refuted, Texts.NoTurnLeft, Texts.Retry, Texts.NextPuzzle, Texts.SolvedCount(3, 12),
+            }, Is.EqualTo(new[]
+            {
+                "Puzzles", "Puzzle 4: win in 2 turns", "Puzzle 1: win in this turn", "Solved!", "O gets out of it. Two threats at once are needed.",
+                "No turn left. The row has to be finished in this turn.", "Try again", "Next puzzle", "3 of 12 solved",
+            }));
+
+        [Test]
+        public void EveryGroupOfPuzzles_HasANameAndALine()
+        {
+            var groups = Enum.GetValues(typeof(PuzzleGroup)).Cast<PuzzleGroup>().ToList();
+            Assert.That(groups.Select(Texts.NameOf), Is.EqualTo(new[] { "Join two boards", "Force the win", "Go back in time", "Play a card" }));
+            Assert.That(groups.Select(Texts.About), Is.EqualTo(new[] { "win in 1 turn", "win in 2 turns", "only going back wins in time", "expand or rotate" }));
+        }
+
+        [Test]
         public void EveryLevel_HasAName() =>
             Assert.That(Enum.GetValues(typeof(Level)).Cast<Level>().Select(Texts.NameOf), Is.EqualTo(new[] { "Easy", "Normal", "Hard" }));
     }

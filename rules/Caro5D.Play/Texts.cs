@@ -283,6 +283,30 @@ namespace Caro5D.Play
         public static string TwoPlayers => Say("Two players", "2 người");
         public static string AgainstComputer(Side player) => Say($"Computer, I play {player}", $"Đấu máy, tôi cầm {player}");
 
+        public static string Puzzles => Say("Puzzles", "Câu đố");
+        public static string Puzzle(int number, int turns) => turns == 1
+            ? Say($"Puzzle {number}: win in this turn", $"Câu {number}: thắng ngay lượt này")
+            : Say($"Puzzle {number}: win in {turns} turns", $"Câu {number}: thắng trong {turns} lượt");
+        public static string Solved => Say("Solved!", "Giải xong!");
+        public static string Refuted => Say("O gets out of it. Two threats at once are needed.", "O thoát được. Cần hai chỗ dọa thắng cùng lúc.");
+        public static string NoTurnLeft => Say("No turn left. The row has to be finished in this turn.", "Hết lượt. Phải xong hàng ngay trong lượt này.");
+        public static string Retry => Say("Try again", "Thử lại");
+        public static string NextPuzzle => Say("Next puzzle", "Câu tiếp theo");
+        public static string SolvedCount(int solved, int all) => Say($"{solved} of {all} solved", $"{solved}/{all} đã giải");
+
+        public static string NameOf(PuzzleGroup group) =>
+            group == PuzzleGroup.Join ? Say("Join two boards", "Nối hai bàn")
+            : group == PuzzleGroup.Force ? Say("Force the win", "Ép thắng")
+            : group == PuzzleGroup.Past ? Say("Go back in time", "Về quá khứ")
+            : Say("Play a card", "Dùng thẻ");
+
+        /// <summary>What the puzzles of a group ask for, in a few words.</summary>
+        public static string About(PuzzleGroup group) =>
+            group == PuzzleGroup.Join ? Say("win in 1 turn", "thắng trong 1 lượt")
+            : group == PuzzleGroup.Force ? Say("win in 2 turns", "thắng trong 2 lượt")
+            : group == PuzzleGroup.Past ? Say("only going back wins in time", "phải về quá khứ mới thắng kịp")
+            : Say("expand or rotate", "mở rộng hoặc xoay");
+
         public static string BackTo(int board) => Say($"Back to board {board}", $"Về lại bàn {board}");
         public static string Slipped(int board) => Say($"From board {board} on the computer could force the win. Try something else.",
             $"Từ bàn {board} máy ép thắng được. Thử nước khác.");

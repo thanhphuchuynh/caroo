@@ -249,6 +249,25 @@ namespace Caro5D.Rules.Tests
             }));
 
         [Test]
+        public void Puzzles() =>
+            Assert.That(new[]
+            {
+                Texts.Puzzles, Texts.Puzzle(4, 2), Texts.Puzzle(1, 1), Texts.Solved, Texts.Refuted, Texts.NoTurnLeft, Texts.Retry, Texts.NextPuzzle, Texts.SolvedCount(3, 12),
+            }, Is.EqualTo(new[]
+            {
+                "Câu đố", "Câu 4: thắng trong 2 lượt", "Câu 1: thắng ngay lượt này", "Giải xong!", "O thoát được. Cần hai chỗ dọa thắng cùng lúc.",
+                "Hết lượt. Phải xong hàng ngay trong lượt này.", "Thử lại", "Câu tiếp theo", "3/12 đã giải",
+            }));
+
+        [Test]
+        public void EveryGroupOfPuzzles_HasANameAndALine()
+        {
+            var groups = Enum.GetValues(typeof(PuzzleGroup)).Cast<PuzzleGroup>().ToList();
+            Assert.That(groups.Select(Texts.NameOf), Is.EqualTo(new[] { "Nối hai bàn", "Ép thắng", "Về quá khứ", "Dùng thẻ" }));
+            Assert.That(groups.Select(Texts.About), Is.EqualTo(new[] { "thắng trong 1 lượt", "thắng trong 2 lượt", "phải về quá khứ mới thắng kịp", "mở rộng hoặc xoay" }));
+        }
+
+        [Test]
         public void EveryLevel_HasAName() =>
             Assert.That(Enum.GetValues(typeof(Level)).Cast<Level>().Select(Texts.NameOf), Is.EqualTo(new[] { "Dễ", "Thường", "Khó" }));
     }
