@@ -36,7 +36,8 @@ namespace Caro5D.Rules.Tests
 
         [TestCase(-1, 1, 1)]
         [TestCase(100, 1, 1)]
-        [TestCase(6, 2, 1)]
+        [TestCase(6, 4, 1)]
+        [TestCase(6, 1, 4)]
         [TestCase(6, 1, -1)]
         public void PlayerSetup_RejectsValuesOutsideTheRules(int energy, int expandCards, int rotateCards) =>
             Assert.Throws<ArgumentOutOfRangeException>(() => new PlayerSetup(energy, expandCards, rotateCards));

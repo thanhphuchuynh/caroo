@@ -37,6 +37,18 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test]
+        public void EveryCardOfAHand_CanBePlayed()
+        {
+            var state = TestGame.PlayWith("6,2,2", "6,1,1",
+                "0 0 0 0 expand, 0 1 0 1, 0 2 1 0 expand, 0 3 1 1, 0 4 2 2 rot90, 0 5 4 4, 0 6 3 -3 rot180, 0 7 5 5");
+            Assert.That(Radii(state, 0), Is.EqualTo(new[] { 3, 4, 4, 5, 5, 5, 5, 5, 5 }));
+            Assert.That(Stones(state.Timelines[0].Latest), Is.EqualTo("O/0:-4,-4 X/0:2,-2 X/0:0,-1 O/0:1,-1 X/0:0,0 O/0:1,0 X/0:-3,3 O/0:5,5"));
+            Assert.That((state.ExpandCards(Side.X), state.RotateCards(Side.X)), Is.EqualTo((0, 0)));
+            Assert.That((state.ExpandCards(Side.O), state.RotateCards(Side.O)), Is.EqualTo((1, 1)));
+            Assert.That(TestGame.Try(state, "0 8 5 -5 rot90"), Is.EqualTo(MoveError.NoCardLeft));
+        }
+
+        [Test]
         public void ExpandOnJump_KeepsOldTimelineSize_AndLinesStillMatch()
         {
             var state = TestGame.Play("0 0 0 0", "0 1 -3 -3", "0 2 1 0", "0 3 3 -3", "0 4 2 0", "0 5 3 3",

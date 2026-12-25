@@ -12,8 +12,8 @@ namespace Caro5D.Rules
         public PlayerSetup(int energy, int expandCards, int rotateCards)
         {
             Energy = InRange(energy, 99, nameof(energy));
-            ExpandCards = InRange(expandCards, 1, nameof(expandCards));
-            RotateCards = InRange(rotateCards, 1, nameof(rotateCards));
+            ExpandCards = InRange(expandCards, 3, nameof(expandCards));
+            RotateCards = InRange(rotateCards, 3, nameof(rotateCards));
         }
 
         static int InRange(int value, int max, string name) => Limits.InRange(value, 0, max, name);

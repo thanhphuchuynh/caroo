@@ -46,7 +46,7 @@ namespace Caro5D.Rules.Tests
         [TestCase("caro5d 1\nX 6 1 1\n", 3)]
         [TestCase("caro5d 1\nO 6 1 1\nX 6 1 1\n", 2)]
         [TestCase("caro5d 1\nX 6 1\nO 6 1 1\n", 2)]
-        [TestCase("caro5d 1\nX 6 2 1\nO 6 1 1\n", 2)]
+        [TestCase("caro5d 1\nX 6 4 1\nO 6 1 1\n", 2)]
         [TestCase("caro5d 1\nX 6 1 1\nO 6 one 1\n", 3)]
         [TestCase("caro5d 1\nX 6 1 1\nO 6 1 1\n0 0 0 zero\n", 4)]
         [TestCase("caro5d 1\nX 6 1 1\nO 6 1 1\n0 0 0 0\n0 1 0 0\n", 5)]
