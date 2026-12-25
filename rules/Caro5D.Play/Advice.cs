@@ -28,14 +28,17 @@ namespace Caro5D.Play
         {
             if (!(state.ToMove is Side side)) throw new ArgumentException("Nobody is to move.", nameof(state));
 
-            // The search is asked again after every stone of the turn: it only names the first stone of a win.
+            // The search is asked again after every stone of the turn: it only names the first stone of a win. That is the first
+            // win it comes across, which may go back in time for nothing and put stones in a corner. The hard level looks for a
+            // win that a person can follow, so its stone is shown when the win is still there after it.
             var winning = new List<Move>();
             for (var now = state; now.ToMove == side;)
             {
                 var search = new StrikeSearch(budget);
                 if (search.Attack(now, Turns) != Verdict.Win) break;
-                winning.Add(search.FirstMove!);
-                now = now.TryApply(search.FirstMove!).State;
+                var natural = OfHardLevel(now);
+                winning.Add(Wins(now.TryApply(natural).State, side, budget) ? natural : search.FirstMove!);
+                now = now.TryApply(winning[winning.Count - 1]).State;
             }
             if (winning.Count > 0) return new Advice(AdviceKind.Wins, winning);
 
@@ -43,7 +46,7 @@ namespace Caro5D.Play
             var after = state;
             while (after.ToMove == side)
             {
-                hard.Add(new Bot(after.History.Count, Level.Hard).Choose(after));
+                hard.Add(OfHardLevel(after));
                 after = after.TryApply(hard[hard.Count - 1]).State;
             }
             if (after.ToMove == null || new StrikeSearch(budget).Attack(after, Turns) == Verdict.No) return new Advice(AdviceKind.Holds, hard);
@@ -51,5 +54,12 @@ namespace Caro5D.Play
             var better = Review.Better(state, side.Opponent(), budget);
             return better.Count > 0 ? new Advice(AdviceKind.Holds, better) : new Advice(AdviceKind.Unsure, hard);
         }
+
+        static Move OfHardLevel(GameState state) => new Bot(state.History.Count, Level.Hard).Choose(state);
+
+        /// <summary>True when the side has won, or still wins by force: at once when its turn is over, else with what is left of it.</summary>
+        static bool Wins(GameState state, Side side, long budget) =>
+            state.ToMove == null ? state.WinningLine?.Side == side
+            : (state.ToMove == side ? new StrikeSearch(budget).Attack(state, Turns) : new StrikeSearch(budget).Hold(state, side, Turns - 1)) == Verdict.Win;
     }
 }

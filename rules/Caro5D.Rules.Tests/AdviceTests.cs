@@ -63,6 +63,29 @@ namespace Caro5D.Rules.Tests
             Assert.That(new StrikeSearch(Plenty).Hold(after, Side.X, 1), Is.EqualTo(Verdict.Win), "O cannot stop it");
         }
 
+        /// <summary>
+        /// From a game between the bots. X has five boards to play, energy left, and a win by force. The first one that the search
+        /// finds puts four stones in a corner and goes back in time three times.
+        /// </summary>
+        const string FiveBoardsAndAWin =
+            "0 0 1 0, 1 0 1 1, 1 1 1 0, 0 1 0 0, 1 2 -1 1, 0 2 -2 1, 1 3 0 1, 0 3 0 -1, 0 4 0 1, 1 4 -1 2 rot270, 1 5 0 1, 0 5 -1 -1, " +
+            "0 6 1 1, 1 6 0 0, 0 7 1 -1, 1 1 2 -1, -1 2 1 -1, -1 3 -1 2 rot90, -1 4 -1 -1, -1 5 0 1, -1 6 -1 0, -1 7 -1 2, -1 5 -1 0, " +
+            "-2 6 0 1, -2 7 -2 1, 1 5 0 0, -3 6 0 1, -3 7 -1 0, 1 7 -1 2";
+
+        [Test]
+        public void AWinByForce_IsOneThatAPersonCanFollow()
+        {
+            var state = TestGame.Play(GameState.Start(GameSetup.Default), FiveBoardsAndAWin.Split(','));
+            Assert.That((state.PlayableTimelines.Count, state.Energy(Side.X)), Is.EqualTo((5, 6)));
+
+            var (advice, after) = Ask(state);
+            Assert.That(advice.Kind, Is.EqualTo(AdviceKind.Wins));
+            Assert.That(after.Timelines, Has.Count.EqualTo(state.Timelines.Count), "nobody goes back in time for it");
+            Assert.That(advice.Moves.Select(m => m.Timeline), Is.EquivalentTo(state.PlayableTimelines), "a stone for each board");
+            Assert.That(advice.Moves.Select(m => m.Card), Has.All.EqualTo(Card.None));
+            Assert.That(new StrikeSearch(Plenty).Hold(after, Side.X, 1), Is.EqualTo(Verdict.Win), "O cannot stop it");
+        }
+
         [Test]
         public void ARowThatMustBeStopped_IsStopped()
         {
