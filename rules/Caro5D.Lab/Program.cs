@@ -10,11 +10,16 @@ namespace Caro5D.Lab
     {
         const long BudgetPerJob = 150_000_000;
 
+        /// <summary>How many puzzles a search shows: enough to choose from by eye.</summary>
+        const int Shown = 150;
+
         const string Usage =
             "play <games> <X hand> <O hand> [timelines]  the bot plays itself\n" +
             "record <seed> <X hand> <O hand> [timelines] prints one game of the bot against itself, as a saved game\n" +
             "duel <games> <level A> <level B> [timelines] two levels play each other, <games> times with each colour\n" +
             "sounds <folder>                             writes every sound of the game as a file to listen to\n" +
+            "puzzles <games> <group>                     looks for puzzles of a group (join, force, past, cards) in games of the\n" +
+            "                                            easy level against itself\n" +
             "openings <quiet> <turns> <X hand> <O hand>  looks for forced wins from the first move:\n" +
             "                                            up to <quiet> quiet moves, then a strike of up to <turns> turns\n" +
             "A hand is energy,expandCards,rotateCards, for example 6,1,1. A game begins with 1 timeline, or with 2. A level is easy, normal or hard.";
@@ -48,6 +53,20 @@ namespace Caro5D.Lab
             {
                 var full = new GameSetup(GameSetup.Default.X, GameSetup.Default.O, timelines);
                 Console.WriteLine(Match.Duel(full, a, b, each, Threads).Summary);
+                return 0;
+            }
+            if (args.Length == 3 && args[0] == "puzzles" && Number(args[1], 1) is int mined
+                && Enum.TryParse<PuzzleGroup>(args[2], true, out var group) && Enum.IsDefined(typeof(PuzzleGroup), group))
+            {
+                var candidates = Mine.Candidates(group, mined, Threads);
+                foreach (var candidate in candidates.Take(Shown))
+                {
+                    var (begun, position) = (candidate.Start.Setup, candidate.Start);
+                    Console.WriteLine($"{candidate.Ways} first stones win | {candidate.Stones} stones | {begun.Timelines} timelines at the start | "
+                        + $"X {begun.X.Energy},{begun.X.ExpandCards},{begun.X.RotateCards} | first: {string.Join(" / ", candidate.Firsts.Take(6))}\n"
+                        + $"  \"{string.Join(", ", position.History)}\"\n{Mine.Show(position)}");
+                }
+                Console.WriteLine($"{candidates.Count} positions fit the group {group}. The first {Shown} are shown.");
                 return 0;
             }
             if (args.Length == 2 && args[0] == "sounds")

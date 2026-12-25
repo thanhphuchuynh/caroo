@@ -118,6 +118,7 @@ namespace Caro5D.Play
         /// <summary>What the strip says.</summary>
         public string Text => State == PuzzleState.Solved ? Texts.Solved
             : State == PuzzleState.Solving ? Texts.Puzzle(Puzzle.Number, TurnsLeft)
+            : Session.State.WinningLine?.Side == Side.O ? Texts.OWinsFirst
             : TurnsLeft == 0 ? Texts.NoTurnLeft : Texts.Refuted;
 
         (PuzzleState state, int turnsLeft, Move? reply) Judged()
@@ -158,8 +159,32 @@ namespace Caro5D.Play
 
             // O is to move. X's turn was right when every answer still loses in the turns that are left.
             if (!wasRefuted && new StrikeSearch(Budget, Defence.Full).Hold(now, Side.X, turnsLeft) == Verdict.Win)
-                return (PuzzleState.Solving, new Bot(now.History.Count, Level.Easy).Choose(now));
+                return (PuzzleState.Solving, LastStand(now));
             return (PuzzleState.Refuted, Refutation(now));
+        }
+
+        /// <summary>
+        /// O is lost whatever it plays. It still stops what it can: the stone that leaves X the fewest lines to finish. A stone
+        /// somewhere else would look like giving up, and nobody would see why the turn before was right.
+        /// </summary>
+        Move LastStand(GameState now)
+        {
+            var (best, fewest) = (new Bot(now.History.Count, Level.Easy).Choose(now), int.MaxValue);
+            Bits threatened = default;
+            foreach (var threat in Threats.Of(now, Side.X)) threatened |= threat.Cells;
+            foreach (var timeline in now.Timelines)
+            {
+                if (!now.PlayableTimelines.Contains(timeline.Id)) continue;
+                for (var cells = timeline.FreeCells(timeline.Latest) & threatened; cells.Any; cells = cells.WithoutFirst())
+                {
+                    var move = new Move(timeline.Id, timeline.Latest.Number, cells.FirstCell());
+                    var next = now.TryApply(move);
+                    if (next.Error != MoveError.None) continue;
+                    var left = Threats.Of(next.State, Side.X).Count;
+                    if (left < fewest) (best, fewest) = (move, left);
+                }
+            }
+            return best;
         }
 
         /// <summary>

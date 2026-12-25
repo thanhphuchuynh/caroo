@@ -81,6 +81,26 @@ namespace Caro5D.Rules.Tests
             Assert.That(Match.Duel(GameSetup.Default, Level.Normal, Level.Normal, 12, 4).LostWithABlockAtHand, Is.LessThanOrEqualTo(1));
 
         [Test]
+        public void Mining_FindsOnlyPositionsThatFitTheGroup([Values(PuzzleGroup.Join, PuzzleGroup.Force)] PuzzleGroup group)
+        {
+            var found = Mine.Candidates(group, 40, 4);
+            Assert.That(found, Is.Not.Empty);
+            foreach (var candidate in found)
+            {
+                Assert.That(Puzzles.Fits(group, candidate.Start), GameRecord.Write(candidate.Start));
+                Assert.That(candidate.Start.Timelines.Sum(t => t.Latest.Stones.Count()), Is.InRange(6, 16));
+                Assert.That(candidate.Ways, Is.GreaterThan(0));
+            }
+            Assert.That(found.Select(c => c.Ways), Is.Ordered.Ascending, "the ones with the fewest right first stones come first");
+        }
+
+        [TestCase("puzzles 0 join")]
+        [TestCase("puzzles 5 dance")]
+        [TestCase("puzzles 5")]
+        public void Mining_WithWrongArguments_ShowsTheUsage(string arguments) =>
+            Assert.That(Lab.Program.Main(arguments.Split(' ')), Is.EqualTo(2));
+
+        [Test]
         public void Sounds_AreWrittenAsFilesToListenTo()
         {
             var folder = Path.Combine(Path.GetTempPath(), "caro5d-sounds-" + Guid.NewGuid());

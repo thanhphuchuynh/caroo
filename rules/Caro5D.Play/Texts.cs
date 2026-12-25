@@ -290,6 +290,7 @@ namespace Caro5D.Play
         public static string Solved => Say("Solved!", "Giải xong!");
         public static string Refuted => Say("O gets out of it. Two threats at once are needed.", "O thoát được. Cần hai chỗ dọa thắng cùng lúc.");
         public static string NoTurnLeft => Say("No turn left. The row has to be finished in this turn.", "Hết lượt. Phải xong hàng ngay trong lượt này.");
+        public static string OWinsFirst => Say("O finishes a row first.", "O xong hàng trước.");
         public static string Retry => Say("Try again", "Thử lại");
         public static string NextPuzzle => Say("Next puzzle", "Câu tiếp theo");
         public static string SolvedCount(int solved, int all) => Say($"{solved} of {all} solved", $"{solved}/{all} đã giải");
