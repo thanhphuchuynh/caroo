@@ -19,6 +19,7 @@ namespace Caro5D.Rules.Tests
             foreach (var error in Enum.GetValues(typeof(MoveError)).Cast<MoveError>().Where(e => e != MoveError.None))
                 IsEnglish(Texts.Of(error, state, Move.Parse("0 4 3 0")));
             Assert.That(Texts.Of(MoveError.NotEnoughEnergy, state, Move.Parse("0 4 3 0")), Is.EqualTo("Costs 3 energy, you have 2."));
+            Assert.That(Texts.Of(MoveError.BoardAtMax, state, Move.Parse("0 4 3 0")), Is.EqualTo("The board cannot grow any more."));
             Assert.That(Enum.GetValues(typeof(Card)).Cast<Card>().Select(Texts.Of), Is.EqualTo(new[]
                 { "No card", "Expand", "Rotate 90°", "Rotate 180°", "Rotate 270°", "Flip left-right", "Flip up-down", "Flip over \\", "Flip over /" }));
         }

@@ -62,6 +62,30 @@ namespace Caro5D.Rules.Tests
             Assert.That(TestGame.Play(state, "0 6 3 0").Energy(Side.X), Is.EqualTo(0));
         }
 
+        static GameState TenWithFlatJumpsForX(int energy) =>
+            TestGame.Play(GameState.Start(new GameSetup(new PlayerSetup(energy, 1, 1, flatJumps: true), new PlayerSetup(6, 1, 1))), TestGame.Ten);
+
+        [Test]
+        public void WithFlatJumps_GoingBackCostsOne_HoweverFar()
+        {
+            var state = TenWithFlatJumpsForX(6);
+            Assert.That(new[] { 0, 2, 4, 6, 8, 10, 11 }.Select(board => state.JumpCost(0, board)), Is.EqualTo(new int?[] { 1, 1, 1, 1, 1, 0, null }));
+            Assert.That(new[] { 1, 5, 9 }.Select(board => state.JumpCost(0, board)), Is.EqualTo(new int?[] { 5, 3, 1 }), "O pays for every turn");
+
+            state = TestGame.Play(state, "0 0 3 0", "1 1 3 1", "1 2 -3 0", "1 3 3 3");
+            Assert.That(state.Energy(Side.X), Is.EqualTo(5));
+            Assert.That(state.JumpCost(0, 2), Is.EqualTo(1), "also after the hand has changed");
+
+            state = TestGame.Play(state, "0 2 3 3", "0 1 3 3");
+            Assert.That(TestGame.Ids(state), Is.EqualTo(new[] { -1, 0, 1, 2 }));
+            Assert.That((state.Energy(Side.X), state.Energy(Side.O)), Is.EqualTo((4, 1)));
+        }
+
+        [TestCase(1, MoveError.None)]
+        [TestCase(0, MoveError.NotEnoughEnergy)]
+        public void WithFlatJumps_OneEnergyReachesTheFirstBoard(int energy, MoveError expected) =>
+            Assert.That(TestGame.Try(TenWithFlatJumpsForX(energy), "0 0 3 0"), Is.EqualTo(expected));
+
         [Test]
         public void TryApply_LeavesOldStateUntouched()
         {
