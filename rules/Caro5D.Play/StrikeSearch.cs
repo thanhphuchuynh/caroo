@@ -258,9 +258,11 @@ namespace Caro5D.Play
                     AddAcross(other, Card.None, 1);
                     return;
                 }
+                // This stone may take one of the Expand cards itself.
+                var expandsLeft = state.ExpandCards(mover) - (card == Card.Expand ? 1 : 0);
                 foreach (var later in AllCards)
                     if (later == Card.None
-                        || (later == Card.Expand && card != Card.Expand && state.ExpandCards(mover) > 0 && other.CanGrow)
+                        || (later == Card.Expand && expandsLeft > 0 && other.CanGrow)
                         || (later.IsRotation() && state.RotateCards(mover) > 0)) AddAcross(other, later, 2);
             }
 
