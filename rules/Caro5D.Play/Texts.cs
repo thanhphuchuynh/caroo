@@ -13,6 +13,9 @@ namespace Caro5D.Play
         /// <summary>English, until the player chooses something else.</summary>
         public static Language Language { get; set; } = Language.English;
 
+        /// <summary>On a phone or a tablet: there is no mouse and there are no keys to speak of.</summary>
+        public static bool IsTouch { get; set; }
+
         static string Say(string english, string vietnamese) => Language == Language.English ? english : vietnamese;
 
         public static string NameOf(Language language) => language == Language.English ? "English" : "Tiếng Việt";
@@ -331,7 +334,8 @@ namespace Caro5D.Play
         public static string Rotate => Say("Rotate", "Xoay");
         public static string Flip => Say("Flip", "Lật");
         public static string ClickACell => Say("Click a cell to preview the move with this card.", "Bấm một ô để xem trước nước đi với thẻ này.");
-        public static string TurnByHand => Say("Hold the right button and drag to turn the view.", "Giữ chuột phải rồi kéo để xoay tự do.");
+        public static string TurnByHand => IsTouch ? Say("Tap View again for the next angle.", "Chạm Góc nhìn lần nữa để đổi góc.")
+            : Say("Hold the right button and drag to turn the view.", "Giữ chuột phải rồi kéo để xoay tự do.");
         public static string OnlyPreviewed => Say("This board is only a preview. Confirm, cancel, or choose another cell on an old board.",
             "Bàn này chỉ là xem trước. Xác nhận, huỷ, hoặc chọn ô khác trên bàn cũ.");
         public static string Present => Say("NOW", "HIỆN TẠI");
@@ -371,9 +375,13 @@ namespace Caro5D.Play
             "The axes x, y and z at the corner turn with the board. A flip turns z to the back: its dot becomes a cross.\n\n" +
             "Bold stones were played on their timeline. Thin ones were inherited from an older timeline: " +
             "they count for a row on one board, but not for a row over two timelines.\n\n" +
-            "S opens the light table: the latest boards of two timelines over each other, to see the rows between them. " +
-            "Z takes your stone back until your opponent plays, and against the computer as often as you like. Drag to move, scroll to zoom, right-click to cancel. " +
-            "Hold the right button and drag to turn the view. T goes back to the fixed views.\n\n" +
+            (IsTouch
+                ? "Tap a cell to see your stone there, and tap it again to play it. Drag with one finger to move, with two to zoom. " +
+                  "Light table lays the latest boards of two timelines over each other, to see the rows between them. " +
+                  "Undo takes your stone back until your opponent plays, and against the computer as often as you like. View changes the angle."
+                : "S opens the light table: the latest boards of two timelines over each other, to see the rows between them. " +
+                  "Z takes your stone back until your opponent plays, and against the computer as often as you like. Drag to move, scroll to zoom, right-click to cancel. " +
+                  "Hold the right button and drag to turn the view. T goes back to the fixed views.") + "\n\n" +
             $"Points: against the computer a good turn pays. Stopping a row +{Scoring.Block}, a row that the next stone finishes +{Scoring.Threat}, " +
             $"two such rows that cannot both be stopped +{Scoring.DoubleThreat}, going back in time +{Scoring.BackInTime}, a card +{Scoring.Card}. " +
             $"A win pays {Scoring.Win}, a row over two timelines {Scoring.WinAcross}, and a fast win more. Pass up a win, and from then on only the win pays.\n\n" +
@@ -395,9 +403,13 @@ namespace Caro5D.Play
             "Trục x, y, z ở góc bàn xoay theo bàn. Lật bàn thì z quay ra sau: dấu chấm thành dấu chéo.\n\n" +
             "Quân đậm được đánh ngay trên timeline đó. Quân mảnh là quân có sẵn từ timeline cũ: " +
             "tính cho hàng trên một bàn, không tính cho hàng nối hai timeline.\n\n" +
-            "Phím S soi đèn: áp bàn mới nhất của hai timeline kề nhau để thấy hàng nối. " +
-            "Phím Z đi lại, tới khi đối thủ đánh. Đấu với máy thì đi lại bao nhiêu nước cũng được. Kéo để di chuyển, cuộn để phóng to thu nhỏ, bấm chuột phải để huỷ. " +
-            "Giữ chuột phải rồi kéo để xoay góc nhìn, phím T về góc có sẵn.\n\n" +
+            (IsTouch
+                ? "Chạm một ô để thấy quân của bạn ở đó, chạm lần nữa để đánh. Kéo một ngón để di chuyển, hai ngón để phóng to thu nhỏ. " +
+                  "Soi đèn áp bàn mới nhất của hai timeline kề nhau để thấy hàng nối. " +
+                  "Đi lại lấy quân về, tới khi đối thủ đánh. Đấu với máy thì đi lại bao nhiêu nước cũng được. Góc nhìn để đổi góc."
+                : "Phím S soi đèn: áp bàn mới nhất của hai timeline kề nhau để thấy hàng nối. " +
+                  "Phím Z đi lại, tới khi đối thủ đánh. Đấu với máy thì đi lại bao nhiêu nước cũng được. Kéo để di chuyển, cuộn để phóng to thu nhỏ, bấm chuột phải để huỷ. " +
+                  "Giữ chuột phải rồi kéo để xoay góc nhìn, phím T về góc có sẵn.") + "\n\n" +
             $"Điểm: khi đấu với máy, lượt đi hay thì được điểm. Chặn một hàng +{Scoring.Block}, tạo hàng chỉ thiếu một quân +{Scoring.Threat}, " +
             $"hai hàng như vậy mà đối thủ không chặn được cả hai +{Scoring.DoubleThreat}, nhảy về quá khứ +{Scoring.BackInTime}, dùng thẻ +{Scoring.Card}. " +
             $"Thắng được {Scoring.Win}, thắng bằng hàng nối hai timeline được {Scoring.WinAcross}, thắng nhanh được thêm. " +

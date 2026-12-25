@@ -203,6 +203,17 @@ namespace Caro5D.Game
             if (App.IsStill) ZoomBy(1);
         }
 
+        /// <summary>Under two fingers: what was at the first point is at the second one, this much larger, at once.</summary>
+        public void Pinch(Vector2 from, Vector2 to, float factor)
+        {
+            Stop();
+            zoomedByHand = true;
+            var held = ToDesk(from);
+            now.Size = Mathf.Clamp(now.Size / factor, SizeFor(Vector2.one * (boardSize + 1)), SizeFor((max - min) * 1.3f + Vector2.one * boardSize));
+            Apply();
+            MoveTo(now.Focus + held - ToDesk(to));
+        }
+
         void ZoomBy(float part)
         {
             var fixedPoint = ToDesk(zoomPoint);

@@ -933,3 +933,48 @@ Button.offer.sold {
 .cover #run-end .coins {
     margin-top: 6px;
 }
+
+/* A phone or a tablet: nothing names a key, and what is pressed is large enough for a finger. */
+.touch .cover .key {
+    display: none;
+}
+
+.touch .tool {
+    padding: 11px 8px;
+}
+
+.touch .hand .card {
+    padding: 9px 8px;
+}
+
+.touch .quiet {
+    padding: 7px 12px;
+}
+
+.touch .language {
+    padding: 6px 14px;
+}
+
+.touch .chip {
+    padding: 5px;
+}
+
+/* The start page is higher than a phone. It gets wider instead, and the two hands do without their large signs. */
+.touch #start #card {
+    max-width: 800px;
+    max-height: 98%;
+    padding: 34px 26px 12px 26px;
+}
+
+.touch #start .title {
+    font-size: 30px;
+    margin-bottom: 0;
+}
+
+.touch #start .subtitle, .touch #start .large-glyph {
+    display: none;
+}
+
+.touch #run-end #card, .touch #shop #card {
+    max-height: 98%;
+}

@@ -151,7 +151,7 @@ namespace Caro5D.Game
                 // A hand that began with more than one card of a kind says how many are left.
                 button.Q<Label>(className: "caption").text = atStart > 1 ? $"{name} ×{left}" : name;
                 // The button has no room for the number and the key.
-                Show(button.Q<Label>(className: "key"), atStart <= 1);
+                Show(button.Q<Label>(className: "key"), atStart <= 1 && !App.IsTouch);
                 Show(button, atStart > 0);
                 button.SetEnabled(mayTake && left > 0);
                 button.EnableInClassList("used", left == 0);

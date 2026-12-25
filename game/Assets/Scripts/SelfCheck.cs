@@ -40,6 +40,9 @@ namespace Caro5D.Game
         /// <summary>-vietnamese, else English.</summary>
         public Language Language => Has("-vietnamese") ? Language.Vietnamese : Language.English;
 
+        /// <summary>-touch: as on a phone, with fingers and without keys.</summary>
+        public bool IsTouch => Has("-touch");
+
         /// <summary>-animate: the boards slide and turn as in the real game, and nothing waits for them.</summary>
         public bool Moves => Has("-animate");
 
@@ -134,6 +137,7 @@ namespace Caro5D.Game
             if (Has("-boss")) yield return Boss(app);
             if (Has("-full")) yield return FullOfThings(app);
             if (Has("-rule-items")) yield return RuleItems(app);
+            if (Has("-fingers")) yield return Fingers(app);
             // For a picture: the first moment of the game against this opponent of a run.
             if (Argument("-against") is string number)
             {
@@ -163,7 +167,7 @@ namespace Caro5D.Game
                 app.Session.ChooseCard(move.Card);
                 if (app.Session.Pending == null || app.Session.Message != "") Debug.LogError($"cannot preview {preview}: {app.Session.Message}");
             }
-            if (Argument("-puzzle") != null || Has("-puzzle-list") || Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds") || Has("-win-drawn") || Has("-puzzles") || Has("-points") || Has("-run") || Has("-help") || Has("-boss") || Has("-full") || Has("-rule-items") || Argument("-against") != null)
+            if (Argument("-puzzle") != null || Has("-puzzle-list") || Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds") || Has("-win-drawn") || Has("-puzzles") || Has("-points") || Has("-run") || Has("-help") || Has("-boss") || Has("-full") || Has("-rule-items") || Has("-fingers") || Argument("-against") != null)
             {
                 app.View.Finish();
                 if (Argument("-shot") is string picture) yield return Shoot(picture);
@@ -1240,6 +1244,85 @@ namespace Caro5D.Game
             if (!IsShown(root.Q("to-shop")) || IsShown(root.Q("end-run")) || Caption("score-O") != Texts.Coins(run.Coins) || root.Q("pops").Query<Label>().ToList().Count == 0)
                 Debug.LogError($"after the win as O the strip and the label are wrong: \"{Caption("score-O")}\"");
             if (root.Q<Label>("score")?.text != Texts.Earned(app.Points)) Debug.LogError($"the strip says \"{root.Q<Label>("score")?.text}\" about the coins");
+        }
+
+        static void Finger(App app, int finger, UnityEngine.TouchPhase phase, Vector2 at)
+        {
+            var touch = new Touch { fingerId = finger, position = at, phase = phase, tapCount = 1, pressure = 1 };
+            using EventBase sent = phase == UnityEngine.TouchPhase.Began ? PointerDownEvent.GetPooled(touch)
+                : phase == UnityEngine.TouchPhase.Ended ? PointerUpEvent.GetPooled(touch) : (EventBase)PointerMoveEvent.GetPooled(touch);
+            app.Rig.Surface.panel.visualTree.SendEvent(sent);
+        }
+
+        /// <summary>
+        /// On a phone: the first tap shows where the stone would go, and the second one plays it. One finger moves the desk,
+        /// two make it larger, and neither plays anything. No button names a key.
+        /// </summary>
+        IEnumerator Fingers(App app)
+        {
+            var root = app.Rig.Surface.panel.visualTree;
+            IEnumerator Tap(Vector2 at)
+            {
+                Finger(app, 0, UnityEngine.TouchPhase.Began, at);
+                Finger(app, 0, UnityEngine.TouchPhase.Ended, at);
+                yield return null;
+            }
+            Vector2 At(int board, int x, int y) => app.Rig.ToPanel(app.View.InSpace(new Spot(0, board, new Cell(x, y))));
+            int Stones() => app.Session.State.History.Count;
+
+            app.Think = (seed, level, state) => FarAway(state);
+            yield return null;
+            yield return null;
+            yield return Tap(root.Q("full-game").worldBound.center);
+            yield return Tap(root.Q("play").worldBound.center);
+            if (app.Hud.IsCovering || app.Session.Computer != Side.O) Debug.LogError("a tap does not press a button");
+            for (var i = 0; i < 4; i++) yield return null;
+            foreach (var key in root.Query<Label>(className: "key").ToList()) if (IsShown(key)) Debug.LogError($"a button names the key {key.text}, and a phone has none");
+            foreach (var tool in root.Q("ruler").Children().OfType<Button>())
+                if (tool.worldBound.xMin < root.worldBound.xMin || tool.worldBound.xMax > root.worldBound.xMax || tool.worldBound.yMax > root.worldBound.yMax || tool.worldBound.height < 36)
+                    Debug.LogError($"the tool {tool.name} is {tool.worldBound}, outside the screen or too small for a finger");
+
+            // The first tap plays nothing, a tap somewhere else moves the mark, and the second one at the same place plays.
+            yield return Tap(At(0, 0, 0));
+            if (Stones() != 0 || app.Hud.Message != Texts.TapAgain) Debug.LogError($"after the first tap there are {Stones()} stones, and the note says \"{app.Hud.Message}\"");
+            yield return Tap(At(0, 1, 0));
+            if (Stones() != 0) Debug.LogError("a tap at another place plays a stone");
+            yield return Tap(At(0, 1, 0));
+            if (Stones() != 2 || app.Session.State.History[0].ToString() != "0 0 1 0") Debug.LogError($"after the second tap there are {Stones()} stones");
+
+            // One finger moves the desk.
+            var (start, before) = (At(2, 0, 0), Stones());
+            Finger(app, 0, UnityEngine.TouchPhase.Began, start);
+            Finger(app, 0, UnityEngine.TouchPhase.Moved, start + new Vector2(60, 30));
+            Finger(app, 0, UnityEngine.TouchPhase.Moved, start + new Vector2(90, 40));
+            Finger(app, 0, UnityEngine.TouchPhase.Ended, start + new Vector2(90, 40));
+            yield return null;
+            if (Stones() != before || (At(2, 0, 0) - start - new Vector2(90, 40)).magnitude > 2) Debug.LogError($"one finger moved the board from {start} to {At(2, 0, 0)}, with {Stones() - before} stones played");
+
+            // Two fingers that move apart make everything larger, and what is between them stays there.
+            var (middle, cell) = (At(2, 0, 0), app.Rig.CellWidth);
+            var apart = new Vector2(50, 0);
+            Finger(app, 0, UnityEngine.TouchPhase.Began, middle - apart);
+            Finger(app, 1, UnityEngine.TouchPhase.Began, middle + apart);
+            for (var step = 1; step <= 5; step++)
+            {
+                Finger(app, 0, UnityEngine.TouchPhase.Moved, middle - apart * (1 + .1f * step));
+                Finger(app, 1, UnityEngine.TouchPhase.Moved, middle + apart * (1 + .1f * step));
+            }
+            Finger(app, 0, UnityEngine.TouchPhase.Ended, middle - 1.5f * apart);
+            Finger(app, 1, UnityEngine.TouchPhase.Ended, middle + 1.5f * apart);
+            yield return null;
+            if (Stones() != before || Mathf.Abs(app.Rig.CellWidth / cell - 1.5f) > .05f || (At(2, 0, 0) - middle).magnitude > 3)
+                Debug.LogError($"two fingers half again as far apart make cells of {cell} into {app.Rig.CellWidth}, and the middle went from {middle} to {At(2, 0, 0)}, with {Stones() - before} stones played");
+
+            // After that a tap is a tap again. An old board opens the preview at once, because there it can still be cancelled.
+            yield return Tap(At(2, 0, 1));
+            yield return Tap(At(2, 0, 1));
+            if (Stones() != before + 2) Debug.LogError($"after two fingers, two taps play {Stones() - before} stones");
+            yield return Tap(root.Q("everything").worldBound.center);
+            for (var i = 0; i < 4; i++) yield return null;
+            yield return Tap(At(0, 0, 0));
+            if (app.Session.Pending == null) Debug.LogError($"a tap on an old board shows no preview: {app.Hud.Message}");
         }
 
         /// <summary>

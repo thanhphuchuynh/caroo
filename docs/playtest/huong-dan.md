@@ -10,6 +10,8 @@ Dành cho người tổ chức buổi chơi thử. Người chơi chỉ cần đ
    - Bấm đúp vào app, rồi đóng thông báo.
    - Vào **Cài đặt hệ thống**, **Quyền riêng tư & Bảo mật**, kéo xuống dưới và bấm **Vẫn mở**.
 
+4. **Điện thoại Android:** gửi file `game/out/Caro5D.apk` (tạo bằng `game/apk.sh`). Cần Android 8 trở lên, máy 64 bit. App chỉ chạy ngang. Chạm một ô để thấy quân, chạm lần nữa để đánh; kéo một ngón để di chuyển, hai ngón để phóng to. Chữ trên điện thoại khá nhỏ: ghi lại người chơi có đọc được không, và có chạm nhầm ô không.
+
 ## Cách làm
 
 1. **Ngôn ngữ:** app mở ra bằng tiếng Anh. Người chơi muốn tiếng Việt thì bấm "Tiếng Việt" ở cuối màn bắt đầu. App nhớ lựa chọn này cho lần sau.

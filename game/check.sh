@@ -88,6 +88,11 @@ check boss -boss &
 check boss-small -boss -vietnamese -size 900x640 &
 check full -full &
 check rule-items -rule-items &
+wait
+phone="-touch -size 2340x1080 -scale 1.8"
+check fingers $phone -fingers &
+check fingers-vietnamese $phone -fingers -vietnamese &
+check fingers-tablet -touch -size 1920x1200 -scale 1.6667 -fingers &
 check full-small -full -vietnamese -size 900x640 &
 wait
 

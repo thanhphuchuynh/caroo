@@ -17,11 +17,14 @@ namespace Caro5D.Game
         /// <summary>The preview covers this much on the right.</summary>
         public const float PreviewInset = 330;
 
-        /// <summary>A cell narrower than this is hard to read, and easy to miss with the mouse.</summary>
-        public const float SmallestCell = 18;
+        /// <summary>True on a phone or a tablet: fingers instead of a mouse, and no keys.</summary>
+        public static bool IsTouch { get; private set; }
 
-        /// <summary>Moving the mouse this far with the button down is dragging, not clicking.</summary>
-        const float DragFrom = 6;
+        /// <summary>A cell narrower than this is hard to read, and easy to miss with the mouse, or with a finger.</summary>
+        public static float SmallestCell => IsTouch ? 30 : 18;
+
+        /// <summary>Moving the mouse this far with the button down is dragging, not clicking. A finger is never quite still.</summary>
+        static float DragFrom => IsTouch ? 12 : 6;
 
         /// <summary>
         /// A second press at the same place within this time belongs to the first one. By then another board or the table may
@@ -503,13 +506,20 @@ namespace Caro5D.Game
             var check = Application.isBatchMode ? gameObject.AddComponent<SelfCheck>() : null;
             IsStill = check != null && !check.Moves;
             Texts.Language = check != null ? check.Language : RememberedLanguage();
+            Texts.IsTouch = IsTouch = check != null ? check.IsTouch : Application.isMobilePlatform;
+            if (IsTouch)
+            {
+                Application.targetFrameRate = 60;
+                // Or a mouse that is not there would point at a cell after every tap.
+                Input.simulateMouseWithTouches = false;
+            }
             savesFolder = check != null ? check.SavesFolder : Path.Combine(Application.persistentDataPath, "games");
 
             // The size in the build settings and the size of the last time are in pixels. On a Retina screen, and after somebody
             // made the window tiny, the buttons would not fit.
             var scale = check != null ? check.Scale : ScreenScale();
             // The first time it opens it takes most of the screen, because three boards above each other need the height.
-            if (check == null && (Screen.width < 900 * scale || !PlayerPrefs.HasKey(OpenedKey)))
+            if (check == null && !IsTouch && (Screen.width < 900 * scale || !PlayerPrefs.HasKey(OpenedKey)))
             {
                 var screen = Screen.currentResolution;
                 Screen.SetResolution((int)Mathf.Max(960 * scale, .85f * screen.width), (int)Mathf.Max(640 * scale, .85f * screen.height), false);
@@ -532,6 +542,7 @@ namespace Caro5D.Game
             var root = document.rootVisualElement;
             root.AddToClassList("all");
             root.EnableInClassList("still", IsStill);
+            root.EnableInClassList("touch", IsTouch);
             root.styleSheets.Add(Resources.Load<StyleSheet>("Style"));
 
             // The root element does not get mouse events, so one child covers all of it.
@@ -567,8 +578,17 @@ namespace Caro5D.Game
             if (check != null) yield return check.Run(this);
         }
 
-        /// <summary>How many pixels one panel point has: 2 on a Retina screen. Those have 160 pixels per inch or more, others about 110.</summary>
-        static float ScreenScale() => Screen.dpi >= 140 ? 2 : 1;
+        /// <summary>
+        /// How many pixels one panel point has: 2 on a Retina screen. Those have 160 pixels per inch or more, others about 110.
+        /// A phone always has room for 600 points from top to bottom, which is the least that the pages need. A tablet is
+        /// large enough for smaller writing, and gets 720.
+        /// </summary>
+        static float ScreenScale()
+        {
+            if (!IsTouch) return Screen.dpi >= 140 ? 2 : 1;
+            var (across, down) = ((float)Mathf.Max(Screen.width, Screen.height), (float)Mathf.Min(Screen.width, Screen.height));
+            return Mathf.Min(down / (Screen.dpi > 0 && down / Screen.dpi > 4 ? 720 : 600), across / 900);
+        }
 
         const string LanguageKey = "language", OpenedKey = "opened", PlayedKey = "played", LevelKey = "level", SoundKey = "sound";
 
@@ -1284,17 +1304,73 @@ namespace Caro5D.Game
             Hud.Refresh(notice, lesson);
         }
 
+        /// <summary>Where each finger is that touches the table, and true from the second one until all are up.</summary>
+        readonly Dictionary<int, Vector2> fingers = new Dictionary<int, Vector2>();
+        bool isPinching;
+
+        /// <summary>The cell of the first tap, and the game it was in. The second tap there plays.</summary>
+        (Spot Spot, GameState Game)? aimed;
+
+        /// <summary>True once a stone was played with two taps. Then nobody has to be told any more.</summary>
+        bool knowsTwoTaps;
+
+        /// <summary>One of two fingers has moved: what was between them follows, and grows as they move apart.</summary>
+        void Pinch(int finger, Vector2 to)
+        {
+            if (fingers.Count != 2 || !fingers.ContainsKey(finger)) return;
+            var other = fingers.First(f => f.Key != finger).Value;
+            var from = fingers[finger];
+            fingers[finger] = to;
+            Rig.Pinch((from + other) / 2, (to + other) / 2, Mathf.Max((to - other).magnitude, 1) / Mathf.Max((from - other).magnitude, 1));
+        }
+
+        /// <summary>
+        /// A click or a tap on a cell. A cell is smaller than a finger, and a stone that was played cannot always be taken
+        /// back, so the first tap only shows it there. Whatever opens a preview does so at once: there it can be cancelled.
+        /// </summary>
+        void Tap(Spot spot)
+        {
+            var state = Session.State;
+            var isPlain = Session.Pending == null && Session.Wants == Card.None && !Session.IsComputersTurn && state.JumpCost(spot.Timeline, spot.Board) == 0
+                && (lesson == null || lesson.Allows(spot)) && state.TryApply(new Move(spot.Timeline, spot.Board, spot.Cell)).Error == MoveError.None;
+            if (!IsTouch || !isPlain || (aimed is (Spot Spot, GameState Game) first && first.Spot.Equals(spot) && first.Game == state))
+            {
+                knowsTwoTaps |= isPlain;
+                aimed = null;
+                View.Hover(null);
+                Click(spot);
+                return;
+            }
+            aimed = (spot, state);
+            View.Hover(spot);
+            if (!knowsTwoTaps) Say(Texts.TapAgain);
+        }
+
         void ListenTo(VisualElement root, VisualElement surface)
         {
             // Before any button gets it: a second click on "Chơi" must not play a stone on the board that was behind it.
             root.RegisterCallback<PointerDownEvent>(e =>
             {
                 var at = (Vector2)e.position;
-                isSecondPress = Time.unscaledTime - lastPress.Time < DoubleClickSeconds && (at - lastPress.At).magnitude < DragFrom;
+                // A finger never plays with one tap, so a second one that comes soon is meant.
+                isSecondPress = !IsTouch && Time.unscaledTime - lastPress.Time < DoubleClickSeconds && (at - lastPress.At).magnitude < DragFrom;
                 lastPress = (Time.unscaledTime, at);
             }, TrickleDown.TrickleDown);
             surface.RegisterCallback<PointerDownEvent>(e =>
             {
+                if (e.pointerType == UnityEngine.UIElements.PointerType.touch)
+                {
+                    fingers[e.pointerId] = e.position;
+                    if (fingers.Count > 1)
+                    {
+                        // What the first finger began was no tap.
+                        (pressedAt, isPinching) = (null, true);
+                        View.Hover(null);
+                        aimed = null;
+                        surface.CapturePointer(e.pointerId);
+                        return;
+                    }
+                }
                 if (pressedAt != null || (isSecondPress && e.button == 0)) return;
                 pressedAt = draggedTo = e.position;
                 button = e.button;
@@ -1304,6 +1380,11 @@ namespace Caro5D.Game
             });
             surface.RegisterCallback<PointerMoveEvent>(e =>
             {
+                if (isPinching)
+                {
+                    Pinch(e.pointerId, e.position);
+                    return;
+                }
                 if (!(pressedAt is Vector2 start))
                 {
                     View.Hover(View.IsLit || Session.IsComputersTurn ? null : View.SpotAt(e.position));
@@ -1312,12 +1393,21 @@ namespace Caro5D.Game
                 isDragging |= ((Vector2)e.position - start).magnitude >= DragFrom;
                 if (!isDragging) return;
                 View.Hover(null);
+                aimed = null;
                 if (isTurning) Rig.Orbit((Vector2)e.position - draggedTo);
                 else Rig.Pan(draggedTo, e.position);
                 draggedTo = e.position;
             });
             surface.RegisterCallback<PointerUpEvent>(e =>
             {
+                fingers.Remove(e.pointerId);
+                if (isPinching)
+                {
+                    // Until every finger is up, none of them taps or drags.
+                    isPinching = fingers.Count > 0;
+                    surface.ReleasePointer(e.pointerId);
+                    return;
+                }
                 if (e.button != button) return;
                 var isClick = pressedAt != null && !isDragging;
                 pressedAt = null;
@@ -1325,10 +1415,19 @@ namespace Caro5D.Game
                 if (!isClick) return;
                 if (View.IsLit) LightOff();
                 else if (button == 1) Act(Session.Cancel);
-                else if (button == 0 && View.SpotAt(e.position) is Spot spot) Click(spot);
+                else if (button == 0 && View.SpotAt(e.position) is Spot spot) Tap(spot);
             });
             surface.RegisterCallback<PointerCaptureOutEvent>(_ => pressedAt = null);
-            surface.RegisterCallback<PointerLeaveEvent>(_ => View.Hover(null));
+            surface.RegisterCallback<PointerCancelEvent>(e =>
+            {
+                fingers.Remove(e.pointerId);
+                isPinching &= fingers.Count > 0;
+            });
+            surface.RegisterCallback<PointerLeaveEvent>(_ =>
+            {
+                // A finger leaves the screen after every tap, and what it marked stays.
+                if (!IsTouch) View.Hover(null);
+            });
             surface.RegisterCallback<WheelEvent>(e => Rig.Zoom(e.mousePosition, Mathf.Clamp(Mathf.Exp(-.03f * e.delta.y), .8f, 1.25f)));
         }
 
