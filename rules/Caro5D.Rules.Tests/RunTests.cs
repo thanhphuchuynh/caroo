@@ -545,8 +545,8 @@ namespace Caro5D.Rules.Tests
         }
 
         /// <summary>
-        /// The text of a run in the shop before opponent 4. It was hard to get here: this is how a saved run looks, and a change to
-        /// it must not make the runs that players have saved unreadable.
+        /// The text of a run in the shop before opponent 4, line by line. This is how a saved run looks, and a change to it
+        /// must not make the runs that players have saved unreadable.
         /// </summary>
         static readonly string[] SavedShop =
         {
@@ -629,8 +629,8 @@ namespace Caro5D.Rules.Tests
         [TestCase("phase", "shop", Description = "a phase is written as it is named")]
         [TestCase("phase", "1")]
         [TestCase("phase", "Cleared", Description = "after three wins")]
-        [TestCase("phase", "Game", Description = "with items in a shop")]
-        [TestCase("phase", "Over", Description = "with items in a shop")]
+        [TestCase("phase", "Game", Description = "items lie in a shop, and there is none")]
+        [TestCase("phase", "Over", Description = "items lie in a shop, and there is none")]
         [TestCase("stage", "")]
         [TestCase("stage", "-1")]
         [TestCase("stage", "9")]
@@ -872,11 +872,13 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test]
-        public void AnOpponentThatNeverSlips_PlaysWhatItsLevelPlays([Values(Level.Easy, Level.Normal, Level.Hard)] Level level)
+        public void AnOpponentThatNeverSlips_PlaysWhatItsLevelPlays_WithTheSameSeed([Values(Level.Easy, Level.Normal, Level.Hard)] Level level)
         {
-            var steady = new Opponent(1, level, 0, new PlayerSetup(6, 1, 1));
-            for (var seed = 0; seed < 2; seed++)
-                Assert.That($"{steady.Choose(MiddleGame, seed)}", Is.EqualTo($"{new Bot(seed, level).Choose(MiddleGame)}"), $"seed {seed}");
+            // On empty boards many cells are as good as each other, so the seed decides.
+            var (steady, start) = (new Opponent(1, level, 0, new PlayerSetup(6, 1, 1)), GameState.Start(GameSetup.Default));
+            var stones = Enumerable.Range(0, 10).Select(seed => $"{new Bot(seed, level).Choose(start)}").ToList();
+            Assert.That(stones.Distinct().Count(), Is.GreaterThan(3), "this test needs a position where the seed matters");
+            Assert.That(Enumerable.Range(0, 10).Select(seed => $"{steady.Choose(start, seed)}"), Is.EqualTo(stones));
         }
 
         /// <summary>Whoever plays a whole game with one seed must not get an opponent that slips with every stone, or with none.</summary>
