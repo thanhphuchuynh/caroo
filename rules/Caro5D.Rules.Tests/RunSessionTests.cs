@@ -232,5 +232,44 @@ namespace Caro5D.Rules.Tests
             Assert.That((session.Pending, session.Wants, session.Message), Is.EqualTo(((Pending?)null, Card.None, "")));
             Assert.That(session.State.History, Has.Count.EqualTo(2));
         }
+
+        [Test]
+        public void TheMagnifier_GivesTheGameToLookAt_Once()
+        {
+            var session = Run(TestGame.OneTimeline, Side.O, Item.Magnifier, Item.Eraser);
+            Play(session, "0 0 0 0, 0 1 1 1");
+            session.Click(new Spot(0, 0, new Cell(2, 0)));
+            Assert.That(session.Pending, Is.Not.Null, "going back is previewed");
+            Assert.That(session.CanAdvise);
+
+            Assert.That(session.TakeAdvice(), Is.SameAs(session.State));
+            Assert.That(session.Pending, Is.Null, "the preview is closed");
+            Assert.That(session.CanAdvise, Is.False, "once per game");
+            Assert.That(session.TakeAdvice(), Is.Null);
+
+            Play(session, "0 2 1 0, 0 3 2 2");
+            Assert.That(session.CanAdvise, Is.False, "not in a later turn");
+            session.Erase();
+            Assert.That(session.CanAdvise, Is.False, "and the Eraser does not bring it back");
+        }
+
+        [Test]
+        public void NoAdvice_WithoutTheMagnifier_OnTheComputersTurn_OrAfterTheEnd()
+        {
+            var without = Run(TestGame.OneTimeline, Side.O, Item.Eraser);
+            Assert.That((without.CanAdvise, without.TakeAdvice()), Is.EqualTo((false, (GameState?)null)));
+            var free = new Session(GameState.Start(TestGame.OneTimeline), Side.O);
+            Assert.That((free.CanAdvise, free.TakeAdvice()), Is.EqualTo((false, (GameState?)null)), "outside a run");
+
+            var moves = XWins.Split(',');
+            var session = Run(TestGame.OneTimeline, Side.X, Item.Magnifier);
+            Assert.That((session.CanAdvise, session.TakeAdvice()), Is.EqualTo((false, (GameState?)null)), "the computer is to move");
+            Play(session, moves[0]);
+            Assert.That(session.CanAdvise, "asking in vain did not use it up");
+
+            Play(session, string.Join(",", moves.Skip(1)));
+            Assert.That(session.State.Result, Is.EqualTo(GameResult.XWins));
+            Assert.That((session.CanAdvise, session.TakeAdvice()), Is.EqualTo((false, (GameState?)null)), "the game is over");
+        }
     }
 }

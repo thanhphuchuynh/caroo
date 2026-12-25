@@ -61,7 +61,7 @@ namespace Caro5D.Play
         /// <summary>In a run: the game before the first stone of the player's last turn that the computer has answered.</summary>
         GameState? answered;
 
-        bool erased;
+        bool erased, advised;
 
         /// <param name="items">What the player holds in a game of a run, or null outside a run.</param>
         public Session(GameState start, Side? computer = null, IReadOnlyCollection<Item>? items = null) =>
@@ -109,6 +109,21 @@ namespace Caro5D.Play
             taken.Clear();
             erased = true;
             Cancel();
+        }
+
+        /// <summary>True when the Magnifier can be asked: once per game, when the player is to move.</summary>
+        public bool CanAdvise => !advised && Has(Item.Magnifier) && State.ToMove != null && !IsComputersTurn;
+
+        /// <summary>
+        /// Uses the Magnifier up and gives the game to look at with <see cref="Advice.For"/>, or null when it cannot be asked.
+        /// The looking takes a while, so it is not done here.
+        /// </summary>
+        public GameState? TakeAdvice()
+        {
+            if (!CanAdvise) return null;
+            advised = true;
+            Cancel();
+            return State;
         }
 
         /// <summary>
