@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Caro5D.Rules;
 
@@ -89,7 +90,7 @@ namespace Caro5D.Play
 
         readonly int seed;
 
-        /// <summary>What the shops of this run can offer, in the order of <see cref="Item"/>.</summary>
+        /// <summary>What the shops of this run can offer, each once and in the order of <see cref="Item"/>.</summary>
         readonly Item[] unlocked;
 
         Item[] items = new Item[0];
@@ -105,6 +106,7 @@ namespace Caro5D.Play
         /// <param name="unlocked">What the shops of this run can offer. It stays with the run.</param>
         public static Run Start(int seed, IReadOnlyCollection<Item> unlocked) => new Run(seed, unlocked);
 
+        // The setters are for the steps below, which change a copy that nobody has seen yet.
         public RunPhase Phase { get; private set; }
 
         /// <summary>How many opponents are beaten, 0 to 8.</summary>
@@ -259,8 +261,50 @@ namespace Caro5D.Play
             return next;
         }
 
-        public string Write() => "";
-        public static Run Read(string text) => new Run(0, new Item[0]);
+        const string Header = "caro5d run 1";
+
+        /// <summary>Everything about the run, as text: one line for each thing, so that a person can read it too.</summary>
+        public string Write() => SavedText.Write(Header,
+            ("seed", seed.ToString(CultureInfo.InvariantCulture)),
+            ("unlocked", string.Join(",", unlocked)),
+            ("phase", Phase.ToString()),
+            ("stage", Stage.ToString(CultureInfo.InvariantCulture)),
+            ("coins", Coins.ToString(CultureInfo.InvariantCulture)),
+            ("score", Score.ToString(CultureInfo.InvariantCulture)),
+            ("items", string.Join(",", items)),
+            ("offers", string.Join(",", offers)),
+            ("rerolls", rerolls.ToString(CultureInfo.InvariantCulture)),
+            ("game", Game));
+
+        /// <exception cref="FormatException">The text is not a run: a line is missing, or the lines say what no run can be.</exception>
+        public static Run Read(string text)
+        {
+            var saved = new SavedText(text, Header);
+            var run = new Run(saved.Number("seed"), SavedText.Items(saved.Next("unlocked")))
+            {
+                Phase = SavedText.Named<RunPhase>(saved.Next("phase")),
+                Stage = saved.Number("stage"),
+                Coins = saved.Number("coins"),
+                Score = saved.Number("score"),
+                items = SavedText.Items(saved.Next("items")),
+                offers = saved.Next("offers").Split(',').Select(name => name == "" ? (Item?)null : SavedText.Named<Item>(name)).ToArray(),
+                rerolls = saved.Number("rerolls"),
+                Game = saved.Next("game"),
+            };
+            saved.End();
+
+            var shown = run.offers.Where(item => item != null).ToList();
+            SavedText.Check(run.Stage >= 0 && run.Stage <= Ladder.Count, $"There is no stage {run.Stage}.");
+            SavedText.Check(run.Phase == RunPhase.Cleared == (run.Stage == Ladder.Count), $"The run is in {run.Phase} after {run.Stage} wins.");
+            SavedText.Check(run.Coins >= 0 && run.Score >= 0, "Coins and score are never below nothing.");
+            SavedText.Check(run.items.Length <= MostItems, $"{run.items.Length} items are more than {MostItems}.");
+            SavedText.Check(run.offers.Length == Places, $"A shop has {Places} places.");
+            SavedText.Check(shown.Distinct().Count() == shown.Count && !shown.Any(item => run.Holds(item!.Value)), "An item lies in the shop twice, or is held as well.");
+            SavedText.Check(run.rerolls >= 0 && run.rerolls < int.MaxValue / FirstReroll, $"Other three cannot have been bought {run.rerolls} times.");
+            SavedText.Check(run.Phase == RunPhase.Shop || (shown.Count == 0 && run.rerolls == 0), $"There is no shop in {run.Phase}.");
+            SavedText.Check(run.Phase == RunPhase.Game || run.Game == "", $"No game goes on in {run.Phase}.");
+            return run;
+        }
 
         void Need(RunPhase phase)
         {
@@ -308,6 +352,64 @@ namespace Caro5D.Play
             mixed = (mixed ^ (mixed >> 30)) * 0xBF58476D1CE4E5B9;
             mixed = (mixed ^ (mixed >> 27)) * 0x94D049BB133111EB;
             return mixed ^ (mixed >> 31);
+        }
+    }
+
+    /// <summary>
+    /// What a run and the book of runs have in common as texts: a first line that names the text and its version, then
+    /// lines of "name=value" in a fixed order, then "end". Without that last line a text that was cut short while it was
+    /// saved could be read as something else: fewer coins, or a shorter game.
+    /// </summary>
+    sealed class SavedText
+    {
+        const string Footer = "end";
+
+        readonly string[] lines;
+        int at;
+
+        public static string Write(string header, params (string Name, string Value)[] lines) =>
+            string.Join("\n", lines.Select(line => $"{line.Name}={line.Value}").Prepend(header).Append(Footer)) + "\n";
+
+        public SavedText(string text, string header)
+        {
+            lines = text.Replace("\r\n", "\n").TrimEnd().Split('\n');
+            Check(lines[0] == header, $"Line 1: expected \"{header}\".");
+        }
+
+        /// <summary>The value of the next line, which has to have this name.</summary>
+        public string Next(string name)
+        {
+            var start = name + "=";
+            Check(++at < lines.Length && lines[at].StartsWith(start, StringComparison.Ordinal), $"Line {at + 1}: expected \"{start}\".");
+            return lines[at].Substring(start.Length);
+        }
+
+        public int Number(string name) => Move.Number(Next(name));
+
+        public void End() => Check(++at == lines.Length - 1 && lines[at] == Footer, $"Line {at + 1}: expected \"{Footer}\", and nothing after it.");
+
+        /// <summary>Items by their names with commas between them, each one once. An empty text is no item.</summary>
+        public static Item[] Items(string text)
+        {
+            var items = text == "" ? new Item[0] : text.Split(',').Select(Named<Item>).ToArray();
+            Check(items.Distinct().Count() == items.Length, $"An item is twice in \"{text}\".");
+            return items;
+        }
+
+        /// <summary>
+        /// The value with exactly this name. Enum.Parse would also take a number, and several names at once, and neither
+        /// is ever written.
+        /// </summary>
+        public static T Named<T>(string name) where T : struct, Enum
+        {
+            var index = Array.IndexOf(Enum.GetNames(typeof(T)), name);
+            Check(index >= 0, $"\"{name}\" is not a {typeof(T).Name}.");
+            return ((T[])Enum.GetValues(typeof(T)))[index];
+        }
+
+        public static void Check(bool isRight, string problem)
+        {
+            if (!isRight) throw new FormatException(problem);
         }
     }
 }

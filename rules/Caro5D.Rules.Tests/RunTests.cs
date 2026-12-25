@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Caro5D.Play;
 using NUnit.Framework;
@@ -342,6 +343,17 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test]
+        public void OtherThree_IsDrawnAnewEveryTime()
+        {
+            var backToTheFirst = Enumerable.Range(0, 20).Count(seed =>
+            {
+                var shop = Won(Run.Start(seed, All), 1000);
+                return shop.Reroll().Reroll().Offers.OrderBy(item => item).SequenceEqual(shop.Offers.OrderBy(item => item));
+            });
+            Assert.That(backToTheFirst, Is.LessThan(3), "asking twice does not lead back to the first three: how often it was asked counts too");
+        }
+
+        [Test]
         public void OtherThree_NeverShowsWhatThePlayerHolds_AndFillsUpWithWhatLayThere()
         {
             var four = new[] { Item.Battery, Item.Tape, Item.Compass, Item.Eraser };
@@ -401,6 +413,282 @@ namespace Caro5D.Rules.Tests
             Assert.That(Enumerable.Range(0, 3).Select(run.Price), Is.EqualTo(new[] { Full(run, 0) / 2, Full(run, 1), Full(run, 2) }));
             Assert.That(run.Buy(0).Coins, Is.EqualTo(run.Coins - Full(run, 0) / 2));
             Assert.That(run.Drop(Item.Sticker).Price(0), Is.EqualTo(Full(run, 0)), "it has to be held");
+        }
+
+        [Test]
+        public void TheShops_DoNotDependOnHowTheUnlockedItemsWereHandedIn()
+        {
+            Assert.That(Won(Run.Start(7, All.Reverse().ToArray())).Offers, Is.EqualTo(Won(Run.Start(7, All)).Offers));
+            Assert.That(Shop(0, Item.Tape, Item.Tape, Item.Tape).Offers, Is.EqualTo(new Item?[] { Item.Tape, null, null }), "an item is there once");
+        }
+
+        [Test]
+        public void TheSameSeed_MeetsTheSameShops_AndAnotherSeedMostlyOthers()
+        {
+            // What the seven shops of a run show, each one before and after "other three".
+            static List<string> Shops(int seed)
+            {
+                var seen = new List<string>();
+                var run = Run.Start(seed, All);
+                for (var stage = 1; stage < 8; stage++)
+                {
+                    run = Won(run, 100);
+                    seen.Add(string.Join(",", run.Offers));
+                    run = run.Reroll();
+                    seen.Add(string.Join(",", run.Offers));
+                    run = run.LeaveShop();
+                }
+                return seen;
+            }
+
+            Assert.That(Shops(3), Is.EqualTo(Shops(3)));
+            Assert.That(Shops(3).Distinct().Count(), Is.GreaterThan(10), "the fourteen of one run are not alike");
+            Assert.That(Enumerable.Range(0, 50).Select(seed => Shops(seed)[0]).Distinct().Count(), Is.GreaterThan(40), "the first shops of fifty seeds");
+            Assert.That(Enumerable.Range(0, 50).Count(seed => Shops(seed)[0] == Shops(seed + 1)[0]), Is.LessThan(5), "seeds next to each other");
+        }
+
+        /// <summary>Everything of a run that can be seen, for comparing two of them.</summary>
+        static string Dump(Run run) => string.Join(" | ", run.Phase, run.Stage, run.Opponent?.Number, run.Player, run.Coins, run.Score,
+            string.Join(",", run.Items),
+            string.Join(",", run.Offers.Select((item, place) => item == null ? "-" : $"{item} {run.Price(place)} {run.CanBuy(place)}")),
+            run.RerollPrice, run.CanReroll, run.Game);
+
+        /// <summary>The run after it was written and read. It has to be the same in everything that can be seen.</summary>
+        static Run Saved(Run run)
+        {
+            var read = Run.Read(run.Write());
+            Assert.That(Dump(read), Is.EqualTo(Dump(run)));
+            Assert.That(read.Write(), Is.EqualTo(run.Write()));
+            return read;
+        }
+
+        const string OddLine = "  0 0 0 0, 1 0 -1 1 rot90 | E=1; M=0 = , Tiếng Việt: ầ ễ ự đ ơ \t end game= ";
+
+        /// <summary>
+        /// A whole run by a script: every game is begun, some are drawn first, all are won, and every shop buys, drops and asks
+        /// for other three. After every step the run goes through <paramref name="between"/>, and what can be seen is noted.
+        /// </summary>
+        static List<string> Script(int seed, Func<Run, Run> between)
+        {
+            var seen = new List<string>();
+            Run Step(Run run)
+            {
+                run = between(run);
+                seen.Add(Dump(run));
+                return run;
+            }
+
+            var run = Step(Run.Start(seed, All));
+            for (var game = 0; game < 8; game++)
+            {
+                run = Step(run.Playing(OddLine + game));
+                if (game % 3 == 1) run = Step(Step(run.AfterGame(GameResult.Draw, 0)).Playing(OddLine));
+                run = Step(Won(run, 350 + 40 * game));
+                if (run.Phase != RunPhase.Shop) break;
+
+                if (run.Items.Count == Run.MostItems) run = Step(run.Drop(run.Items[game % Run.MostItems]));
+                for (var place = 0; place < 3; place++)
+                    if (run.CanBuy(place)) run = Step(run.Buy(place));
+                if (run.CanReroll) run = Step(run.Reroll());
+                if (game % 2 == 0 && run.CanReroll) run = Step(run.Reroll());
+                for (var place = 2; place >= 0; place--)
+                    if (run.CanBuy(place)) run = Step(run.Buy(place));
+                run = Step(run.LeaveShop());
+            }
+            return seen;
+        }
+
+        [Test]
+        public void ARunThatWasWrittenAndRead_IsTheSameAtEveryPoint_AndMeetsTheSameShopsLater([Range(0, 5)] int seed)
+        {
+            var seen = Script(seed, run => run);
+            Assert.That(seen.Last(), Does.StartWith("Cleared | 8 | "));
+            Assert.That(seen.Count(point => point.StartsWith("Shop")), Is.GreaterThan(20), "bought, dropped, other three: the script is in a shop at many points");
+            Assert.That(seen.Count(point => point.Contains(OddLine)), Is.EqualTo(8 + 3), "and in the middle of every game");
+
+            Assert.That(Script(seed, Saved), Is.EqualTo(seen), "written and read after every step, and played on from what was read");
+        }
+
+        [Test]
+        public void ARunThatHasEnded_IsWrittenAndReadToo()
+        {
+            var shop = Won(AtStage(2), 500);
+            var ended = new[] { Lost(AtStage(3)), AtStage(3).Playing(OddLine).GiveUp(), BuyAll(shop).GiveUp(), Won(AtStage(7), 10) };
+            Assert.That(ended.Select(run => Saved(run).Phase), Is.EqualTo(new[] { RunPhase.Over, RunPhase.Over, RunPhase.Over, RunPhase.Cleared }));
+        }
+
+        [Test]
+        public void TheLineOfAGame_ComesBackAsItWas()
+        {
+            var lines = new[]
+            {
+                "", " ", "0 0 0 0, 1 0 -1 1 rot90, 0 1 2 2 expand", "end", "game=", "=", "phase=Shop", "caro5d run 1", "  spaces on both sides  ",
+                "a tab\tinside and one at the end\t", "| , ; : = # \" ' \\ / [ ] { } < >", "Tiếng Việt: ầ ễ ự đ ơ Đ", OddLine,
+                "\u2028 \u2029 \u0085 \v \f \u00A0", "a dice \U0001F3B2 and nothing \0 inside",
+            };
+            foreach (var line in lines)
+                Assert.That(Saved(AtStage(1).Playing(line)).Game, Is.EqualTo(line));
+        }
+
+        /// <summary>
+        /// The text of a run in the shop before opponent 4. It was hard to get here: this is how a saved run looks, and a change to
+        /// it must not make the runs that players have saved unreadable.
+        /// </summary>
+        static readonly string[] SavedShop =
+        {
+            "caro5d run 1",
+            "seed=-7",
+            "unlocked=Battery,Tape,Compass,Highlighter,TimeCard,RedPen,Stopwatch,Eraser,Hourglass",
+            "phase=Shop",
+            "stage=3",
+            "coins=240",
+            "score=1180",
+            "items=Tape,TimeCard",
+            "offers=Battery,,Hourglass",
+            "rerolls=1",
+            "game=",
+            "end",
+        };
+
+        static string Text(IEnumerable<string> lines) => string.Join("\n", lines) + "\n";
+
+        /// <summary>The saved shop with another value in one line.</summary>
+        static string With(string key, string value)
+        {
+            Assert.That(SavedShop.Count(line => line.StartsWith(key + "=")), Is.EqualTo(1), key);
+            return Text(SavedShop.Select(line => line.StartsWith(key + "=") ? $"{key}={value}" : line));
+        }
+
+        [Test]
+        public void ASavedRun_IsReadAsItWasWritten()
+        {
+            var run = Run.Read(Text(SavedShop));
+            Assert.That((run.Phase, run.Stage, run.Coins, run.Score, run.Game), Is.EqualTo((RunPhase.Shop, 3, 240, 1180, "")));
+            Assert.That(run.Items, Is.EqualTo(new[] { Item.Tape, Item.TimeCard }));
+            Assert.That(run.Offers, Is.EqualTo(new Item?[] { Item.Battery, null, Item.Hourglass }));
+            Assert.That(run.RerollPrice, Is.EqualTo(100), "other three was bought once");
+            Assert.That(run.Write(), Is.EqualTo(Text(SavedShop)));
+
+            Assert.That(Run.Read(string.Join("\r\n", SavedShop)).Write(), Is.EqualTo(Text(SavedShop)), "the ends of the lines may be those of Windows, and the last one may be missing");
+            Assert.That(Run.Read(With("game", "")).LeaveShop().Playing(OddLine).Write(), Does.Contain($"\ngame={OddLine}\nend\n"));
+        }
+
+        /// <summary>Some languages write the sign of a number in their own way, and a text that was saved in one has to be read in every other.</summary>
+        [Test]
+        public void TheText_DoesNotDependOnTheLanguageOfTheMachine()
+        {
+            var machine = CultureInfo.CurrentCulture;
+            var other = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+            other.NumberFormat.NegativeSign = "~";
+            try
+            {
+                CultureInfo.CurrentCulture = other;
+                Assert.That((-7).ToString(), Is.EqualTo("~7"), "this machine writes numbers in another way now");
+                Assert.That(Run.Read(Text(SavedShop)).Write(), Is.EqualTo(Text(SavedShop)));
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = machine;
+            }
+        }
+
+        [Test]
+        public void ARunThatWasRead_ShowsOtherThreeFromItsOwnSeedAndItsOwnItems()
+        {
+            var run = Run.Read(With("coins", "1000"));
+            var again = run.Reroll();
+            Assert.That((again.Coins, again.RerollPrice), Is.EqualTo((900, 150)));
+            Assert.That(again.Offers, Is.SubsetOf(new[] { Item.Compass, Item.Highlighter, Item.RedPen, Item.Stopwatch, Item.Eraser }), "unlocked, not held, and not there before");
+            Assert.That(again.Offers, Has.None.Null);
+            Assert.That(Run.Read(With("coins", "1000")).Reroll().Offers, Is.EqualTo(again.Offers));
+            Assert.That(Enumerable.Range(0, 20).Select(seed => string.Join(",", Run.Read(With("coins", "1000").Replace("seed=-7", $"seed={seed}")).Reroll().Offers)).Distinct().Count(),
+                Is.GreaterThan(5), "the seed that was read is the one that draws");
+        }
+
+        [TestCase("seed", "")]
+        [TestCase("seed", "seven")]
+        [TestCase("seed", "99999999999")]
+        [TestCase("unlocked", "Battery,Pencil", Description = "no such item")]
+        [TestCase("unlocked", "Battery,Tape,Battery")]
+        [TestCase("phase", "")]
+        [TestCase("phase", "Lunch")]
+        [TestCase("phase", "shop", Description = "a phase is written as it is named")]
+        [TestCase("phase", "1")]
+        [TestCase("phase", "Cleared", Description = "after three wins")]
+        [TestCase("phase", "Game", Description = "with items in a shop")]
+        [TestCase("phase", "Over", Description = "with items in a shop")]
+        [TestCase("stage", "")]
+        [TestCase("stage", "-1")]
+        [TestCase("stage", "9")]
+        [TestCase("stage", "8", Description = "all eight are beaten, and the run is not cleared")]
+        [TestCase("stage", "three")]
+        [TestCase("stage", "3.0")]
+        [TestCase("coins", "-1")]
+        [TestCase("coins", "")]
+        [TestCase("coins", "1,000")]
+        [TestCase("coins", "99999999999")]
+        [TestCase("score", "-1")]
+        [TestCase("score", "many")]
+        [TestCase("items", "Tape,Pencil", Description = "no such item")]
+        [TestCase("items", "Tape,Tape", Description = "held twice")]
+        [TestCase("items", "Tape,TimeCard,Compass,RedPen,Stopwatch,Eraser", Description = "six")]
+        [TestCase("items", "tape")]
+        [TestCase("items", "1")]
+        [TestCase("items", "Tape,")]
+        [TestCase("items", " Tape")]
+        [TestCase("items", "Tape, TimeCard")]
+        [TestCase("items", "Battery", Description = "it lies in the shop too")]
+        [TestCase("offers", "Battery,Hourglass", Description = "two places")]
+        [TestCase("offers", "Battery,,Hourglass,", Description = "four places")]
+        [TestCase("offers", "")]
+        [TestCase("offers", "Battery,,Pencil")]
+        [TestCase("offers", "Battery,,Battery", Description = "the same item twice")]
+        [TestCase("offers", "Battery,,Tape", Description = "it is held")]
+        [TestCase("rerolls", "-1")]
+        [TestCase("rerolls", "")]
+        [TestCase("rerolls", "once")]
+        [TestCase("rerolls", "42949672", Description = "the price of the next one is more than a number holds")]
+        [TestCase("game", "0 0 0 0", Description = "no game goes on in a shop")]
+        public void ATextWithAWrongValue_IsNotARun(string key, string value) =>
+            Assert.Throws<FormatException>(() => Run.Read(With(key, value)), $"{key}={value}");
+
+        [Test]
+        public void ATextWithAMissingLine_OrOneTooMany_IsNotARun()
+        {
+            for (var at = 0; at < SavedShop.Length; at++)
+            {
+                var line = SavedShop[at];
+                Assert.Throws<FormatException>(() => Run.Read(Text(SavedShop.Where((_, i) => i != at))), $"without \"{line}\"");
+                Assert.Throws<FormatException>(() => Run.Read(Text(SavedShop.Take(at + 1).Concat(SavedShop.Skip(at)))), $"twice \"{line}\"");
+                Assert.Throws<FormatException>(() => Run.Read(Text(SavedShop.Take(at).Append("more=1").Concat(SavedShop.Skip(at)))), $"a line before \"{line}\"");
+                if (at > 0 && at + 2 < SavedShop.Length)
+                    Assert.Throws<FormatException>(() => Run.Read(Text(SavedShop.Take(at).Append(SavedShop[at + 1]).Append(line).Concat(SavedShop.Skip(at + 2)))), $"\"{line}\" after the next line");
+            }
+            Assert.Throws<FormatException>(() => Run.Read(Text(SavedShop.Append("more=1"))), "a line after the end");
+            Assert.Throws<FormatException>(() => Run.Read(Text(SavedShop.Select(line => line == "stage=3" ? "stage 3" : line))), "no sign between the name and the value");
+            Assert.Throws<FormatException>(() => Run.Read(Text(SavedShop.Select(line => line == "stage=3" ? " stage=3" : line))));
+            Assert.Throws<FormatException>(() => Run.Read(Text(SavedShop.Select(line => line == "caro5d run 1" ? "caro5d run 2" : line))), "a version that does not exist yet");
+        }
+
+        [TestCase("")]
+        [TestCase(" ")]
+        [TestCase("\n")]
+        [TestCase("end")]
+        [TestCase("caro5d run 1")]
+        [TestCase("caro5d run 1\nend\n")]
+        [TestCase("caro5d 1\nX 6 1 1\nO 6 1 1\nend\n", Description = "a saved game")]
+        [TestCase("not a run at all")]
+        public void OtherTexts_AreNotARun(string text) => Assert.Throws<FormatException>(() => Run.Read(text));
+
+        /// <summary>Without the last line a text that was cut while it was saved could be read as another run: fewer coins, or a shorter game.</summary>
+        [Test]
+        public void ATextThatWasCutShort_IsNotARun()
+        {
+            var text = AtStage(3).Playing("0 0 0 0, 1 0 1 1, 0 1 2 2").Write();
+            Assert.That(text, Does.EndWith("\nend\n"));
+            Assert.That(Run.Read(text.Substring(0, text.Length - 1)).Write(), Is.EqualTo(text), "only the end of the last line may be missing");
+            for (var length = 0; length < text.Length - 1; length++)
+                Assert.Throws<FormatException>(() => Run.Read(text.Substring(0, length)), $"the first {length} characters");
         }
     }
 }
