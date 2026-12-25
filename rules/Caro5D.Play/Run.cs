@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Caro5D.Rules;
 
 namespace Caro5D.Play
@@ -53,16 +54,56 @@ namespace Caro5D.Play
             new Opponent(8, Level.Hard, 0, new PlayerSetup(9, 2, 2), isBoss: true),
         };
 
-        public static int PriceOf(Item item) => 0;
-
-        static readonly Item?[] NoOffers = new Item?[3];
-
-        Run()
+        /// <summary>What an item costs in the shop. A game pays about as much as one item costs. The lab tunes these.</summary>
+        public static int PriceOf(Item item) => item switch
         {
-        }
+            Item.Battery => 250,
+            Item.Tape => 200,
+            Item.Compass => 200,
+            Item.OldPhoto => 300,
+            Item.Highlighter => 200,
+            Item.TimeCard => 150,
+            Item.RedPen => 200,
+            Item.Stopwatch => 150,
+            Item.CleanSheet => 150,
+            Item.PiggyBank => 250,
+            Item.Sticker => 200,
+            Item.Eraser => 450,
+            Item.Magnifier => 150,
+            Item.Hourglass => 400,
+            Item.BigSheet => 300,
+            Item.ThirdNotebook => 350,
+            _ => throw new ArgumentOutOfRangeException(nameof(item), item, null),
+        };
+
+        /// <summary>"Other three" costs this, and this much more each time in the same shop.</summary>
+        const int FirstReroll = 50;
+
+        /// <summary>The Piggy bank pays one coin for this many, and never more than the most.</summary>
+        const int CoinsForOne = 10;
+        const int MostFromPiggyBank = 30;
+
+        const int Places = 3;
+        static readonly Item[] AllItems = (Item[])Enum.GetValues(typeof(Item));
+        static readonly Item?[] NoOffers = new Item?[Places];
+
+        readonly int seed;
+
+        /// <summary>What the shops of this run can offer, in the order of <see cref="Item"/>.</summary>
+        readonly Item[] unlocked;
+
+        Item[] items = new Item[0];
+        Item?[] offers = NoOffers;
+
+        /// <summary>How often "other three" was bought in this shop.</summary>
+        int rerolls;
+
+        Run(int seed, IEnumerable<Item> unlocked) => (this.seed, this.unlocked) = (seed, AllItems.Where(unlocked.Contains).ToArray());
 
         /// <summary>The first game has no shop before it.</summary>
-        public static Run Start(int seed, IReadOnlyCollection<Item> unlocked) => new Run();
+        /// <param name="seed">Decides what the shops show. The same seed meets the same shops.</param>
+        /// <param name="unlocked">What the shops of this run can offer. It stays with the run.</param>
+        public static Run Start(int seed, IReadOnlyCollection<Item> unlocked) => new Run(seed, unlocked);
 
         public RunPhase Phase { get; private set; }
 
@@ -74,7 +115,8 @@ namespace Caro5D.Play
         /// <summary>Every coin that a won game paid in this run. What is spent stays in it.</summary>
         public int Score { get; private set; }
 
-        public IReadOnlyList<Item> Items => new Item[0];
+        /// <summary>In the order they were bought, <see cref="MostItems"/> at most.</summary>
+        public IReadOnlyList<Item> Items => items;
 
         /// <summary>The one the run stands at: to play, or in the shop to play next, or the one that ended it. Null when the run is cleared.</summary>
         public Opponent? Opponent => Stage < Ladder.Count ? Ladder[Stage] : null;
@@ -84,11 +126,30 @@ namespace Caro5D.Play
 
         public GameSetup Setup => GameSetup.Default;
 
-        public IReadOnlyList<Item?> Offers => NoOffers;
-        public int Price(int offer) => 0;
-        public int RerollPrice => 0;
-        public bool CanBuy(int offer) => false;
-        public bool CanReroll => false;
+        /// <summary>
+        /// The three places of the shop. A place is empty where an item was bought, and when fewer than three items were
+        /// left to show. All are empty outside a shop.
+        /// </summary>
+        public IReadOnlyList<Item?> Offers => offers;
+
+        /// <summary>What the item at this place costs now: with the Sticker the first place costs half.</summary>
+        public int Price(int offer)
+        {
+            if (offer < 0 || offer >= Places || !(offers[offer] is Item item)) throw new InvalidOperationException($"Nothing lies at place {offer}.");
+            return offer == 0 && Holds(Item.Sticker) ? PriceOf(item) / 2 : PriceOf(item);
+        }
+
+        /// <summary>What "other three" costs now.</summary>
+        public int RerollPrice => FirstReroll * (rerolls + 1);
+
+        /// <summary>True when something lies there, the coins are enough, and there is room for it.</summary>
+        public bool CanBuy(int offer) => offer >= 0 && offer < Places && offers[offer] != null && items.Length < MostItems && Coins >= Price(offer);
+
+        /// <summary>
+        /// True when the coins are enough and there is an item that does not lie in the shop now. Without one the same
+        /// three would come back, and the coins would be gone for nothing.
+        /// </summary>
+        public bool CanReroll => Phase == RunPhase.Shop && Coins >= RerollPrice && unlocked.Except(items).Any(item => !offers.Contains(item));
 
         /// <summary>
         /// What the game against <see cref="Opponent"/> led to. A win pays its points and opens the shop, or clears the run
@@ -113,34 +174,60 @@ namespace Caro5D.Play
             next.Coins = checked(Coins + points);
             next.Score = checked(Score + points);
             next.Stage++;
-            next.Phase = next.Stage == Ladder.Count ? RunPhase.Cleared : RunPhase.Shop;
+            if (next.Stage == Ladder.Count) next.Phase = RunPhase.Cleared;
+            else
+            {
+                next.Phase = RunPhase.Shop;
+                next.offers = next.Draw();
+            }
             return next;
         }
 
         public Run Buy(int offer)
         {
             Need(RunPhase.Shop);
-            return this;
+            if (!CanBuy(offer)) throw new InvalidOperationException($"The item at place {offer} cannot be bought.");
+            var next = Copy();
+            next.Coins -= Price(offer);
+            next.items = items.Append(offers[offer]!.Value).ToArray();
+            next.offers = offers.Select((item, place) => place == offer ? null : item).ToArray();
+            return next;
         }
 
+        /// <summary>
+        /// Makes room for another item. Nothing comes back for it, and it does not lie in this shop at once: that would be a
+        /// way to swap an item for its price.
+        /// </summary>
         public Run Drop(Item item)
         {
             Need(RunPhase.Shop);
-            return this;
+            if (!Holds(item)) throw new ArgumentException($"{item} is not held.", nameof(item));
+            var next = Copy();
+            next.items = items.Where(held => held != item).ToArray();
+            return next;
         }
 
+        /// <summary>"Other three": pays <see cref="RerollPrice"/> and shows three items that do not lie there now.</summary>
         public Run Reroll()
         {
             Need(RunPhase.Shop);
-            return this;
+            if (!CanReroll) throw new InvalidOperationException("Other three cannot be bought.");
+            var next = Copy();
+            next.Coins -= RerollPrice;
+            next.rerolls++;
+            next.offers = next.Draw();
+            return next;
         }
 
-        /// <summary>On to the next opponent.</summary>
+        /// <summary>On to the next opponent. The Piggy bank pays here, and what it pays is no score.</summary>
         public Run LeaveShop()
         {
             Need(RunPhase.Shop);
             var next = Copy();
             next.Phase = RunPhase.Game;
+            next.offers = NoOffers;
+            next.rerolls = 0;
+            if (Holds(Item.PiggyBank)) next.Coins += Math.Min(Coins / CoinsForOne, MostFromPiggyBank);
             return next;
         }
 
@@ -150,6 +237,8 @@ namespace Caro5D.Play
             if (Phase != RunPhase.Game && Phase != RunPhase.Shop) throw new InvalidOperationException($"The run has ended: {Phase}.");
             var next = Copy();
             next.Phase = RunPhase.Over;
+            next.offers = NoOffers;
+            next.rerolls = 0;
             next.Game = "";
             return next;
         }
@@ -171,14 +260,54 @@ namespace Caro5D.Play
         }
 
         public string Write() => "";
-        public static Run Read(string text) => new Run();
+        public static Run Read(string text) => new Run(0, new Item[0]);
 
         void Need(RunPhase phase)
         {
             if (Phase != phase) throw new InvalidOperationException($"This needs the run to be in {phase}, and it is in {Phase}.");
         }
 
+        bool Holds(Item item) => Array.IndexOf(items, item) >= 0;
+
+        /// <summary>
+        /// The three of a shop. The seed, the stage and the number of rerolls put all items into an order, so the same run
+        /// meets the same shops, and the first three that the player does not hold are shown. The ones that lie there now
+        /// come last: after "other three" they are others while there are any.
+        /// </summary>
+        Item?[] Draw()
+        {
+            var dice = new Dice(seed, Stage, rerolls);
+            var order = AllItems.Select(_ => dice.Next()).ToArray();
+            var three = unlocked.Except(items).OrderBy(item => offers.Contains(item)).ThenBy(item => order[Array.IndexOf(AllItems, item)])
+                .Take(Places).Select(item => (Item?)item).ToList();
+            while (three.Count < Places) three.Add(null);
+            return three.ToArray();
+        }
+
         /// <summary>The run again, to change into the next one. Nothing that it points to is ever changed, only replaced.</summary>
         Run Copy() => (Run)MemberwiseClone();
+    }
+
+    /// <summary>
+    /// Chance that comes from whole numbers. It is the same on every machine and in every version of .NET, and seeds
+    /// next to each other give numbers that have nothing to do with each other. System.Random promises neither.
+    /// </summary>
+    sealed class Dice
+    {
+        ulong state;
+
+        public Dice(params int[] seeds)
+        {
+            foreach (var seed in seeds) state = Next() ^ (uint)seed;
+        }
+
+        /// <summary>The next number of SplitMix64.</summary>
+        public ulong Next()
+        {
+            var mixed = state += 0x9E3779B97F4A7C15;
+            mixed = (mixed ^ (mixed >> 30)) * 0xBF58476D1CE4E5B9;
+            mixed = (mixed ^ (mixed >> 27)) * 0x94D049BB133111EB;
+            return mixed ^ (mixed >> 31);
+        }
     }
 }
