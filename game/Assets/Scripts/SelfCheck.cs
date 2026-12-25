@@ -131,6 +131,7 @@ namespace Caro5D.Game
             if (Has("-points")) yield return Points(app);
             if (Has("-run")) yield return PlayARun(app);
             if (Has("-help")) yield return HelpInARun(app);
+            if (Has("-boss")) yield return Boss(app);
             if (Argument("-cancel") is string cancelled) yield return CancelPreview(app, Move.Parse(cancelled));
 
             // For pictures: a puzzle at its start, or the list of them.
@@ -152,7 +153,7 @@ namespace Caro5D.Game
                 app.Session.ChooseCard(move.Card);
                 if (app.Session.Pending == null || app.Session.Message != "") Debug.LogError($"cannot preview {preview}: {app.Session.Message}");
             }
-            if (Argument("-puzzle") != null || Has("-puzzle-list") || Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds") || Has("-win-drawn") || Has("-puzzles") || Has("-points") || Has("-run") || Has("-help"))
+            if (Argument("-puzzle") != null || Has("-puzzle-list") || Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds") || Has("-win-drawn") || Has("-puzzles") || Has("-points") || Has("-run") || Has("-help") || Has("-boss"))
             {
                 app.View.Finish();
                 if (Argument("-shot") is string picture) yield return Shoot(picture);
@@ -1088,6 +1089,62 @@ namespace Caro5D.Game
             yield return Lose();
             if (app.Session.State.WinningLine?.Side != Side.O || IsShown(root.Q("eraser")) || !IsShown(root.Q("end-run")))
                 Debug.LogError($"lost a second time: eraser {IsShown(root.Q("eraser"))}, end-run {IsShown(root.Q("end-run"))}");
+        }
+
+        /// <summary>
+        /// The boss in the middle of a run: the computer moves first and the player is O. The coins, the things, the pops and
+        /// the win are all on the side of O, and a hand with two cards of a kind says how many are left.
+        /// </summary>
+        IEnumerator Boss(App app)
+        {
+            var root = app.Rig.Surface.panel.visualTree;
+            string Caption(string name) => root.Q(name) is VisualElement element && IsShown(element) ? element.Q<Label>().text : "(none)";
+            string CardOf(string name) => root.Q(name)?.Q<Label>(className: "caption")?.text ?? "(none)";
+            IEnumerator Stone(Move move)
+            {
+                yield return Play(app, move);
+                yield return WaitUntil(() => !app.IsBusy && (!app.Session.IsComputersTurn || app.Session.State.Result != GameResult.InProgress), "the computer");
+                yield return null;
+                yield return null;
+            }
+            Move On(int timeline, int x, Card card = Card.None) => new Move(timeline, app.Session.State.Timelines.Single(t => t.Id == timeline).Latest.Number, new Cell(x, 0), card);
+
+            // Three opponents are beaten, and the Tape was bought on the way.
+            var run = Caro5D.Play.Run.Start(1, new[] { Item.Tape, Item.Battery, Item.Compass }).AfterGame(GameResult.XWins, 1000);
+            run = run.Buy(run.Offers.ToList().IndexOf(Item.Tape)).LeaveShop().AfterGame(GameResult.XWins, 0).LeaveShop().AfterGame(GameResult.XWins, 0).LeaveShop();
+            app.Think = (seed, level, state) => FarAway(state);
+            app.ContinueWith(run);
+            yield return WaitUntil(() => !app.IsBusy && !app.Session.IsComputersTurn, "the first stones of the computer");
+            var state = app.Session.State;
+            if (run.Player != Side.O || app.Session.Computer != Side.X || state.History.Count == 0 || state.ToMove != Side.O)
+            {
+                Debug.LogError($"against the boss the player is {run.Player}, the computer plays {app.Session.Computer}, and {state.ToMove} is to move after {state.History.Count} stones");
+                yield break;
+            }
+            if (Caption("score-O") != Texts.Coins(run.Coins) || IsShown(root.Q("score-X")) || !IsShown(root.Q("item-Tape")) || root.Q("items-O").Q("item-Tape") == null)
+                Debug.LogError($"the label of O says \"{Caption("score-O")}\"");
+            if (!Caption("opponent-X").Contains(Texts.OpponentOf(run)) || !Caption("opponent-X").Contains(Texts.About(run.Opponent!)) || IsShown(root.Q("opponent-O")))
+                Debug.LogError($"the label of the computer says \"{Caption("opponent-X")}\"");
+            if (!root.Q("pops").ClassListContains("right")) Debug.LogError("the pops are not on the side of O");
+
+            // Two Expand cards: the label counts them down.
+            if (CardOf("expand-O") != $"{Texts.Expand} ×2" || CardOf("expand-X") != Texts.Expand || CardOf("rotate-O") != Texts.Rotate)
+                Debug.LogError($"the cards say \"{CardOf("expand-O")}\", \"{CardOf("rotate-O")}\", and for the computer \"{CardOf("expand-X")}\"");
+            yield return Stone(On(0, -1, Card.Expand));
+            if (CardOf("expand-O") != $"{Texts.Expand} ×1" || app.Session.State.ExpandCards(Side.O) != 1) Debug.LogError($"after one Expand card the label says \"{CardOf("expand-O")}\"");
+
+            // The row over two timelines, as O.
+            var coins = run.Coins;
+            foreach (var (timeline, x) in new[] { (1, 2), (0, 0), (1, 3), (0, 1) }) yield return Stone(On(timeline, x));
+            yield return WaitUntil(() => app.IsResultShown, "the row that won");
+            yield return null;
+            yield return null;
+            run = app.Run!;
+            if (app.Session.State.WinningLine?.Side != Side.O || run.Phase != RunPhase.Shop || run.Stage != 4 || app.Points == 0 || run.Coins != coins + app.Points)
+                Debug.LogError($"after the win as O: {app.Session.State.WinningLine?.Side} won, the run is in {run.Phase} at {run.Stage} with {run.Coins} coins; the game was worth {app.Points}");
+            if (!IsShown(root.Q("to-shop")) || IsShown(root.Q("end-run")) || Caption("score-O") != Texts.Coins(run.Coins) || root.Q("pops").Query<Label>().ToList().Count == 0)
+                Debug.LogError($"after the win as O the strip and the label are wrong: \"{Caption("score-O")}\"");
+            if (root.Q<Label>("score")?.text != Texts.Earned(app.Points)) Debug.LogError($"the strip says \"{root.Q<Label>("score")?.text}\" about the coins");
         }
 
         static IEnumerable<Move> Ordinary(GameState state) =>

@@ -142,12 +142,14 @@ namespace Caro5D.Game
 
                 var card = isMoving ? session.Pending?.Move.Card ?? session.Wants : Card.None;
                 var mayTake = isMoving && !session.IsComputersTurn;
-                Refresh(expand, setup.ExpandCards, mayTake, state.ExpandCards(side), card == Card.Expand);
-                Refresh(rotate, setup.RotateCards, mayTake, state.RotateCards(side), card.IsRotation());
+                Refresh(expand, Texts.Expand, setup.ExpandCards, mayTake, state.ExpandCards(side), card == Card.Expand);
+                Refresh(rotate, Texts.Rotate, setup.RotateCards, mayTake, state.RotateCards(side), card.IsRotation());
             }
 
-            static void Refresh(Button button, int atStart, bool mayTake, int left, bool isTaken)
+            static void Refresh(Button button, string name, int atStart, bool mayTake, int left, bool isTaken)
             {
+                // A hand that began with more than one card of a kind says how many are left.
+                button.Q<Label>(className: "caption").text = atStart > 1 ? $"{name} ×{left}" : name;
                 Show(button, atStart > 0);
                 button.SetEnabled(mayTake && left > 0);
                 button.EnableInClassList("used", left == 0);
