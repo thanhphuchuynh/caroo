@@ -48,6 +48,30 @@ namespace Caro5D.Rules.Tests
         const string TookIt = FourRows + ", 0 3 -2 3, 1 3 0 3, 1 4 1 3 expand, 0 4 -2 0";
 
         /// <summary>
+        /// Two timelines. X makes two rows in its second turn, and O does not stop them. X passes up the win in turn 3, and
+        /// then O stops both. In turn 4 and in turn 5 X makes two new rows. O stops the first two and not the last two, and X
+        /// wins in turn 6, three turns after the one that passed up the win. X plays no card.
+        /// </summary>
+        const string StoppedThenWon =
+            "0 0 -1 -3, 1 0 1 -3, 0 1 -3 -2, 1 1 -2 -2, 0 2 -1 1, 1 2 2 -3, 0 3 2 -2, 1 3 3 -2, " +
+            "0 4 -2 3, 1 4 1 1, 0 5 0 -3, 1 5 -2 2, 0 6 -1 3, 1 6 2 1, 1 7 0 1, 0 7 -2 0, " +
+            "0 8 3 0, 1 8 1 3, 0 9 2 2, 1 9 3 2, 0 10 0 3, 1 10 2 3";
+
+        /// <summary>
+        /// Two timelines. X made four in a row with both ends free on timeline 0 in its fourth turn, O closed one end, and X
+        /// moves: a stone on (-3, 0) wins.
+        /// </summary>
+        const string OneStoneFromWinning =
+            "0 0 -2 0, 1 0 1 -2, 0 1 -3 -3, 1 1 -3 -3, 0 2 -1 0, 1 2 1 2, 0 3 3 -3, 1 3 3 -3, " +
+            "0 4 0 0, 1 4 -2 1, 0 5 -3 3, 1 5 -3 3, 0 6 1 0, 1 6 -2 -1, 0 7 2 0, 1 7 3 3";
+
+        /// <summary>
+        /// From there X does not win. O closes the other end, but going back to board 8 would still finish the row. X keeps
+        /// that in hand for two turns, makes two new rows in each of them, which O stops, and then goes back and wins.
+        /// </summary>
+        const string KeptInHand = "0 8 -1 -2, 1 8 3 1, 0 9 -3 0, 1 9 0 0, 0 10 -1 2, 1 10 2 -2, 0 11 0 -2, 1 11 -3 0, 0 12 3 3, 1 12 2 2, 0 13 0 2, 1 13 3 0, 0 8 -3 0";
+
+        /// <summary>
         /// Two timelines, eight turns. In every second turn X gets its third stone on a line of cells where O has none: one on
         /// timeline 0 and two on timeline 1. That makes two rows that X can finish next turn, and O puts one stone on both.
         /// Nobody ever has a win at hand.
@@ -313,7 +337,7 @@ namespace Caro5D.Rules.Tests
         public void ATurnThatPassesUpAWin_PaysNothing()
         {
             var start = TwoTimelines(PassedUp, 8);
-            Assert.That(Threats.WinningMove(start, allowJumps: false), Is.Not.Null, "X can win with an ordinary stone");
+            Assert.That(Threats.WinningMove(start), Is.Not.Null, "X can win with an ordinary stone");
             Assert.That(NearWins.Of(start, Side.O), Has.Count.EqualTo(1));
 
             var end = TwoTimelines(PassedUp, 10);
@@ -321,68 +345,117 @@ namespace Caro5D.Rules.Tests
             Assert.That(Paid(end, Side.X), Is.EqualTo(new[] { "2: +10 Threat", "2: +10 Threat" }));
 
             Assert.That(Paid(TwoTimelines(PassedUp), Side.X),
-                Is.EqualTo(new[] { "2: +10 Threat", "2: +10 Threat", "4: +250 WinAcross", "4: +80 FastWin" }), "the win a turn later is paid as usual");
-        }
-
-        /// <summary>
-        /// In its fifth turn X leaves its four in a row as it is. The search calls that a double threat again, because X can
-        /// finish the row where it is and by going back. Then O closes the row, and X goes back to win.
-        /// </summary>
-        [Test]
-        public void ADoubleThreatThatIsOnlyKept_PaysNothing() =>
-            Assert.That(Paid(OneTimeline(TestGame.Missed + ", 0 8 3 0"), Side.X),
-                Is.EqualTo(new[] { "4: +10 Threat", "4: +10 Threat", "4: +50 DoubleThreat", "6: +30 BackInTime", "6: +100 Win", "6: +60 FastWin" }));
-
-        /// <summary>
-        /// O has closed the row that X did not finish. Going back to board 8 would still win, but no ordinary stone does, so
-        /// the sixth turn of X is a turn like any other.
-        /// </summary>
-        [Test]
-        public void AWinThatOnlyGoingBackWouldBring_IsNotAWinAtHand()
-        {
-            var start = OneTimeline(TestGame.Missed);
-            Assert.That((Threats.WinningMove(start, allowJumps: false), Threats.WinningMove(start)?.ToString()), Is.EqualTo(((Move?)null, "0 8 3 0")));
-            Assert.That(Paid(TestGame.Play(start, "0 10 -3 3 expand"), Side.X),
-                Is.EqualTo(new[] { "4: +10 Threat", "4: +10 Threat", "4: +50 DoubleThreat", "6: +20 Card" }));
+                Is.EqualTo(new[] { "2: +10 Threat", "2: +10 Threat", "4: +250 WinAcross", "4: +80 FastWin" }), "the win a turn later is still paid");
         }
 
         [Test]
         public void ATurnThatTakesTheWinAtHand_IsPaidInFull()
         {
-            Assert.That(Threats.WinningMove(TwoTimelines(TookIt, 8), allowJumps: false), Is.Not.Null);
+            Assert.That(Threats.WinningMove(TwoTimelines(TookIt, 8)), Is.Not.Null);
             Assert.That(Paid(TwoTimelines(TookIt), Side.X),
                 Is.EqualTo(new[] { "2: +10 Threat", "2: +10 Threat", "3: +5 Block", "3: +20 Card", "3: +250 WinAcross", "3: +90 FastWin" }));
         }
 
-        /// <summary>
-        /// After the turn that passed up the win O goes back, so the rows of X wait, and X has no win at hand in its fourth
-        /// turn. When that turn ends, all five rows are there again: two from turn 2 that were over the limit, and the one from
-        /// turn 3. Without the win that X passed up, none of them would be there to pay.
-        /// </summary>
         [Test]
-        public void TheRowsOfATurnThatPassedUpAWin_AreNeverPaid()
+        public void AfterAWinWasPassedUp_TheGamePaysNothingButTheWin()
         {
-            const string moves = FourRows + ", 0 3 -2 3, 1 3 0 3, 0 4 -1 3, 1 4 1 1, 0 3 3 -3, -1 4 0 -3";
-            Assert.That(Threats.WinningMove(TwoTimelines(moves, 11), allowJumps: false), Is.Null, "the fourth turn begins without a win at hand");
-            Assert.That(NearWins.Of(TwoTimelines(moves), Side.X), Has.Count.EqualTo(5));
-            Assert.That(Paid(TwoTimelines(moves), Side.X), Is.EqualTo(new[] { "2: +10 Threat", "2: +10 Threat" }));
+            Assert.That(Threats.WinningMove(TwoTimelines(StoppedThenWon, 8)), Is.Not.Null, "the third turn begins with a win at hand");
+            Assert.That(NearWins.Of(TwoTimelines(StoppedThenWon, 12), Side.X), Is.Empty, "O has stopped the rows that X did not finish");
+            Assert.That((NearWins.Of(TwoTimelines(StoppedThenWon, 14), Side.X).Count, NearWins.Of(TwoTimelines(StoppedThenWon, 18), Side.X).Count),
+                Is.EqualTo((2, 2)), "two new rows in turn 4, and two more in turn 5");
+
+            Assert.That(Paid(TwoTimelines(StoppedThenWon, 18), Side.X), Is.EqualTo(new[] { "2: +10 Threat", "2: +10 Threat" }));
+            Assert.That(Paid(TwoTimelines(StoppedThenWon), Side.X),
+                Is.EqualTo(new[] { "2: +10 Threat", "2: +10 Threat", "6: +250 WinAcross", "6: +60 FastWin" }));
+            Assert.That(Paid(TwoTimelines(StoppedThenWon), Side.X, Item.CleanSheet),
+                Is.EqualTo(new[] { "2: +10 Threat", "2: +10 Threat", "6: +250 WinAcross", "6: +60 FastWin", "6: +60 CleanSheet" }));
         }
 
         /// <summary>
-        /// X passes up the win by going far back. Its rows wait when that turn ends, and are within reach again a turn later.
-        /// What else that later turn pays is not asked here.
+        /// X did not finish its four in turn 5, and O closed it. Going back to board 8 would still win, in turn 6 and in turn 7.
+        /// X does not go: it plays a card, and a turn later it puts a stone on a row of O.
         /// </summary>
         [Test]
-        public void TheRowsThatWaitAfterATurnThatPassedUpAWin_AreNeverPaidEither()
+        public void AWinByGoingBackThatIsPassedUp_PaysNothing_AndNeitherDoesTheTurnAfter()
         {
-            const string moves = FourRows + ", 0 3 -2 3, 1 3 0 3, 0 0 3 3, 2 1 -3 -3, 2 2 3 -3";
-            var passed = TwoTimelines(moves, 9);
-            Assert.That((NearWins.Of(passed, Side.X).Count, NearWins.Waiting(passed, Side.X).Count), Is.EqualTo((0, 4)));
-            Assert.That(Paid(passed, Side.X), Is.EqualTo(new[] { "2: +10 Threat", "2: +10 Threat" }), "going back instead of winning is not paid either");
+            const string moves = TestGame.Missed + ", 0 10 -3 3 expand, 0 11 -3 0, 0 12 -3 1";
+            foreach (var start in new[] { OneTimeline(moves, 10), OneTimeline(moves, 12) })
+                Assert.That((Threats.WinningMove(start, allowJumps: false), Threats.WinningMove(start)?.ToString()), Is.EqualTo(((Move?)null, "0 8 3 0")));
+            Assert.That((NearWins.Of(OneTimeline(moves, 12), Side.O).Count, NearWins.Of(OneTimeline(moves), Side.O).Count), Is.EqualTo((2, 1)), "the stone stops a row");
 
-            Assert.That(Threats.WinningMove(TwoTimelines(moves, 10), allowJumps: false), Is.Null, "the fourth turn begins without a win at hand");
-            Assert.That(NearWins.Of(TwoTimelines(moves), Side.X), Has.Count.EqualTo(4));
-            Assert.That(Paid(TwoTimelines(moves), Side.X).Where(p => p.EndsWith(" Threat")), Is.EqualTo(new[] { "2: +10 Threat", "2: +10 Threat" }));
+            Assert.That(Paid(OneTimeline(moves), Side.X), Is.EqualTo(new[] { "4: +10 Threat", "4: +10 Threat", "4: +50 DoubleThreat" }));
+        }
+
+        /// <summary>
+        /// What X is paid in all when it wins at once from the position, and when it passes up the win and wins later. Not
+        /// finishing must never be worth more.
+        /// </summary>
+        static (int AtOnce, int Later) Totals(GameState position, string atOnce, string later, params Item[] items)
+        {
+            int Total(string moves)
+            {
+                var game = TestGame.Play(position, moves.Split(','));
+                Assert.That(game.WinningLine?.Side, Is.EqualTo(Side.X), moves);
+                return Scoring.Total(Scoring.Of(game, Side.X, items));
+            }
+
+            Assert.That(Threats.WinningMove(position), Is.Not.Null, "X can win in this turn");
+            var totals = (AtOnce: Total(atOnce), Later: Total(later));
+            Assert.That(totals.Later, Is.LessThanOrEqualTo(totals.AtOnce), "not finishing is worth more");
+            return totals;
+        }
+
+        /// <summary>The row that X did not finish can still be finished by going back, and every turn that ends with another row would be a double threat.</summary>
+        [Test]
+        public void KeepingAWinByGoingBackInHand_IsNotWorthMoreThanWinningAtOnce()
+        {
+            var position = TwoTimelines(OneStoneFromWinning);
+            Assert.That(Totals(position, "0 8 -3 0", KeptInHand), Is.EqualTo((240, 210)));
+            Assert.That(Totals(position, "0 8 -3 0", KeptInHand, Item.RedPen), Is.EqualTo((290, 260)));
+            Assert.That(Paid(TestGame.Play(position, KeptInHand.Split(',')), Side.X),
+                Is.EqualTo(new[] { "4: +10 Threat", "4: +10 Threat", "4: +50 DoubleThreat", "8: +100 Win", "8: +40 FastWin" }));
+        }
+
+        /// <summary>
+        /// X goes two turns back instead of winning. When the new timeline has nearly caught up, its rows are within reach again
+        /// on boards that O cannot play first, which the search calls a double threat.
+        /// </summary>
+        [Test]
+        public void PassingUpAWinByGoingFarBack_IsNotWorthMoreThanWinningAtOnce()
+        {
+            var position = TwoTimelines(PassedUp, 8);
+            const string later = "0 0 3 3, 2 1 -3 -3, 2 2 3 -3, 2 3 -2 -2, 0 4 -2 0";
+            Assert.That(Totals(position, "0 4 -2 0", later), Is.EqualTo((360, 340)));
+            Assert.That(Totals(position, "0 4 -2 0", later, Item.RedPen, Item.TimeCard), Is.EqualTo((360, 340)));
+            Assert.That(Paid(TestGame.Play(position, later.Split(',')), Side.X),
+                Is.EqualTo(new[] { "2: +10 Threat", "2: +10 Threat", "5: +250 WinAcross", "5: +70 FastWin" }));
+        }
+
+        /// <summary>X leaves its four in a row as it is, O closes it, and X goes back to board 8 to finish it there.</summary>
+        [Test]
+        public void GoingBackForAWinThatWasPassedUp_IsNotWorthMoreThanWinningAtOnce()
+        {
+            var position = OneTimeline(TestGame.Missed, 8);
+            const string later = "0 8 0 3, 0 9 3 0, 0 8 3 0";
+            Assert.That(Totals(position, "0 8 3 0", later), Is.EqualTo((240, 230)));
+            Assert.That(Totals(position, "0 8 3 0", later, Item.TimeCard), Is.EqualTo((240, 230)));
+            Assert.That(Paid(TestGame.Play(position, later.Split(',')), Side.X),
+                Is.EqualTo(new[] { "4: +10 Threat", "4: +10 Threat", "4: +50 DoubleThreat", "6: +100 Win", "6: +60 FastWin" }));
+        }
+
+        [Test]
+        public void AfterTheTurnThatPassedUpAWinIsTakenBack_TheGamePaysAsUsualAgain()
+        {
+            var game = Positions(TwoTimelines(OneStoneFromWinning), KeptInHand);
+            var before = new[] { "4: +10 Threat", "4: +10 Threat", "4: +50 DoubleThreat" };
+            var scorer = new Scorer(Side.X);
+
+            Assert.That(Lines(scorer.Look(game[13])), Is.EqualTo(before.Concat(new[] { "8: +100 Win", "8: +40 FastWin" })), "the whole game");
+            Assert.That(Lines(scorer.Look(game[6])), Is.EqualTo(before), "back in the turns that pay nothing");
+            Assert.That(Lines(scorer.Look(game[0])), Is.EqualTo(before), "back to before the turn that passed up the win");
+            Assert.That(Lines(scorer.Look(TestGame.Play(game[0], "0 8 -3 0 expand"))),
+                Is.EqualTo(before.Concat(new[] { "5: +20 Card", "5: +100 Win", "5: +70 FastWin" })), "this time X takes the win, and its card is paid");
+            Assert.That(Scoring.Total(scorer.Look(game[13])), Is.EqualTo(210), "and the other line again");
         }
 
         [Test]

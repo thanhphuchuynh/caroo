@@ -82,9 +82,10 @@ namespace Caro5D.Play
 
         /// <summary>
         /// The turns of the player that have ended, in the game that was shown last: the game at the end of each, what it paid,
-        /// and the rows that count as paid since then. A row is paid as a threat once in a game.
+        /// the rows that it paid as threats, and whether the player had passed up a win by then.
         /// </summary>
-        readonly List<(GameState End, List<Payment> Payments, List<string> Rows)> turns = new List<(GameState, List<Payment>, List<string>)>();
+        readonly List<(GameState End, List<Payment> Payments, List<string> Rows, bool Stalled)> turns =
+            new List<(GameState, List<Payment>, List<string>, bool)>();
 
         GameSetup? setup;
 
@@ -144,7 +145,7 @@ namespace Caro5D.Play
         /// <param name="start">The game when the turn began.</param>
         /// <param name="end">The game when it ended: the other side is to move, or the game is over.</param>
         /// <param name="stones">Where the stones of the turn lie at its end.</param>
-        (GameState, List<Payment>, List<string>) Pay(GameState start, GameState end, List<Spot> stones)
+        (GameState, List<Payment>, List<string>, bool) Pay(GameState start, GameState end, List<Spot> stones)
         {
             Worked++;
             var number = turns.Count + 1;
@@ -153,33 +154,36 @@ namespace Caro5D.Play
             void Add(PointKind kind, int points) => payments.Add(new Payment(kind, points, number));
             int Left(PointKind kind, int most) => most - turns.Sum(t => t.Payments.Count(p => p.Kind == kind));
 
-            // Nobody may earn more by not finishing. A turn that began with a win at hand and did not take it pays nothing,
-            // and every row that is there when it ends, within reach or waiting, counts as paid.
-            if (end.WinningLine == null && Threats.WinningMove(start, allowJumps: false) != null)
-                return (end, payments, NearWins.Of(end, player).Concat(NearWins.Waiting(end, player)).Select(Name).ToList());
-
-            var stopped = NearWins.Of(start, player.Opponent()).Count(row => stones.Any(stone => Stops(stone, row)));
-            var blocks = Math.Min(stopped, Math.Min(Scoring.BlocksPerTurn, Left(PointKind.Block, Scoring.MostBlocks)));
-            for (var i = 0; i < blocks; i++) Add(PointKind.Block, Scoring.Block);
-
-            // Only the player moved, so every new timeline is one that it made, and every card that is gone is one that it played.
-            for (var i = start.Timelines.Count; i < end.Timelines.Count; i++)
-                Add(PointKind.BackInTime, Scoring.BackInTime + (Has(Item.TimeCard) ? Scoring.TimeCardMore : 0));
-            for (var i = Cards(end); i < Cards(start); i++) Add(PointKind.Card, Scoring.Card);
-
-            // Nothing is near when the game is over.
-            var threats = Math.Min(Scoring.ThreatsPerTurn, Left(PointKind.Threat, Scoring.MostThreats));
-            foreach (var row in NearWins.Of(end, player))
+            // Nobody may earn more by not finishing. A turn passes up a win when a stone would have won at its start, an
+            // ordinary one or one that goes back, and the game goes on after it. From that turn on the game pays nothing
+            // but the win.
+            var stalled = (turns.Count > 0 && turns[turns.Count - 1].Stalled)
+                || (end.WinningLine == null && Threats.WinningMove(start, allowJumps: true) != null);
+            if (!stalled)
             {
-                if (rows.Count == threats) break;
-                var name = Name(row);
-                if (rows.Contains(name) || turns.Any(t => t.Rows.Contains(name))) continue;
-                rows.Add(name);
-                Add(PointKind.Threat, Scoring.Threat * (IsAcross(row) && Has(Item.Highlighter) ? Scoring.HighlighterTimes : 1));
-            }
+                var stopped = NearWins.Of(start, player.Opponent()).Count(row => stones.Any(stone => Stops(stone, row)));
+                var blocks = Math.Min(stopped, Math.Min(Scoring.BlocksPerTurn, Left(PointKind.Block, Scoring.MostBlocks)));
+                for (var i = 0; i < blocks; i++) Add(PointKind.Block, Scoring.Block);
 
-            if (end.ToMove != null && new StrikeSearch(Scoring.DoubleThreatBudget).Hold(end, player, 1) == Verdict.Win)
-                Add(PointKind.DoubleThreat, Has(Item.RedPen) ? Scoring.RedPenDoubleThreat : Scoring.DoubleThreat);
+                // Only the player moved, so every new timeline is one that it made, and every card that is gone is one that it played.
+                for (var i = start.Timelines.Count; i < end.Timelines.Count; i++)
+                    Add(PointKind.BackInTime, Scoring.BackInTime + (Has(Item.TimeCard) ? Scoring.TimeCardMore : 0));
+                for (var i = Cards(end); i < Cards(start); i++) Add(PointKind.Card, Scoring.Card);
+
+                // Nothing is near when the game is over.
+                var threats = Math.Min(Scoring.ThreatsPerTurn, Left(PointKind.Threat, Scoring.MostThreats));
+                foreach (var row in NearWins.Of(end, player))
+                {
+                    if (rows.Count == threats) break;
+                    var name = Name(row);
+                    if (rows.Contains(name) || turns.Any(t => t.Rows.Contains(name))) continue;
+                    rows.Add(name);
+                    Add(PointKind.Threat, Scoring.Threat * (IsAcross(row) && Has(Item.Highlighter) ? Scoring.HighlighterTimes : 1));
+                }
+
+                if (end.ToMove != null && new StrikeSearch(Scoring.DoubleThreatBudget).Hold(end, player, 1) == Verdict.Win)
+                    Add(PointKind.DoubleThreat, Has(Item.RedPen) ? Scoring.RedPenDoubleThreat : Scoring.DoubleThreat);
+            }
 
             // A turn of the player cannot end with a row of the other side.
             if (end.WinningLine is Line won)
@@ -190,7 +194,7 @@ namespace Caro5D.Play
                     Add(PointKind.FastWin, (Scoring.FastTurns - number) * Scoring.FastWin * (Has(Item.Stopwatch) ? Scoring.StopwatchTimes : 1));
                 if (Has(Item.CleanSheet) && Cards(end) == Cards(GameState.Start(end.Setup))) Add(PointKind.CleanSheet, Scoring.CleanSheet);
             }
-            return (end, payments, rows);
+            return (end, payments, rows, stalled);
         }
 
         bool Has(Item item) => items.Contains(item);
