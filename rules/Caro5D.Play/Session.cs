@@ -103,7 +103,7 @@ namespace Caro5D.Play
 
         /// <summary>
         /// The Eraser: back to the start of the player's last turn that the computer has answered. The answer is gone with it,
-        /// and so are the stones of a turn that was begun since.
+        /// and so are the stones of a turn that was begun since. That is what the item is for, so it makes no practice game.
         /// </summary>
         public void Erase()
         {
