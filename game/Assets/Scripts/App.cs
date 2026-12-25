@@ -183,6 +183,7 @@ namespace Caro5D.Game
         /// <summary>From the start screen: goes on with the run where it was, or begins a new one.</summary>
         public void StartRun()
         {
+            Remember(PlayedKey, 1);
             if (!HasRun)
             {
                 // In a check the same run has to come out every time.
