@@ -51,18 +51,28 @@ namespace Caro5D.Play
 
         /// <summary>
         /// The games before each stone that can be taken back, the latest on top. Between two people those are the stones that the
-        /// last side has played since the other one, and against the computer all stones of the player.
+        /// last side has played since the other one, and against the computer all stones of the player. In a run only those
+        /// that the computer has not answered.
         /// </summary>
         readonly Stack<GameState> taken = new Stack<GameState>();
 
-        public Session(GameState start, Side? computer = null) => (State, Computer) = (start, computer);
+        readonly IReadOnlyCollection<Item>? items;
+
+        /// <param name="items">What the player holds in a game of a run, or null outside a run.</param>
+        public Session(GameState start, Side? computer = null, IReadOnlyCollection<Item>? items = null) =>
+            (State, Computer, this.items) = (start, computer, items);
+
+        /// <summary>
+        /// True for a game of a run. There a stone comes back only inside the turn that goes on, or no game could be lost.
+        /// </summary>
+        public bool IsRun => items != null;
 
         /// <summary>
         /// A side can take its stones back until the opponent plays. Often a turn is only one stone, so waiting for the end of
         /// the turn would not help against a wrong click. The computer does not mind: there the player can go back as far as
-        /// wanted, also after the end, to try something else.
+        /// wanted, also after the end, to try something else. In a run it is as between two people.
         /// </summary>
-        public bool CanUndo => Pending == null && taken.Count > 0 && (Computer != null || State.Result == GameResult.InProgress);
+        public bool CanUndo => Pending == null && taken.Count > 0 && ((Computer != null && !IsRun) || State.Result == GameResult.InProgress);
 
         public void Undo()
         {
@@ -184,6 +194,7 @@ namespace Caro5D.Play
         {
             Message = NotALine.At(after, new Step(State, after).Stone) is NotALine line ? Texts.Of(line) : "";
             if (Computer == null && taken.Count > 0 && taken.Peek().ToMove != State.ToMove) taken.Clear();
+            if (IsRun && IsComputersTurn) taken.Clear();
             if (!IsComputersTurn) taken.Push(State);
             State = after;
             Pending = null;
