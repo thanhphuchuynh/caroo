@@ -283,6 +283,16 @@ namespace Caro5D.Play
         public static string TwoPlayers => Say("Two players", "2 người");
         public static string AgainstComputer(Side player) => Say($"Computer, I play {player}", $"Đấu máy, tôi cầm {player}");
 
+        public static string PlayAgain => Say("Play again", "Chơi lại");
+        public static string PlayFirstGame => Say("Play the first game", "Chơi ván đầu");
+        public static string Practice => Say("Practice game, not counted", "Ván tập, không tính");
+        public static string Try(Level level) => Say($"Try {NameOf(level)}", $"Thử mức {NameOf(level)}");
+
+        /// <summary>What the player has won and lost against this level.</summary>
+        public static string Of(Level level, Tally tally) => Say(
+            $"{NameOf(level)} · won {tally.Wins}, lost {tally.Losses} · streak {tally.Streak}",
+            $"{NameOf(level)} · thắng {tally.Wins}, thua {tally.Losses} · chuỗi thắng {tally.Streak}");
+
         public static string NameOf(Level level) =>
             level == Level.Easy ? Say("Easy", "Dễ") : level == Level.Normal ? Say("Normal", "Thường") : Say("Hard", "Khó");
 

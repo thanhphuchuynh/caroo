@@ -158,6 +158,13 @@ namespace Caro5D.Rules.Tests
             Assert.That(Texts.Of(NotALineTests.AtLastStone(NotALineTests.Play(moves))!), Is.EqualTo(text));
 
         [Test]
+        public void AfterAGame() =>
+            Assert.That(new[] { Texts.PlayAgain, Texts.PlayFirstGame, Texts.Practice, Texts.Try(Level.Normal), Texts.Of(Level.Normal, new Tally(12, 7, 3, 5)) }, Is.EqualTo(new[]
+            {
+                "Play again", "Play the first game", "Practice game, not counted", "Try Normal", "Normal · won 12, lost 7 · streak 3",
+            }));
+
+        [Test]
         public void EveryLevel_HasAName() =>
             Assert.That(Enum.GetValues(typeof(Level)).Cast<Level>().Select(Texts.NameOf), Is.EqualTo(new[] { "Easy", "Normal", "Hard" }));
     }

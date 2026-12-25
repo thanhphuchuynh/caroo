@@ -103,6 +103,35 @@ namespace Caro5D.Rules.Tests
             Assert.That(session.State, Is.SameAs(before));
         }
 
+        /// <summary>A stone taken back before the computer answered is a slip of the hand. After the answer it is trying again.</summary>
+        [Test]
+        public void TakingBackWhatTheComputerAnswered_MakesItAPracticeGame()
+        {
+            var session = After("0 0 0 0, 0 1 1 1", Side.O);
+            Assert.That(session.Counts);
+
+            session.Click(At(0, 2, 1, 0));
+            session.Undo();
+            Assert.That((session.IsPractice, session.Counts), Is.EqualTo((false, true)), "the computer had not answered yet");
+
+            session.Click(At(0, 2, 1, 0));
+            session.PlayForComputer(Move.Parse("0 3 2 2"));
+            session.Undo();
+            Assert.That((session.IsPractice, session.Counts), Is.EqualTo((true, false)));
+        }
+
+        [Test]
+        public void OnlyGamesWithTheSameHandForBoth_Count()
+        {
+            Assert.That(new Session(TestGame.PlayWith("6,1,1", "6,1,1", "0 0 0 0"), Side.O).Counts);
+            Assert.That(new Session(TestGame.PlayWith("9,1,1", "6,1,1", "0 0 0 0"), Side.O).Counts, Is.False);
+            Assert.That(new Session(TestGame.PlayWith("6,1,1", "6,0,1", "0 0 0 0"), Side.O).Counts, Is.False);
+        }
+
+        [Test]
+        public void BetweenTwoPeople_NothingCounts() =>
+            Assert.That(new Session(GameState.Start(GameSetup.Default)).Counts, Is.False);
+
         [Test]
         public void WhatTheComputerDidBesidesAStone_IsSaid()
         {

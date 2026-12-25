@@ -120,6 +120,7 @@ namespace Caro5D.Game
             if (Has("-near-wins")) yield return NearWinsInTheStrip(app);
             if (Has("-signs")) yield return SignsWhileMoving(app);
             if (Has("-broken-computer")) yield return BrokenComputer(app);
+            if (Has("-tally")) yield return Tally(app);
             if (Argument("-cancel") is string cancelled) yield return CancelPreview(app, Move.Parse(cancelled));
 
             if (Has("-plain")) app.ToggleNearWins();
@@ -133,7 +134,7 @@ namespace Caro5D.Game
                 app.Session.ChooseCard(move.Card);
                 if (app.Session.Pending == null || app.Session.Message != "") Debug.LogError($"cannot preview {preview}: {app.Session.Message}");
             }
-            if (Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null)
+            if (Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally"))
             {
                 app.View.Finish();
                 if (Argument("-shot") is string picture) yield return Shoot(picture);
@@ -419,6 +420,100 @@ namespace Caro5D.Game
             }
             while (app.IsBusy) yield return null;
             if (limit == 20 && (app.Session.State.WinningLine?.IsCross != true || !app.View.IsLit)) Debug.LogError("the lesson does not end on the light table");
+            if (limit != 20) yield break;
+
+            // From the lesson straight into the first game, against the easy computer.
+            var next = app.Rig.Surface.panel.visualTree.Q("play-again")?.Q<Label>().text;
+            if (next != Texts.PlayFirstGame) Debug.LogError($"after the lesson the button says \"{next}\"");
+            yield return Click(app, "play-again");
+            yield return WaitUntil(() => !app.IsBusy, "the first game to begin");
+            var first = app.Session.State;
+            if (first.History.Count != 0 || first.Setup.Timelines != 2 || first.Setup.X.ExpandCards + first.Setup.X.RotateCards != 0 || app.Session.Computer != Side.O || app.Level != Level.Easy)
+                Debug.LogError($"after the lesson: {first.History.Count} moves, {first.Setup.Timelines} timelines, the computer plays {app.Session.Computer} at {app.Level}");
+        }
+
+        /// <summary>Waits for something that should come by itself, but not forever.</summary>
+        static IEnumerator WaitUntil(Func<bool> isThere, string what)
+        {
+            var until = Time.realtimeSinceStartup + 5;
+            while (!isThere() && Time.realtimeSinceStartup < until) yield return null;
+            if (!isThere()) Debug.LogError($"waited in vain for {what}");
+        }
+
+        /// <summary>True when neither the element nor anything around it is hidden.</summary>
+        static bool IsShown(VisualElement? element)
+        {
+            for (var inner = element; inner != null; inner = inner.parent)
+                if (inner.resolvedStyle.display == DisplayStyle.None) return false;
+            return element != null;
+        }
+
+        /// <summary>The mouse plays its side like the bot does, until the game is over.</summary>
+        IEnumerator PlayToTheEnd(App app)
+        {
+            for (var step = 0; step < 200; step++)
+            {
+                yield return WaitUntil(() => !app.IsBusy, "the computer");
+                if (app.Session.State.Result != GameResult.InProgress) yield break;
+                yield return Play(app, new Bot(step).Choose(app.Session.State));
+            }
+            Debug.LogError("the game does not come to an end");
+        }
+
+        /// <summary>
+        /// Wins against a computer that cannot play, and looks at what the strip counts and offers afterwards: the tally, the
+        /// next game at once, a practice game that counts for nothing, and a harder level after three wins in a row.
+        /// </summary>
+        IEnumerator Tally(App app)
+        {
+            app.Think = (seed, level, state) => state.LegalMoves().First();
+            var root = app.Rig.Surface.panel.visualTree;
+            yield return Click(app, "full-game");
+            yield return Click(app, "play");
+
+            void Expect(Tally wanted, string text)
+            {
+                var got = app.TallyOf(Level.Easy);
+                if ((got.Wins, got.Losses, got.Streak, got.Best) != (wanted.Wins, wanted.Losses, wanted.Streak, wanted.Best))
+                    Debug.LogError($"the tally is {got.Wins} {got.Losses} {got.Streak} {got.Best}, not {wanted.Wins} {wanted.Losses} {wanted.Streak} {wanted.Best}");
+                var shown = root.Q<Label>("tally")?.text;
+                if (shown != text || !IsShown(root.Q("tally"))) Debug.LogError($"the strip says \"{shown}\", not \"{text}\"");
+            }
+
+            IEnumerator Again(string button, Level level)
+            {
+                // As soon as the button is there, while the row that won may still be on its way to the light table.
+                yield return WaitUntil(() => IsShown(root.Q(button)), button);
+                yield return Click(app, button);
+                yield return WaitUntil(() => !app.IsBusy, "the next game");
+                var state = app.Session.State;
+                if (state.History.Count != 0 || state.Setup.Timelines != 2 || state.Setup.X.ExpandCards != 1 || app.Session.Computer != Side.O || app.Level != level
+                    || app.Hud.IsCovering || app.View.IsLit || IsShown(root.Q(button)))
+                    Debug.LogError($"after {button}: {state.History.Count} moves, {state.Setup.Timelines} timelines, the computer plays {app.Session.Computer} at {app.Level}, lit {app.View.IsLit}");
+            }
+
+            yield return PlayToTheEnd(app);
+            if (app.Session.State.Result != GameResult.XWins) Debug.LogError($"the mouse did not win: {app.Session.State.Result}");
+            Expect(new Tally(1, 0, 1, 1), Texts.Of(Level.Easy, new Tally(1, 0, 1, 1)));
+            if (IsShown(root.Q("try-next"))) Debug.LogError("a harder level is offered after one win");
+
+            yield return Again("play-again", Level.Easy);
+            yield return PlayToTheEnd(app);
+            Expect(new Tally(2, 0, 2, 2), Texts.Of(Level.Easy, new Tally(2, 0, 2, 2)));
+
+            // Taking back what the computer answered makes it a practice game, and winning that counts for nothing.
+            for (var i = 0; i < 8 && !app.Session.IsPractice; i++) yield return Click(app, "undo");
+            if (!app.Session.IsPractice) Debug.LogError("taking back did not make it a practice game");
+            yield return PlayToTheEnd(app);
+            Expect(new Tally(2, 0, 2, 2), Texts.Practice);
+
+            yield return Again("play-again", Level.Easy);
+            yield return PlayToTheEnd(app);
+            Expect(new Tally(3, 0, 3, 3), Texts.Of(Level.Easy, new Tally(3, 0, 3, 3)));
+            var offer = root.Q("try-next")?.Q<Label>().text;
+            if (!IsShown(root.Q("try-next")) || offer != Texts.Try(Level.Normal)) Debug.LogError($"after three wins in a row the offer is \"{offer}\"");
+            // A picture shows the strip with everything on it.
+            if (Argument("-shot") == null) yield return Again("try-next", Level.Normal);
         }
 
         /// <summary>A wrong stone is taken back with the button, and the right one can be played instead.</summary>

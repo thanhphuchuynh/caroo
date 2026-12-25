@@ -65,6 +65,12 @@ namespace Caro5D.Game
         /// <summary>How well the computer plays, if it does.</summary>
         public Level Level { get; private set; }
 
+        /// <summary>What the player won and lost against each level. Empty in a check, which never touches what a player has.</summary>
+        readonly Dictionary<Level, Tally> tallies = new Dictionary<Level, Tally>();
+
+        /// <summary>True once this game ended for the first time. Only that end can go into the tally.</summary>
+        bool hasEnded;
+
         /// <summary>Which pair of boards is on the light table.</summary>
         int light;
 
@@ -142,6 +148,7 @@ namespace Caro5D.Game
             View = gameObject.AddComponent<TableView>();
             View.Init(Rig, names);
             Session = new Session(check?.Game ?? GameState.Start(GameSetup.Default));
+            ReadTallies();
             around = new VisualElement { name = "around", pickingMode = PickingMode.Ignore };
             around.StretchToParentSize();
             root.Add(around);
@@ -178,6 +185,64 @@ namespace Caro5D.Game
         /// <summary>The level of the last game against the computer. Somebody new begins with the easy one.</summary>
         public static Level RememberedLevel() => Application.isBatchMode ? Level.Easy : (Level)PlayerPrefs.GetInt(LevelKey, (int)Level.Easy);
 
+        public Tally TallyOf(Level level) => tallies.TryGetValue(level, out var tally) ? tally : default;
+
+        static readonly string[] tallyKeys = { "wins", "losses", "streak", "best" };
+
+        static string TallyKey(Level level, int part) => $"tally-{level}-{tallyKeys[part]}";
+
+        void ReadTallies()
+        {
+            if (Application.isBatchMode) return;
+            foreach (Level level in Enum.GetValues(typeof(Level)))
+            {
+                int Part(int part) => PlayerPrefs.GetInt(TallyKey(level, part), 0);
+                tallies[level] = new Tally(Part(0), Part(1), Part(2), Part(3));
+            }
+        }
+
+        /// <summary>
+        /// The first time a game ends, its result goes into the tally, if it counts. Whatever the player takes back and plays
+        /// again afterwards changes nothing.
+        /// </summary>
+        void CountResult()
+        {
+            var state = Session.State;
+            if (hasEnded || state.Result == GameResult.InProgress) return;
+            hasEnded = true;
+            if (lesson != null || !Session.Counts || !(state.WinningLine is Line win)) return;
+
+            var tally = TallyOf(Level).After(win.Side != Session.Computer);
+            tallies[Level] = tally;
+            var parts = new[] { tally.Wins, tally.Losses, tally.Streak, tally.Best };
+            for (var part = 0; part < parts.Length; part++) Remember(TallyKey(Level, part), parts[part]);
+        }
+
+        /// <summary>The level to try next: after three wins in a row that counted, when there is a harder one.</summary>
+        public Level? NextLevel => lesson == null && Session.Counts && Session.State.WinningLine is Line win && win.Side != Session.Computer
+            && TallyOf(Level).Streak >= 3 && Level != Level.Hard ? Level + 1 : (Level?)null;
+
+        /// <summary>The same game once more. After the lesson: the first game, against the easy computer.</summary>
+        public void PlayAgain()
+        {
+            if (lesson == null)
+            {
+                StartGame(Session.State.Setup, Session.Computer, Level);
+                return;
+            }
+            Hud.Choose(GameSetup.First);
+            Hud.ChooseOpponent(Side.O);
+            Hud.ChooseLevel(Level.Easy);
+            StartGame(GameSetup.First, Side.O, Level.Easy);
+        }
+
+        public void TryNextLevel()
+        {
+            if (!(NextLevel is Level harder)) return;
+            Hud.ChooseLevel(harder);
+            StartGame(Session.State.Setup, Session.Computer, harder);
+        }
+
         /// <summary>From the start screen: says everything in this language, now and the next time.</summary>
         public void Speak(Language language)
         {
@@ -196,6 +261,10 @@ namespace Caro5D.Game
         /// <param name="computer">The side that the computer plays, or null for two people.</param>
         public void StartGame(GameSetup setup, Side? computer = null, Level level = Level.Normal)
         {
+            // Nothing of the game before may go on: not its light table, and no move that was still to come.
+            LightOff();
+            View.Finish();
+            (planned, thinking, hasEnded) = (null, null, false);
             Remember(PlayedKey, 1);
             if (computer != null) Remember(LevelKey, (int)level);
             Level = level;
@@ -220,6 +289,7 @@ namespace Caro5D.Game
             notice = "";
             ForgetLooks();
             var isPlayed = Session.State != state;
+            if (isPlayed) CountResult();
             MeasureNotes();
             if (isPlayed && saves?.Save(Session.State) == false) notice = Texts.NotSaved;
 
@@ -547,7 +617,18 @@ namespace Caro5D.Game
 
             // Room for the word NOW between the strip and the boards, but three boards need the height themselves.
             var now = state.PlayableTimelines.Count < 3 ? 28 : 0;
-            Rig.NoteInset = (isWon ? 168 : 74 + now + 17 * lines) + (hasNote ? 84 : 0) + (View.IsLit ? 42 : 0);
+            Rig.NoteInset = (isWon ? 168 + ResultExtra(state) : 74 + now + 17 * lines) + (hasNote ? 84 : 0) + (View.IsLit ? 42 : 0);
+        }
+
+        /// <summary>
+        /// How much higher the strip of a game that was won is than its name and one button: a line for the tally, and in a
+        /// narrow window a second line for a row over two timelines, and a second row when there are more than two buttons.
+        /// </summary>
+        float ResultExtra(GameState state)
+        {
+            var hasTally = lesson == null && Session.Computer != null && (Session.IsPractice || Session.Counts);
+            var buttons = 2 + (NextLevel != null ? 1 : 0);
+            return (hasTally ? 20 : 0) + (!Hud.IsNarrow ? 0 : (state.WinningLine!.IsCross ? 18 : 0) + (buttons > 2 ? 40 : 0));
         }
 
         void Frame(IReadOnlyCollection<(int Timeline, int Board)> boards, float rightInset, bool mayZoomIn) =>

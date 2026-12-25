@@ -122,7 +122,9 @@ namespace Caro5D.Game
         readonly HandChoice x = new HandChoice(Side.X), o = new HandChoice(Side.O);
         readonly Hand[] hands;
         readonly VisualElement game, turn, preview, start, rules, leave;
-        readonly Label status, todo, message;
+        readonly Label status, todo, message, tally, levelTally;
+        readonly VisualElement results;
+        readonly Button playAgain, tryNext;
         readonly Button chance, danger;
         readonly VisualElement signs;
         readonly VisualElement legend;
@@ -161,7 +163,13 @@ namespace Caro5D.Game
                 button.Add(Drawings.Pointer(Vector2.right, "icon"));
                 return button;
             }
-            again = Button(turn, "again", Texts.NewGame, () => ShowStart(true), "main");
+            // After the game: what it did to the tally, and the next game one click away.
+            tally = Text(turn, "", "small");
+            tally.name = "tally";
+            results = Box(turn, "results", "row");
+            playAgain = Key(Button(results, "play-again", Texts.PlayAgain, app.PlayAgain, "main"), "Enter");
+            tryNext = Button(results, "try-next", Texts.Try(Level.Normal), app.TryNextLevel);
+            again = Button(results, "again", Texts.NewGame, () => ShowStart(true));
             message = Text(middle, "", "message");
             legend = Box(middle, "legend", "row");
             legend.pickingMode = PickingMode.Ignore;
@@ -201,6 +209,8 @@ namespace Caro5D.Game
 
             levels = Box(who, "levels", "row");
             foreach (Level level in Enum.GetValues(typeof(Level))) Button(levels, $"level-{level}", Texts.NameOf(level), () => ChooseLevel(level));
+            levelTally = Text(card, "", "small");
+            levelTally.name = "level-tally";
 
             // Somebody who opens the game is mostly alone.
             ChooseOpponent(Side.O);
@@ -254,8 +264,8 @@ namespace Caro5D.Game
                 [KeyCode.T] = app.NextLook,
                 [KeyCode.H] = app.ToggleNearWins,
                 [KeyCode.L] = ShowRules,
-                [KeyCode.Return] = () => app.Act(app.Session.Confirm),
-                [KeyCode.KeypadEnter] = () => app.Act(app.Session.Confirm),
+                [KeyCode.Return] = Enter,
+                [KeyCode.KeypadEnter] = Enter,
                 [KeyCode.Escape] = () =>
                 {
                     if (app.View.IsLit) app.LightOff();
@@ -264,10 +274,21 @@ namespace Caro5D.Game
             };
         }
 
+        /// <summary>Confirms a preview. After the game there is none, and Enter starts the next one.</summary>
+        void Enter()
+        {
+            if (app.Session.State.Result != GameResult.InProgress) app.PlayAgain();
+            else app.Act(app.Session.Confirm);
+        }
+
+        /// <summary>True in a window where the strip with the turn is narrow, and long things on it take two rows.</summary>
+        public bool IsNarrow { get; private set; }
+
         /// <summary>In a small window the ruler stays one row, and the preview ends above it.</summary>
         public void FitInto(Vector2 size)
         {
-            game.EnableInClassList("narrow", size.x < 1200);
+            IsNarrow = size.x < 1200;
+            game.EnableInClassList("narrow", IsNarrow);
             game.EnableInClassList("low", size.y < 720);
         }
 
@@ -338,6 +359,15 @@ namespace Caro5D.Game
         {
             Show(start, visible);
             Show(game, !visible);
+            ShowLevelTally();
+        }
+
+        /// <summary>Under the levels: what the player has won and lost against the chosen one, once there is something to say.</summary>
+        void ShowLevelTally()
+        {
+            var counted = app.TallyOf(Level);
+            levelTally.text = Computer != null && counted.Wins + counted.Losses > 0 ? Texts.Of(Level, counted) : "";
+            levelTally.style.visibility = levelTally.text != "" ? Visibility.Visible : Visibility.Hidden;
         }
 
         public void ShowRules() => Show(rules, true);
@@ -373,6 +403,7 @@ namespace Caro5D.Game
             Computer = computer;
             foreach (var opponent in opponents) opponent.Button.EnableInClassList("on", opponent.Computer == computer);
             levels.style.visibility = computer != null ? Visibility.Visible : Visibility.Hidden;
+            ShowLevelTally();
         }
 
         /// <summary>How well the computer is going to play.</summary>
@@ -382,6 +413,7 @@ namespace Caro5D.Game
         {
             Level = level;
             foreach (Level other in Enum.GetValues(typeof(Level))) levels.Q($"level-{other}").EnableInClassList("on", other == level);
+            ShowLevelTally();
         }
 
         void Learn()
@@ -482,7 +514,14 @@ namespace Caro5D.Game
                 Show(button, text != "");
             }
             turn.EnableInClassList("won", state.WinningLine != null);
-            Show(again, state.Result != GameResult.InProgress);
+            var isOver = state.Result != GameResult.InProgress;
+            Show(results, isOver);
+            tally.text = !isOver || lesson != null || session.Computer == null ? "" : session.IsPractice ? Texts.Practice
+                : session.Counts ? Texts.Of(app.Level, app.TallyOf(app.Level)) : "";
+            Show(tally, tally.text != "");
+            playAgain.Q<Label>().text = lesson != null ? Texts.PlayFirstGame : Texts.PlayAgain;
+            Show(tryNext, app.NextLevel != null);
+            if (app.NextLevel is Level harder) tryNext.Q<Label>().text = Texts.Try(harder);
             turn.EnableInClassList("x", side == Side.X);
             turn.EnableInClassList("o", side == Side.O);
 

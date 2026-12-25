@@ -393,6 +393,17 @@ Button:disabled {
     margin-bottom: 4px;
 }
 
+/* After the game: the next one is one click away. In a narrow window the buttons take two rows. */
+#results {
+    margin-top: 4px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+#results Button {
+    margin: 3px 4px;
+}
+
 /* What the two colours on the light table mean. */
 #legend {
     margin-top: 12px;

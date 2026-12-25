@@ -67,9 +67,27 @@ namespace Caro5D.Play
         public void Undo()
         {
             if (!CanUndo) return;
-            State = taken.Pop();
+            var before = taken.Pop();
+            for (var i = before.History.Count; i < State.History.Count; i++)
+                IsPractice |= GameState.MoverOf(State.History[i].Board) == Computer;
+            State = before;
             Cancel();
         }
+
+        /// <summary>
+        /// True once the player took back a stone that the computer had answered. A stone taken back before that is a slip of
+        /// the hand, after it the game is for trying things out.
+        /// </summary>
+        public bool IsPractice { get; private set; }
+
+        /// <summary>
+        /// True when the result of this game goes into the tally: against the computer, with the same energy and cards for
+        /// both, and not a practice game.
+        /// </summary>
+        public bool Counts => Computer != null && !IsPractice && SameHand(State.Setup.X, State.Setup.O);
+
+        static bool SameHand(PlayerSetup x, PlayerSetup o) =>
+            (x.Energy, x.ExpandCards, x.RotateCards) == (o.Energy, o.ExpandCards, o.RotateCards);
 
         /// <summary>Plays the stone, or previews it when it is a jump, when a card goes with it, or when a preview is open.</summary>
         public void Click(Spot spot)
