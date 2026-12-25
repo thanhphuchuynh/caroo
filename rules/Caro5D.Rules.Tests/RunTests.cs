@@ -726,20 +726,7 @@ namespace Caro5D.Rules.Tests
             return $"{Held(player)} against {Held(computer)}, {setup.Timelines} timelines, radius {setup.Radius}";
         }
 
-        const string UsualGame = "6,1,1 against 6,1,1, 2 timelines, radius 3";
-
-        /// <summary>
-        /// Two boards in every turn are a lot for somebody who has just begun. The first game has one, and the second board
-        /// comes with the second opponent. The Third notebook still means three.
-        /// </summary>
-        [Test]
-        public void TheFirstGame_HasOneBoard_AndTheSecondBoardComesWithTheSecondOpponent()
-        {
-            Assert.That(Run.Ladder.Select(o => o.Timelines), Is.EqualTo(new[] { 1, 2, 2, 2, 2, 2, 2, 2 }));
-            Assert.That(Enumerable.Range(0, 8).Select(stage => Holding(stage).Setup.Timelines), Is.EqualTo(new[] { 1, 2, 2, 2, 2, 2, 2, 2 }));
-            Assert.That(Enumerable.Range(0, 8).Select(stage => Holding(stage).BringsAnotherBoard), Is.EqualTo(new[] { false, true, false, false, false, false, false, false }));
-            Assert.That(Holding(0, Item.ThirdNotebook).Setup.Timelines, Is.EqualTo(3));
-        }
+        const string UsualGame = "6,1,1 against 6,1,1, 1 timelines, radius 3";
 
         /// <summary>An opponent that changes nothing about the game. The stage of a run that stands at it is one less than its number.</summary>
         static Opponent Usual => Run.Ladder.First(o => o.Twist == Twist.None && Held(o.Hand) == "6,1,1");
@@ -751,18 +738,18 @@ namespace Caro5D.Rules.Tests
             {
                 var run = Holding(opponent.Number - 1);
                 var player = opponent.Twist == Twist.NobodyHasCards ? "6,0,0" : "6,1,1";
-                Assert.That(Game(run), Is.EqualTo($"{player} against {Held(opponent.Hand)}, {opponent.Timelines} timelines, radius 3"), $"opponent {opponent.Number}");
+                Assert.That(Game(run), Is.EqualTo($"{player} against {Held(opponent.Hand)}, 1 timelines, radius 3"), $"opponent {opponent.Number}");
                 Assert.That(run.Player, Is.EqualTo(opponent.Twist == Twist.YouMoveSecond ? Side.O : Side.X), $"opponent {opponent.Number}");
             }
             Assert.That(Game(Holding(Usual.Number - 1)), Is.EqualTo(UsualGame));
         }
 
-        [TestCase(Item.Battery, "8,1,1 against 6,1,1, 2 timelines, radius 3")]
-        [TestCase(Item.Tape, "6,2,1 against 6,1,1, 2 timelines, radius 3")]
-        [TestCase(Item.Compass, "6,1,2 against 6,1,1, 2 timelines, radius 3")]
-        [TestCase(Item.OldPhoto, "6,1,1 against 4,1,1, 2 timelines, radius 3")]
-        [TestCase(Item.Hourglass, "6,1,1,flat against 6,1,1, 2 timelines, radius 3")]
-        [TestCase(Item.BigSheet, "6,1,1 against 6,1,1, 2 timelines, radius 4")]
+        [TestCase(Item.Battery, "8,1,1 against 6,1,1, 1 timelines, radius 3")]
+        [TestCase(Item.Tape, "6,2,1 against 6,1,1, 1 timelines, radius 3")]
+        [TestCase(Item.Compass, "6,1,2 against 6,1,1, 1 timelines, radius 3")]
+        [TestCase(Item.OldPhoto, "6,1,1 against 4,1,1, 1 timelines, radius 3")]
+        [TestCase(Item.Hourglass, "6,1,1,flat against 6,1,1, 1 timelines, radius 3")]
+        [TestCase(Item.BigSheet, "6,1,1 against 6,1,1, 1 timelines, radius 4")]
         [TestCase(Item.ThirdNotebook, "6,1,1 against 6,1,1, 3 timelines, radius 3")]
         [TestCase(Item.Highlighter, UsualGame)]
         [TestCase(Item.TimeCard, UsualGame)]
@@ -777,9 +764,9 @@ namespace Caro5D.Rules.Tests
             Assert.That(Game(Holding(Usual.Number - 1, item)), Is.EqualTo(game));
 
         /// <summary>All seven at once are more than a player can hold, so these are the hand, the rules, and two mixed hands of five.</summary>
-        [TestCase("Battery,Tape,Compass,OldPhoto", "8,2,2 against 4,1,1, 2 timelines, radius 3")]
+        [TestCase("Battery,Tape,Compass,OldPhoto", "8,2,2 against 4,1,1, 1 timelines, radius 3")]
         [TestCase("Hourglass,BigSheet,ThirdNotebook", "6,1,1,flat against 6,1,1, 3 timelines, radius 4")]
-        [TestCase("Battery,Tape,Compass,OldPhoto,Hourglass", "8,2,2,flat against 4,1,1, 2 timelines, radius 3")]
+        [TestCase("Battery,Tape,Compass,OldPhoto,Hourglass", "8,2,2,flat against 4,1,1, 1 timelines, radius 3")]
         [TestCase("ThirdNotebook,BigSheet,Hourglass,OldPhoto,Battery", "8,1,1,flat against 4,1,1, 3 timelines, radius 4")]
         public void Items_ChangeTheGameTogether(string items, string game) =>
             Assert.That(Game(Holding(Usual.Number - 1, items.Split(',').Select(Enum.Parse<Item>).ToArray())), Is.EqualTo(game));
@@ -853,7 +840,7 @@ namespace Caro5D.Rules.Tests
         static readonly Opponent Clumsy = new Opponent(1, Level.Easy, 1, new PlayerSetup(6, 1, 1));
 
         /// <summary>Two timelines with four stones on each. Nobody is close to a row, and X plays both boards next.</summary>
-        static readonly GameState MiddleGame = TestGame.Play(GameState.Start(GameSetup.Default),
+        static readonly GameState MiddleGame = TestGame.Play(GameState.Start(TestGame.TwoTimelines),
             "0 0 0 0", "1 0 1 1", "0 1 -1 0", "1 1 2 2", "0 2 0 1", "1 2 -2 -2", "0 3 3 3", "1 3 3 -3");
 
         static bool IsNextToAStone(GameState state, Move move) => TestGame.Timeline(state, move.Timeline).Latest.Stones
@@ -887,7 +874,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void OnEmptyBoards_ASlipIsAnyFreeCell()
         {
-            var start = GameState.Start(GameSetup.Default);
+            var start = GameState.Start(TestGame.TwoTimelines);
             var moves = Enumerable.Range(0, 300).Select(seed => Clumsy.Choose(start, seed)).ToList();
             Assert.That(moves.Select(move => start.TryApply(move).Error), Is.All.EqualTo(MoveError.None));
             Assert.That(moves.Select(move => (move.Card, move.Board)), Is.All.EqualTo((Card.None, 0)));
@@ -914,7 +901,7 @@ namespace Caro5D.Rules.Tests
         public void AnOpponentThatNeverSlips_PlaysWhatItsLevelPlays_WithTheSameSeed([Values(Level.Easy, Level.Normal, Level.Hard)] Level level)
         {
             // On empty boards many cells are as good as each other, so the seed decides.
-            var (steady, start) = (new Opponent(1, level, 0, new PlayerSetup(6, 1, 1)), GameState.Start(GameSetup.Default));
+            var (steady, start) = (new Opponent(1, level, 0, new PlayerSetup(6, 1, 1)), GameState.Start(TestGame.TwoTimelines));
             var stones = Enumerable.Range(0, 10).Select(seed => $"{new Bot(seed, level).Choose(start)}").ToList();
             Assert.That(stones.Distinct().Count(), Is.GreaterThan(3), "this test needs a position where the seed matters");
             Assert.That(Enumerable.Range(0, 10).Select(seed => $"{steady.Choose(start, seed)}"), Is.EqualTo(stones));

@@ -64,7 +64,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void Closest_HasOneLineForEachPlace()
         {
-            var state = TestGame.Play(GameState.Start(GameSetup.Default), FiveTimelines.Split(','));
+            var state = TestGame.Play(GameState.Start(TestGame.TwoTimelines), FiveTimelines.Split(','));
             Assert.That(NearWins.Of(state, Side.X).Count, Is.EqualTo(3), "two of them on the last board");
             Assert.That(NearWins.Closest(state, Side.X).Select(Place), Is.EqualTo(new[] { "3:9", "4:9" }));
             Assert.That(NearWins.Closest(state, Side.O), Is.Empty);

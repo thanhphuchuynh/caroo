@@ -12,6 +12,11 @@ namespace Caro5D.Rules.Tests
         /// <summary>All cards, but only one timeline at the start: enough for most rules, and easier to follow.</summary>
         public static GameSetup OneTimeline { get; } = new GameSetup(new PlayerSetup(6, 1, 1), new PlayerSetup(6, 1, 1));
 
+        /// <summary>Two boards from the first turn on, as the start screen can set it: rows over both come early.</summary>
+        public static GameSetup TwoTimelines { get; } = new GameSetup(new PlayerSetup(6, 1, 1), new PlayerSetup(6, 1, 1), 2);
+
+        public static GameSetup TwoTimelinesNoCards { get; } = new GameSetup(new PlayerSetup(6, 0, 0), new PlayerSetup(6, 0, 0), 2);
+
         /// <summary>Ten ordinary moves on the first timeline. Nobody is close to winning and X moves next.</summary>
         public static readonly string[] Ten =
         {

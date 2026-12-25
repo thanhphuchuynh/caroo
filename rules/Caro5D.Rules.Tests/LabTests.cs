@@ -40,7 +40,7 @@ namespace Caro5D.Rules.Tests
         public void Play_DoesNotDependOnThreads()
         {
             string[] Histories(int threads) =>
-                Match.Play(GameSetup.Default, 6, threads).Select(g => string.Join(", ", g.History)).ToArray();
+                Match.Play(TestGame.TwoTimelines, 6, threads).Select(g => string.Join(", ", g.History)).ToArray();
 
             var one = Histories(1);
             Assert.That(Histories(4), Is.EqualTo(one));
@@ -64,13 +64,13 @@ namespace Caro5D.Rules.Tests
 
         [Test]
         public void Duel_DoesNotDependOnThreads() =>
-            Assert.That(Match.Duel(GameSetup.Default, Level.Normal, Level.Easy, 3, 4).Summary,
-                Is.EqualTo(Match.Duel(GameSetup.Default, Level.Normal, Level.Easy, 3, 1).Summary));
+            Assert.That(Match.Duel(TestGame.TwoTimelines, Level.Normal, Level.Easy, 3, 4).Summary,
+                Is.EqualTo(Match.Duel(TestGame.TwoTimelines, Level.Normal, Level.Easy, 3, 1).Summary));
 
         [Test]
         public void Duel_PlaysBothColours()
         {
-            var duel = Match.Duel(GameSetup.Default, Level.Easy, Level.Easy, 4, 2);
+            var duel = Match.Duel(TestGame.TwoTimelines, Level.Easy, Level.Easy, 4, 2);
             Assert.That(duel.Turns.Count, Is.EqualTo(8));
             Assert.That(duel.Summary, Does.StartWith("Easy vs Easy | 8 games | A wins "));
         }
@@ -78,7 +78,7 @@ namespace Caro5D.Rules.Tests
         /// <summary>After a few jumps a turn has five or six boards. There are many ways to share out the stones, and one of them holds.</summary>
         [Test]
         public void Normal_RarelyLosesWithABlockAtHand() =>
-            Assert.That(Match.Duel(GameSetup.Default, Level.Normal, Level.Normal, 12, 4).LostWithABlockAtHand, Is.LessThanOrEqualTo(1));
+            Assert.That(Match.Duel(TestGame.TwoTimelines, Level.Normal, Level.Normal, 12, 4).LostWithABlockAtHand, Is.LessThanOrEqualTo(1));
 
         [Test]
         public void Mining_FindsOnlyPositionsThatFitTheGroup([Values(PuzzleGroup.Join, PuzzleGroup.Force)] PuzzleGroup group)

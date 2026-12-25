@@ -26,11 +26,8 @@ namespace Caro5D.Play
         public Twist Twist { get; }
         public bool IsBoss { get; }
 
-        /// <summary>How many timelines the game against this one begins with.</summary>
-        public int Timelines { get; }
-
-        internal Opponent(int number, Level level, double slips, PlayerSetup hand, Twist twist = Twist.None, bool isBoss = false, int timelines = 2) =>
-            (Number, Level, Slips, Hand, Twist, IsBoss, Timelines) = (number, level, slips, hand, twist, isBoss, timelines);
+        internal Opponent(int number, Level level, double slips, PlayerSetup hand, Twist twist = Twist.None, bool isBoss = false) =>
+            (Number, Level, Slips, Hand, Twist, IsBoss) = (number, level, slips, hand, twist, isBoss);
 
         /// <summary>
         /// The computer's stone. A win at once is always taken, also by going back, so that a slip never gives a won game
@@ -93,7 +90,7 @@ namespace Caro5D.Play
         /// <summary>Harder each time. The lab tunes how often each one slips and what it holds.</summary>
         public static IReadOnlyList<Opponent> Ladder { get; } = new[]
         {
-            new Opponent(1, Level.Easy, 0.30, new PlayerSetup(6, 0, 0), Twist.NobodyHasCards, timelines: 1),
+            new Opponent(1, Level.Easy, 0.30, new PlayerSetup(6, 0, 0), Twist.NobodyHasCards),
             new Opponent(2, Level.Easy, 0.10, new PlayerSetup(6, 1, 1)),
             new Opponent(3, Level.Normal, 0.30, new PlayerSetup(3, 0, 0)),
             new Opponent(4, Level.Normal, 0.25, new PlayerSetup(6, 1, 1), Twist.YouMoveSecond, isBoss: true),
@@ -174,11 +171,8 @@ namespace Caro5D.Play
         /// <summary>X, or O when the opponent's twist says so.</summary>
         public Side Player => Opponent?.Twist == Twist.YouMoveSecond ? Side.O : Side.X;
 
-        /// <summary>True for the game that has a board more than the one before it, which a new player has to be told.</summary>
-        public bool BringsAnotherBoard => Stage > 0 && Stage < Ladder.Count && Ladder[Stage].Timelines > Ladder[Stage - 1].Timelines;
-
         /// <summary>
-        /// The game against <see cref="Opponent"/>: its timelines, boards of 7 by 7, the usual hand for the player and the
+        /// The game against <see cref="Opponent"/>: one timeline, boards of 7 by 7, the usual hand for the player and the
         /// opponent's own for the computer, and what the items change about that. A cleared run has no game.
         /// </summary>
         public GameSetup Setup
@@ -195,7 +189,7 @@ namespace Caro5D.Play
                     Holds(Item.Hourglass));
                 var hand = opponent.Hand;
                 var computer = Holds(Item.OldPhoto) ? new PlayerSetup(Math.Max(0, hand.Energy - 2), hand.ExpandCards, hand.RotateCards, hand.FlatJumps) : hand;
-                var (timelines, radius) = (Holds(Item.ThirdNotebook) ? 3 : opponent.Timelines, Holds(Item.BigSheet) ? 4 : 3);
+                var (timelines, radius) = (Holds(Item.ThirdNotebook) ? 3 : 1, Holds(Item.BigSheet) ? 4 : 3);
                 return Player == Side.X ? new GameSetup(player, computer, timelines, radius) : new GameSetup(computer, player, timelines, radius);
             }
         }

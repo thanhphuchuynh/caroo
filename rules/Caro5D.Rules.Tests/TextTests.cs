@@ -44,12 +44,12 @@ namespace Caro5D.Rules.Tests
                 "where things from the pencil case change the games that follow. Lose once, and the run is over."));
         }
 
-        /// <summary>Every game that the start screen offers begins with two timelines, the first one too.</summary>
+        /// <summary>One board. The rest is why two have to be played once there are two, which players ask first.</summary>
         [Test]
         public void TheRules_SayHowAGameBegins()
         {
-            Assert.That(Texts.Rules, Does.Contain("A game begins with two timelines, so you play two boards from the first turn on."));
-            Assert.That(Texts.Rules, Does.Not.Contain("only one"));
+            Assert.That(Texts.Rules, Does.Contain("A game begins with one board. Once somebody goes back in time there are more timelines, " +
+                "and when several boards are due you play all of them in that turn. Otherwise everybody would leave the board alone where they are losing."));
         }
 
         static void IsEnglish(string text)
@@ -129,7 +129,7 @@ namespace Caro5D.Rules.Tests
         public void DangerAndChance_NameEveryPlace_OneAfterTheOther()
         {
             // X has a four with one free end on timeline +3, and one with two free ends on timeline +4.
-            var state = TestGame.Play(GameState.Start(GameSetup.Default), NearWinTests.FiveTimelines.Split(','));
+            var state = TestGame.Play(GameState.Start(TestGame.TwoTimelines), NearWinTests.FiveTimelines.Split(','));
             Assert.That(NearWins.Closest(state, Side.X).Count, Is.EqualTo(2));
             Assert.That(Texts.Danger(state), Is.EqualTo("X can win next turn on timeline +3 (1/2)"));
             Assert.That(Texts.Danger(state, 1), Is.EqualTo("X can win next turn on timeline +4 (2/2)"));

@@ -651,8 +651,8 @@ namespace Caro5D.Game
         void MarkChosen()
         {
             bool Is(PlayerSetup player, int cards) => player.Energy == 6 && player.ExpandCards == cards && player.RotateCards == cards;
-            firstGame.EnableInClassList("on", Is(x.Value, 0) && Is(o.Value, 0) && hasTwoTimelines);
-            fullGame.EnableInClassList("on", Is(x.Value, 1) && Is(o.Value, 1) && hasTwoTimelines);
+            firstGame.EnableInClassList("on", Is(x.Value, 0) && Is(o.Value, 0) && !hasTwoTimelines);
+            fullGame.EnableInClassList("on", Is(x.Value, 1) && Is(o.Value, 1) && !hasTwoTimelines);
         }
 
         /// <summary>The side that the computer is going to play, or null for two people.</summary>

@@ -15,13 +15,13 @@ Dành cho người tổ chức buổi chơi thử. Người chơi chỉ cần đ
 1. **Ngôn ngữ:** app mở ra bằng tiếng Anh. Người chơi muốn tiếng Việt thì bấm "Tiếng Việt" ở cuối màn bắt đầu. App nhớ lựa chọn này cho lần sau.
 2. **Bài học 1 phút:** bấm "Learn it" ("Học chơi"). Bài này dạy chiêu chính: về quá khứ để nối một hàng qua hai timeline. Ghi lại nếu người chơi vẫn không hiểu sau bài này.
 3. **Ba câu đố đầu:** ở màn bắt đầu bấm "Puzzles" ("Câu đố"), giải câu 1 tới 3. Ba câu này dạy cách nhìn ra hàng nối hai bàn. Ghi lại câu nào phải bấm "Hint" ("Gợi ý").
-4. **Ván đầu:** bấm "Two players" ("2 người"), vì app chọn sẵn đấu với máy. Rồi bấm "First game (no cards)" ("Ván đầu (không thẻ)") và "Play" ("Chơi"). Ván này không có thẻ nhưng đã mở bằng hai timeline.
-5. **Ván sau:** bấm "Full game" ("Đầy đủ"), rồi "Play" ("Chơi"). Ván này có đủ thẻ và mở đầu bằng hai timeline.
-6. **So hai cách mở đầu:** sau ván "Full game" ("Đầy đủ"), chơi thêm một ván đủ thẻ nhưng tắt "Start with two timelines" ("Mở đầu bằng 2 timeline"). Hỏi ván nào vui hơn và ván nào rối hơn.
+4. **Ván đầu:** bấm "Two players" ("2 người"), vì app chọn sẵn đấu với máy. Rồi bấm "First game (no cards)" ("Ván đầu (không thẻ)") và "Play" ("Chơi"). Ván này không có thẻ và chỉ có một bàn, cho tới khi có người nhảy về quá khứ. Ghi lại: người chơi có tự nhảy không, ở lượt thứ mấy, và có hiểu vì sao lúc đó phải đánh hai bàn không.
+5. **Ván sau:** bấm "Full game" ("Đầy đủ"), rồi "Play" ("Chơi"). Ván này có đủ thẻ.
+6. **So hai cách mở đầu:** sau ván "Full game" ("Đầy đủ"), chơi thêm một ván đủ thẻ và bật "Start with two timelines" ("Mở đầu bằng 2 timeline"). Hỏi ván nào vui hơn và ván nào rối hơn.
 7. Chỉ đưa trang "Rules" ("Luật") trong app. Không giải thích thêm.
 8. Người chơi hỏi luật thì ghi lại câu hỏi và lúc hỏi, rồi mới trả lời.
 
-9. **Vượt ải:** sau vài ván, ở màn bắt đầu bấm "Run" ("Vượt ải"). Đó là tám đối thủ liên tiếp. Ván đầu chỉ có một bàn, từ đối thủ thứ hai mới có hai bàn, kèm một dòng giải thích. Ghi lại người chơi có hiểu vì sao phải đánh cả hai bàn không. Thắng một ván thì điểm của ván thành xu, và cửa hàng mở ra với ba món để mua. Thua một ván là hết lượt. Thoát app giữa chừng thì lượt vẫn còn: bấm "Continue run" ("Chơi tiếp"). Ghi lại: tới đối thủ thứ mấy, mua những món gì, có hiểu mỗi món làm gì không, và có bấm "New run" ("Vượt ải mới") ngay sau khi thua không.
+9. **Vượt ải:** sau vài ván, ở màn bắt đầu bấm "Run" ("Vượt ải"). Đó là tám đối thủ liên tiếp. Thắng một ván thì điểm của ván thành xu, và cửa hàng mở ra với ba món để mua. Thua một ván là hết lượt. Thoát app giữa chừng thì lượt vẫn còn: bấm "Continue run" ("Chơi tiếp"). Ghi lại: tới đối thủ thứ mấy, mua những món gì, có hiểu mỗi món làm gì không, và có bấm "New run" ("Vượt ải mới") ngay sau khi thua không.
 
 Trong ván đấu với máy, lượt đi hay được điểm: tờ giấy vàng nhỏ hiện dưới nhãn của người chơi ("+10 Threat"), kèm một tiếng tách. Ghi lại người chơi có để ý không, và có hiểu vì sao được điểm không. Trang "Rules" ("Luật") có một đoạn về điểm.
 

@@ -15,11 +15,6 @@ namespace Caro5D.Play
         /// <summary>After a game of the run that was lost, for somebody who has the Eraser.</summary>
         public static string UseEraser => Say("Take the last turn back", "Xóa lượt vừa đi");
 
-        /// <summary>At the start of the first game of a run with two boards, for somebody who has not been further.</summary>
-        public static string SecondBoard => Say(
-            "Two boards from now on, play both every turn. A row can cross them: 3 stones on one, the next 2 on the other.",
-            "Từ đây có hai bàn, mỗi lượt đánh cả hai. Một hàng có thể nối hai bàn: 3 quân bên này, 2 quân tiếp bên kia.");
-
         /// <summary>While the Magnifier is at work.</summary>
         public static string Looking => Say("Looking at the boards ...", "Đang xem các bàn ...");
 

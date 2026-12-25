@@ -75,7 +75,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void AWinByForce_IsOneThatAPersonCanFollow()
         {
-            var state = TestGame.Play(GameState.Start(GameSetup.Default), FiveBoardsAndAWin.Split(','));
+            var state = TestGame.Play(GameState.Start(TestGame.TwoTimelines), FiveBoardsAndAWin.Split(','));
             Assert.That((state.PlayableTimelines.Count, state.Energy(Side.X)), Is.EqualTo((5, 6)));
 
             var (advice, after) = Ask(state);
@@ -95,7 +95,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void AWinThatTheHardLevelMisses_IsShownAllTheSame()
         {
-            var state = TestGame.Play(GameState.Start(GameSetup.Default), AWinTheHardLevelMisses.Split(','));
+            var state = TestGame.Play(GameState.Start(TestGame.TwoTimelines), AWinTheHardLevelMisses.Split(','));
             var (advice, after) = Ask(state);
             Assert.That(advice.Kind, Is.EqualTo(AdviceKind.Wins));
             Assert.That(advice.Moves[0].ToString(), Is.Not.EqualTo(new Bot(state.History.Count, Level.Hard).Choose(state).ToString()));
@@ -147,8 +147,8 @@ namespace Caro5D.Rules.Tests
         {
             var games = new[]
             {
-                GameState.Start(GameSetup.Default), TestGame.Play(TestGame.OpenThree.Split(',')), TestGame.Play(TestGame.FourToBlock.Split(',')), ForkTaken,
-                TestGame.Play(GameState.Start(GameSetup.Default), OpenThreeOfTwoBoards),
+                GameState.Start(TestGame.TwoTimelines), TestGame.Play(TestGame.OpenThree.Split(',')), TestGame.Play(TestGame.FourToBlock.Split(',')), ForkTaken,
+                TestGame.Play(GameState.Start(TestGame.TwoTimelines), OpenThreeOfTwoBoards),
             };
             foreach (var game in games)
             {
@@ -166,7 +166,7 @@ namespace Caro5D.Rules.Tests
             Assert.That(rest.Kind, Is.EqualTo(AdviceKind.Wins));
             Assert.That(rest.Moves.Select(m => m.ToString()), Is.EqualTo(new[] { whole.Moves[1].ToString() }));
 
-            var (other, _) = Ask(TestGame.Play(GameState.Start(GameSetup.Default), "0 0 0 0"));
+            var (other, _) = Ask(TestGame.Play(GameState.Start(TestGame.TwoTimelines), "0 0 0 0"));
             Assert.That(other.Kind, Is.EqualTo(AdviceKind.Holds));
             Assert.That(other.Moves.Select(m => m.Timeline), Is.EqualTo(new[] { 1 }));
         }
@@ -183,7 +183,7 @@ namespace Caro5D.Rules.Tests
             var (x, o) = (new Bot(3), new Bot(53, Level.Hard));
             var (wins, holds, others, unsure) = (0, 0, 0, 0);
             Side? mover = null;
-            for (var state = GameState.Start(GameSetup.Default); state.Result == GameResult.InProgress;
+            for (var state = GameState.Start(TestGame.TwoTimelines); state.Result == GameResult.InProgress;
                 state = state.TryApply((state.ToMove == Side.X ? x : o).Choose(state)).State)
             {
                 var side = state.ToMove!.Value;

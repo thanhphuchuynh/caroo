@@ -33,11 +33,11 @@ namespace Caro5D.Rules
 
     public sealed class GameSetup
     {
-        /// <summary>The full game: all cards, and two timelines from the start, so that rows over both come early.</summary>
-        public static GameSetup Default { get; } = new GameSetup(new PlayerSetup(6, 1, 1), new PlayerSetup(6, 1, 1), 2);
+        /// <summary>The full game: all cards, and one board. A second one is there when somebody goes back in time.</summary>
+        public static GameSetup Default { get; } = new GameSetup(new PlayerSetup(6, 1, 1), new PlayerSetup(6, 1, 1));
 
-        /// <summary>The first game of somebody new: no cards yet, but two timelines, or it would be plain caro on a small board.</summary>
-        public static GameSetup First { get; } = new GameSetup(new PlayerSetup(6, 0, 0), new PlayerSetup(6, 0, 0), 2);
+        /// <summary>The first game of somebody new: no cards yet.</summary>
+        public static GameSetup First { get; } = new GameSetup(new PlayerSetup(6, 0, 0), new PlayerSetup(6, 0, 0));
 
         public PlayerSetup X { get; }
         public PlayerSetup O { get; }

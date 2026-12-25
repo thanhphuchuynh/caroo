@@ -42,8 +42,9 @@ Game caro có du hành thời gian và nhiều timeline, lấy cảm hứng từ
 
 ### 3.2. Bắt đầu ván
 
-- Hai timeline 0 và +1, mỗi timeline một bàn 7x7 trống. Mỗi lượt đánh hai bàn ngay từ đầu, và quân trên cả hai đều là quân đánh trực tiếp. **[Bạn chọn, ngày 2026-12-24, số liệu ở mục 3.10]**
-- Bài học chỉ có một timeline, để người mới đỡ rối. "Ván đầu (không thẻ)" mở bằng hai timeline như ván đầy đủ, chỉ bỏ thẻ. **[Bạn chọn, ngày 2026-12-25]** Lý do: với một timeline, không thẻ và máy Dễ, chỉ 8–14% số lượt có đường phải chặn và 15% số ván hoà; với hai timeline là 33–73% và 0%. Màn bắt đầu có nút đổi giữa một và hai.
+- Một bàn 7x7 trống. Bàn thứ hai chỉ có khi có người nhảy về quá khứ. **[Bạn chọn, tối 2026-12-25]** Lý do: chính bạn hỏi "tại sao lại có luật đánh 2 bàn cùng lúc". Áp dụng cho mọi ván: đấu với máy, hai người, ván đầu, vượt ải.
+- Trước đó, từ 2026-12-24, ván mở bằng hai timeline (số liệu ở mục 3.10). Nút "Start with two timelines" ở màn bắt đầu vẫn còn, và tắt sẵn. Món "Third notebook" của lượt vượt ải vẫn mở ván bằng ba timeline.
+- Đo bằng máy với một bàn, đủ thẻ: Normal đấu Normal 120 ván, không ván nào hoà, mỗi bên nhảy khoảng 1,5 lần một ván, 28% số ván thắng có nước nhảy trong hai lượt cuối, ván dài 21 lượt ở giữa bảng xếp (hai timeline: 13). Easy đấu Easy hoà 16%, vì mức Dễ không bao giờ nhảy.
 - Mỗi người có 6 năng lượng, không hồi. **[Bạn chọn]**
 - Mỗi người có 1 thẻ mở rộng. **[Bạn chọn]**
 - Mỗi người có 1 thẻ xoay. **[Bạn chọn có thẻ, số lượng là đề xuất]**
@@ -350,7 +351,7 @@ Phần này là chuẩn để viết code. Nếu câu chữ ở trên gây hiể
   - Phím Z lấy lại quân của mình cùng các quân máy đánh sau đó, bao nhiêu nước cũng được, kể cả khi ván đã xong.
 - **Hay hơn và muốn chơi lại, ngày 2026-12-25** **[Bạn chọn làm cả bốn phần]**. Thiết kế riêng: [đối thủ, vòng "ván nữa", âm thanh](2026-12-25-hay-va-muon-choi-lai-design.md) và [câu đố](2026-12-25-cau-do-design.md).
   - **Ba mức máy:** Easy, Normal, Hard. Normal không còn bỏ chặn và chỉ nhảy để dọa thắng. Hard đánh ít ngẫu nhiên hơn và trốn về quá khứ khi mọi nước thường đều thua. Máy nhảy thì app nói lý do, ví dụ "to threaten on timeline +2".
-  - **Ván đầu** mở bằng hai timeline, không thẻ.
+  - **Ván đầu** mở bằng một bàn, không thẻ (từ tối 2026-12-25; trước đó là hai).
   - **Hết ván:** tờ kết quả ghi thắng thua và chuỗi thắng theo từng mức, có nút "Play again" (cũng là phím Enter). Thắng 3 ván liền thì có nút lên mức. Thua máy thì có nút "Back to board N", đưa ván về bàn mà từ đó máy ép thắng được, kèm nút "Hint". Ván có đi lại quân mà máy đã đáp là ván tập, không tính.
   - **Âm thanh** tạo bằng code: bút chì, băng keo, giấy, tẩy, tiếng gõ, vài nốt nhạc. Phím M bật tắt. Hàng thắng được vẽ từng ô, mỗi ô một nốt cao dần, rồi tờ kết quả mới hiện.
   - **Câu đố:** nút "Puzzles" ở màn bắt đầu, 12 câu theo bốn nhóm. Phép dò chấm sau mỗi lượt, nên cách thắng nào đúng hạn cũng được tính.

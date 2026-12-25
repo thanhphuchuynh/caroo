@@ -219,13 +219,6 @@ namespace Caro5D.Game
                 Debug.LogWarning($"The game of the run cannot be read, so it starts again: {error.Message}");
             }
             Begin(old ?? new Session(GameState.Start(run.Setup), computer, run.Items), new Scorer(run.Player, run.Items), run.Opponent!.Level, run);
-
-            // Why two boards have to be played is the first thing a new player asks. Who has been further knows.
-            if (!run.BringsAnotherBoard || Book.Furthest > run.Opponent.Number || Session.State.History.Count > 0) return;
-            notice = Texts.SecondBoard;
-            MeasureNotes();
-            Refresh();
-            LookAt(DueBoards(), 0, true);
         }
 
         /// <summary>

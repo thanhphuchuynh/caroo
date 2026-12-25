@@ -19,7 +19,7 @@ namespace Caro5D.Rules.Tests
             var games = new (GameState End, Slip? Slip)[24];
             Parallel.For(0, games.Length, game =>
             {
-                var (seed, setup, computer) = game < 12 ? (game, GameSetup.Default, Level.Normal) : (game - 12, GameSetup.First, Level.Easy);
+                var (seed, setup, computer) = game < 12 ? (game, TestGame.TwoTimelines, Level.Normal) : (game - 12, TestGame.TwoTimelinesNoCards, Level.Easy);
                 var (x, o) = (new Bot(seed, Level.Easy), new Bot(seed + 50, computer));
                 var state = GameState.Start(setup);
                 while (state.Result == GameResult.InProgress) state = state.TryApply((state.ToMove == Side.X ? x : o).Choose(state)).State;
@@ -151,7 +151,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void TheBetterTurn_IsFound_WhenTheStoneThatStopsTheLineLeadsNowhere()
         {
-            var before = TestGame.Play(GameState.Start(GameSetup.First), StoppingTheLineLeadsNowhere);
+            var before = TestGame.Play(GameState.Start(TestGame.TwoTimelinesNoCards), StoppingTheLineLeadsNowhere);
             var better = Review.Better(before, Side.O, 600_000);
             Assert.That(better.Count, Is.EqualTo(2), "a stone for each board");
             var after = TestGame.Play(before, better.Select(m => m.ToString()).ToArray());
@@ -163,7 +163,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void TheBetterTurn_CanBeAskedForInTheMiddleOfATurn()
         {
-            var before = TestGame.Play(GameState.Start(GameSetup.First), StoppingTheLineLeadsNowhere);
+            var before = TestGame.Play(GameState.Start(TestGame.TwoTimelinesNoCards), StoppingTheLineLeadsNowhere);
             var first = Review.Better(before, Side.O, 600_000)[0].ToString();
 
             var rest = Review.Better(TestGame.Play(before, first), Side.O, 600_000);
@@ -193,7 +193,7 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test]
-        public void WithoutAWinner_ThereIsNoSlip() => Assert.That(Review.Find(GameState.Start(GameSetup.Default)), Is.Null);
+        public void WithoutAWinner_ThereIsNoSlip() => Assert.That(Review.Find(GameState.Start(TestGame.TwoTimelines)), Is.Null);
 
         /// <summary>
         /// Not part of the suite: how many lost games get a hint, and how long the review takes. In each row the first level
@@ -206,11 +206,11 @@ namespace Caro5D.Rules.Tests
         {
             var rows = new (string Name, Level Loser, Level Computer, GameSetup Setup, int Games, bool OneBoardOnly)[]
             {
-                ("Easy vs Easy, first game", Level.Easy, Level.Easy, GameSetup.First, 60, false),
-                ("Easy vs Normal, first game", Level.Easy, Level.Normal, GameSetup.First, 60, false),
-                ("Easy vs Normal, full", Level.Easy, Level.Normal, GameSetup.Default, 100, false),
-                ("Easy vs Hard, full", Level.Easy, Level.Hard, GameSetup.Default, 30, false),
-                ("Normal vs Hard, full", Level.Normal, Level.Hard, GameSetup.Default, 100, false),
+                ("Easy vs Easy, first game", Level.Easy, Level.Easy, TestGame.TwoTimelinesNoCards, 60, false),
+                ("Easy vs Normal, first game", Level.Easy, Level.Normal, TestGame.TwoTimelinesNoCards, 60, false),
+                ("Easy vs Normal, full", Level.Easy, Level.Normal, TestGame.TwoTimelines, 100, false),
+                ("Easy vs Hard, full", Level.Easy, Level.Hard, TestGame.TwoTimelines, 30, false),
+                ("Normal vs Hard, full", Level.Normal, Level.Hard, TestGame.TwoTimelines, 100, false),
                 ("Easy vs Normal, one timeline, one board at the slip", Level.Easy, Level.Normal, TestGame.OneTimeline, 60, true),
             };
             foreach (var row in rows)

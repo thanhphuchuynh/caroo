@@ -76,7 +76,6 @@ shot shop - -run -stop bought &
 wait
 shot shop-small - -run -stop bought -vietnamese -size 900x640 &
 shot run-lost - -run -stop lost &
-shot second-board - -run -stop second &
 shot run-end - -run -stop end &
 shot run-end-small - -run -stop end -vietnamese -size 900x640 &
 wait

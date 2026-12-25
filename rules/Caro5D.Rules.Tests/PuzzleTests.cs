@@ -161,7 +161,7 @@ namespace Caro5D.Rules.Tests
             var run = new PuzzleRun(Force());
             Assert.That((run.Session.State.ToMove, run.Session.Computer, run.State, run.TurnsLeft, run.Reply),
                 Is.EqualTo(((Side?)Side.X, (Side?)Side.O, PuzzleState.Solving, 2, (Move?)null)));
-            Assert.That(() => new Puzzle(1, PuzzleGroup.Join, 1, GameSetup.First, "0 0 0 0, 0 0 0 0"), Throws.ArgumentException, "a move that is not allowed");
+            Assert.That(() => new Puzzle(1, PuzzleGroup.Join, 1, TestGame.TwoTimelinesNoCards, "0 0 0 0, 0 0 0 0"), Throws.ArgumentException, "a move that is not allowed");
         }
 
         [Test]

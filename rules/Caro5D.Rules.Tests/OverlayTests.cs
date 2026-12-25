@@ -89,7 +89,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void ARowThatWonOnOneBoard_IsNotSaidToFail()
         {
-            var state = TestGame.Play(GameState.Start(GameSetup.Default), ("0 0 -2 0, 1 0 -3 -3, 0 1 -3 3, 1 1 -3 2, 0 2 -1 0, 1 2 -1 -3, 0 3 -1 3, 1 3 -1 2, " +
+            var state = TestGame.Play(GameState.Start(TestGame.TwoTimelines), ("0 0 -2 0, 1 0 -3 -3, 0 1 -3 3, 1 1 -3 2, 0 2 -1 0, 1 2 -1 -3, 0 3 -1 3, 1 3 -1 2, " +
                 "0 4 0 0, 1 4 1 -3, 0 5 1 3, 1 5 1 2, 0 6 1 0, 1 6 3 -3, 0 7 3 3, 1 7 3 -1, 0 8 2 0").Split(','));
             Assert.That(Texts.How(state), Is.EqualTo("5 in a row on timeline 0"));
             Assert.That(Texts.Of(Overlay.Of(state)[0]), Is.EqualTo("Timelines 0 and +1: no row between these two yet."));

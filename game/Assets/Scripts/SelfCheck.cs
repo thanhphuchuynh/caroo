@@ -279,7 +279,7 @@ namespace Caro5D.Game
             if (Has("-full")) yield return Click(app, "full-game");
             yield return Click(app, "play");
             var begun = app.Session.State.Setup;
-            if (begun.Timelines != 2 || begun.X.ExpandCards != (Has("-full") ? 1 : 0)) Debug.LogError($"the game began with {begun.Timelines} timelines and {begun.X.ExpandCards} cards");
+            if (begun.Timelines != 1 || begun.X.ExpandCards != (Has("-full") ? 1 : 0)) Debug.LogError($"the game began with {begun.Timelines} timelines and {begun.X.ExpandCards} cards");
             if (app.Session.Computer != player.Opponent() || app.Level != level) Debug.LogError($"the computer plays {app.Session.Computer}, {app.Level}");
             var limit = Argument("-steps") is string steps ? int.Parse(steps) : int.MaxValue;
             var longest = 0.0;
@@ -342,8 +342,6 @@ namespace Caro5D.Game
         IEnumerator BrokenComputer(App app)
         {
             app.Think = (seed, level, state) => throw new InvalidOperationException(OnPurpose);
-            // One board, so that every click is a whole turn.
-            yield return Click(app, "two-timelines");
             yield return Click(app, "play");
             for (var turn = 1; turn <= 3; turn++)
             {
@@ -434,9 +432,9 @@ namespace Caro5D.Game
         /// <summary>The game gets what was chosen on the start screen, also when the language changes in between.</summary>
         IEnumerator StartScreen(App app)
         {
-            // Somebody new gets the first game, and that one has two timelines too: with one, nothing of the game shows.
-            if ((app.Hud.Chosen.Timelines, app.Hud.Chosen.X.ExpandCards) != (2, 0)) Debug.LogError($"somebody new starts with {app.Hud.Chosen.Timelines} timelines and {app.Hud.Chosen.X.ExpandCards} cards");
-            foreach (var (button, timelines, cards) in new[] { ("full-game", 2, 1), ("first-game", 2, 0) })
+            // Every game begins with one board, unless the player asks for two.
+            if ((app.Hud.Chosen.Timelines, app.Hud.Chosen.X.ExpandCards) != (1, 0)) Debug.LogError($"somebody new starts with {app.Hud.Chosen.Timelines} timelines and {app.Hud.Chosen.X.ExpandCards} cards");
+            foreach (var (button, timelines, cards) in new[] { ("full-game", 1, 1), ("first-game", 1, 0) })
             {
                 yield return Click(app, button);
                 var chosen = app.Hud.Chosen;
@@ -447,15 +445,15 @@ namespace Caro5D.Game
             var setup = app.Session.State.Setup;
             var got = string.Join(" ", new[] { setup.X, setup.O }.Select(p => $"{p.Energy},{p.ExpandCards},{p.RotateCards}"));
             if (app.Level != Level.Normal) Debug.LogError($"the computer plays {app.Level}");
-            // The button for two timelines was pressed once, and that turned them off.
-            if (got != "4,0,0 7,0,1" || setup.Timelines != 1) Debug.LogError($"the game starts with {got} and {setup.Timelines} timelines");
+            // The button for two timelines was pressed once, and that turned them on.
+            if (got != "4,0,0 7,0,1" || setup.Timelines != 2) Debug.LogError($"the game starts with {got} and {setup.Timelines} timelines");
             var turn = app.Rig.Surface.panel.visualTree.Q("turn").Q<Label>().text;
 
             // The ruler stays as low as the camera takes for granted, or it lies over the boards. The panel needs some frames for its layout.
             for (var i = 0; i < 4; i++) yield return null;
             var ruler = app.Rig.Surface.panel.visualTree.Q("ruler").worldBound;
             if (ruler.yMin < app.Rig.Bottom) Debug.LogError($"the ruler begins at {ruler.yMin}, and boards are shown down to {app.Rig.Bottom}");
-            if (turn != "Tới lượt bạn" || app.Session.State.History.Count != 1) Debug.LogError($"it says {turn} after {app.Session.State.History.Count} moves");
+            if (turn != "Tới lượt bạn" || app.Session.State.History.Count != 2) Debug.LogError($"it says {turn} after {app.Session.State.History.Count} moves");
         }
 
         /// <summary>Clicks where the lesson points, and once somewhere else, until it is over.</summary>
@@ -488,7 +486,7 @@ namespace Caro5D.Game
             yield return Click(app, "play-again");
             yield return WaitUntil(() => !app.IsBusy, "the first game to begin");
             var first = app.Session.State;
-            if (first.History.Count != 0 || first.Setup.Timelines != 2 || first.Setup.X.ExpandCards + first.Setup.X.RotateCards != 0 || app.Session.Computer != Side.O || app.Level != Level.Easy)
+            if (first.History.Count != 0 || first.Setup.Timelines != 1 || first.Setup.X.ExpandCards + first.Setup.X.RotateCards != 0 || app.Session.Computer != Side.O || app.Level != Level.Easy)
                 Debug.LogError($"after the lesson: {first.History.Count} moves, {first.Setup.Timelines} timelines, the computer plays {app.Session.Computer} at {app.Level}");
         }
 
@@ -782,6 +780,8 @@ namespace Caro5D.Game
 
             yield return Click(app, "play-X");
             yield return Click(app, "first-game");
+            // Rows over two boards pay the most, and come soonest with two of them.
+            yield return Click(app, "two-timelines");
             yield return Click(app, "play");
             if (Label() != Texts.ScoreOf(0) || Pops().Count != 0) Debug.LogError($"a game begins with \"{Label()}\" and {Pops().Count} pops");
 
@@ -916,13 +916,10 @@ namespace Caro5D.Game
                 yield return null;
             }
             Move On(int timeline, int x) => new Move(timeline, app.Session.State.Timelines.Single(t => t.Id == timeline).Latest.Number, new Cell(x, 0));
-            // Against a computer that plays far away: five in a row where there is one board. With two, three stones on one
-            // timeline and two on the other are a row over both.
+            // Five in a row on the one board, against a computer that plays far away.
             IEnumerator Win(int from = 0)
             {
-                var row = app.Session.State.Timelines.Count == 1 ? new[] { (0, -2), (0, -1), (0, 0), (0, 1), (0, 2) }
-                    : new[] { (0, -1), (1, 2), (0, 0), (1, 3), (0, 1) };
-                for (var i = from; i < row.Length; i++) yield return Stone(On(row[i].Item1, row[i].Item2));
+                for (var x = from - 2; x <= 2; x++) yield return Stone(On(0, x));
                 yield return WaitUntil(() => app.IsResultShown, "the row that won");
                 yield return null;
                 yield return null;
@@ -998,17 +995,8 @@ namespace Caro5D.Game
             if (IsShown(root.Q("shop")) || run.Phase != RunPhase.Game || run.Stage != 1 || app.Session.State.History.Count != 0 || !TextOf("hand-O").Contains(Texts.OpponentOf(run)))
                 Debug.LogError($"after the shop: {run.Phase} at {run.Stage}, \"{TextOf("hand-O")}\"");
 
-            // The second board is new, and a note says why both have to be played.
-            if (app.Session.State.Timelines.Count != 2 || app.Hud.Message != Texts.SecondBoard) Debug.LogError($"the second game has {app.Session.State.Timelines.Count} boards and says \"{app.Hud.Message}\"");
-            if (Argument("-stop") == "second") yield break;
-
-            // A stone comes back before the computer answers, and not after.
-            yield return Stone(On(0, -1));
-            if (!root.Q("undo").enabledSelf) Debug.LogError("in a run a stone of the turn that goes on cannot be taken back");
-            if (app.Hud.Message != "") Debug.LogError($"after a stone the note is still there: \"{app.Hud.Message}\"");
-            yield return Stone(On(1, 2));
-            if (root.Q("undo").enabledSelf) Debug.LogError("in a run a turn that the computer answered can be taken back");
-            yield return Win(2);
+            if (app.Session.State.Timelines.Count != 1) Debug.LogError($"the second game has {app.Session.State.Timelines.Count} boards");
+            yield return Win();
             yield return Click(app, "to-shop");
             run = app.Run!;
 
@@ -1089,11 +1077,7 @@ namespace Caro5D.Game
             yield return Click(app, "close-run-end");
             if (IsShown(root.Q("run-end")) || !IsShown(root.Q("start")) || Caption("run") != Texts.Run || IsShown(root.Q("give-up")))
                 Debug.LogError($"after the end of a run the start screen says \"{Caption("run")}\"");
-            // Somebody who has been to the third opponent knows about two boards.
-            var known = Caption("run-records");
-            app.ContinueWith(Caro5D.Play.Run.Start(1, RunBook.New.Unlocked).AfterGame(GameResult.XWins, 100).LeaveShop());
-            if (app.Session.State.Timelines.Count != 2 || app.Hud.Message != "") Debug.LogError($"with the third opponent reached before, the second game says \"{app.Hud.Message}\"");
-            if (known != string.Join(" · ", Texts.BestRun(score), Texts.Furthest(3))) Debug.LogError($"the records on the start screen say \"{known}\"");
+            if (Caption("run-records") != string.Join(" · ", Texts.BestRun(score), Texts.Furthest(3))) Debug.LogError($"the records on the start screen say \"{Caption("run-records")}\"");
         }
 
         /// <summary>
@@ -1141,7 +1125,8 @@ namespace Caro5D.Game
             if (!IsReady(Item.Magnifier)) Debug.LogError("the Magnifier is not ready on the player's turn");
 
             // The app is closed while the Magnifier is still looking. Nothing was shown, so it is not used up.
-            yield return Click(app, "item-Magnifier");
+            // In the same frame, because on one empty board the advice is there with the next one.
+            app.Use(Item.Magnifier);
             app.Reopen();
             yield return null;
             yield return Click(app, "run");
@@ -1177,7 +1162,7 @@ namespace Caro5D.Game
                 Debug.LogError($"after a lost game with the Eraser: {lost.WinningLine?.Side} won, eraser {IsShown(root.Q("eraser"))}, end-run {IsShown(root.Q("end-run"))}");
             yield return Click(app, "eraser");
             var back = app.Session.State;
-            if (back.Result != GameResult.InProgress || back.ToMove != Side.X || back.History.Count >= lost.History.Count - 2
+            if (back.Result != GameResult.InProgress || back.ToMove != Side.X || back.History.Count > lost.History.Count - 2
                 || !back.History.Select(m => m.ToString()).SequenceEqual(lost.History.Take(back.History.Count).Select(m => m.ToString())))
                 Debug.LogError($"after the Eraser the game has {back.History.Count} stones of {lost.History.Count}, and {back.ToMove} is to move");
             if (!app.Hud.Message.Contains(Texts.Erased) || IsShown(root.Q("eraser")) || IsShown(root.Q("end-run")) || IsReady(Item.Eraser) || app.Session.CanErase)
@@ -1236,16 +1221,16 @@ namespace Caro5D.Game
             // Two Expand cards: the label counts them down.
             if (CardOf("expand-O") != $"{Texts.Expand} ×2" || CardOf("expand-X") != Texts.Expand || CardOf("rotate-O") != Texts.Rotate)
                 Debug.LogError($"the cards say \"{CardOf("expand-O")}\", \"{CardOf("rotate-O")}\", and for the computer \"{CardOf("expand-X")}\"");
-            yield return Stone(On(0, -1, Card.Expand));
+            yield return Stone(On(0, -2, Card.Expand));
             if (CardOf("expand-O") != $"{Texts.Expand} ×1" || app.Session.State.ExpandCards(Side.O) != 1) Debug.LogError($"after one Expand card the label says \"{CardOf("expand-O")}\"");
 
             var card = root.Q("expand-O");
             if (card.Children().Any(part => part.resolvedStyle.display != DisplayStyle.None && (part.worldBound.xMin < card.worldBound.xMin || part.worldBound.xMax > card.worldBound.xMax)))
                 Debug.LogError("what the Expand button says does not fit on it");
 
-            // The row over two timelines, as O.
+            // Five in a row, as O.
             var coins = run.Coins;
-            foreach (var (timeline, x) in new[] { (1, 2), (0, 0), (1, 3), (0, 1) }) yield return Stone(On(timeline, x));
+            for (var x = -1; x <= 2; x++) yield return Stone(On(0, x));
             yield return WaitUntil(() => app.IsResultShown, "the row that won");
             yield return null;
             yield return null;
@@ -1281,8 +1266,12 @@ namespace Caro5D.Game
                     var count = app.Session.State.History.Count;
                     yield return Play(app, new Move(timeline, 2 * turn, new Cell(4 - turn, 4)));
                     if (app.Session.State.History.Count == count) Debug.LogError($"turn {turn + 1}: the stone on timeline {timeline} was not played: {app.Hud.Message}");
+                    // A stone comes back before the computer answers the turn, and not after.
+                    if (timeline < 2 && !root.Q("undo").enabledSelf) Debug.LogError("in a run a stone of the turn that goes on cannot be taken back");
                     yield return WaitUntil(() => !app.IsBusy && !app.Session.IsComputersTurn, "the computer");
                 }
+
+            if (root.Q("undo").enabledSelf) Debug.LogError("in a run a turn that the computer answered can be taken back");
 
             // Back to the first board: three turns, one energy.
             var before = app.Session.State;
@@ -1353,7 +1342,14 @@ namespace Caro5D.Game
             for (var step = 0; step < 300; step++)
             {
                 yield return WaitUntil(() => !app.IsBusy, "the computer");
-                if (app.Session.State.Result != GameResult.InProgress) yield break;
+                if (app.Session.State.Result != GameResult.InProgress)
+                {
+                    // The strip says nothing until the row that won is drawn.
+                    yield return WaitUntil(() => app.IsResultShown, "the row that won");
+                    yield return null;
+                    yield return null;
+                    yield break;
+                }
                 yield return Play(app, new Bot(seed + step, like).Choose(app.Session.State));
             }
             Debug.LogError("the game does not come to an end");
@@ -1447,7 +1443,7 @@ namespace Caro5D.Game
                 yield return Click(app, button);
                 yield return WaitUntil(() => !app.IsBusy, "the next game");
                 var state = app.Session.State;
-                if (state.History.Count != 0 || state.Setup.Timelines != 2 || state.Setup.X.ExpandCards != 1 || app.Session.Computer != Side.O || app.Level != level
+                if (state.History.Count != 0 || state.Setup.Timelines != 1 || state.Setup.X.ExpandCards != 1 || app.Session.Computer != Side.O || app.Level != level
                     || app.Hud.IsCovering || app.View.IsLit || IsShown(root.Q(button)))
                     Debug.LogError($"after {button}: {state.History.Count} moves, {state.Setup.Timelines} timelines, the computer plays {app.Session.Computer} at {app.Level}, lit {app.View.IsLit}");
             }

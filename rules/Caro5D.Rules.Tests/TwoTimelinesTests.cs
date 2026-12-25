@@ -5,11 +5,11 @@ using NUnit.Framework;
 
 namespace Caro5D.Rules.Tests
 {
-    /// <summary>Games that begin with two timelines, as the full game does.</summary>
+    /// <summary>Games that begin with two timelines, which the start screen can set.</summary>
     [Parallelizable(ParallelScope.All)]
     public class TwoTimelinesTests
     {
-        static readonly GameSetup Two = GameSetup.Default;
+        static readonly GameSetup Two = TestGame.TwoTimelines;
 
         static GameState Play(string moves) => TestGame.Play(GameState.Start(Two), moves.Split(','));
 
@@ -26,9 +26,14 @@ namespace Caro5D.Rules.Tests
             Assert.That((state.ToMove, state.PlayableTimelines), Is.EqualTo((Side.O, new[] { 0, 1 })));
         }
 
+        /// <summary>A second board is there only when somebody goes back in time.</summary>
         [Test]
-        public void TheFullGame_HasTwo_AndTheLessonHasOne() =>
-            Assert.That((GameSetup.Default.Timelines, Lesson.Setup.Timelines), Is.EqualTo((2, 1)));
+        public void EveryUsualGame_BeginsWithOneBoard()
+        {
+            Assert.That((GameSetup.Default.Timelines, GameSetup.First.Timelines, Lesson.Setup.Timelines), Is.EqualTo((1, 1, 1)));
+            string Hand(PlayerSetup hand) => $"{hand.Energy},{hand.ExpandCards},{hand.RotateCards}";
+            Assert.That(new[] { GameSetup.Default, GameSetup.First }.SelectMany(s => new[] { Hand(s.X), Hand(s.O) }), Is.EqualTo(new[] { "6,1,1", "6,1,1", "6,0,0", "6,0,0" }));
+        }
 
         [Test]
         public void StonesOnBothFirstTimelines_CountForARowOverThem()
@@ -82,16 +87,6 @@ namespace Caro5D.Rules.Tests
             Assert.That(table.AxesOf(1, 0), Is.EqualTo(Axes.Straight));
             Assert.That(table.AxesOf(1, 1), Is.EqualTo(Axes.Straight.After(Card.Rotate90)));
             Assert.That(table.AxesOf(0, 1), Is.EqualTo(Axes.Straight));
-        }
-
-        /// <summary>With one timeline the first fourteen turns are plain caro on a small board, and somebody new sees nothing of the game.</summary>
-        [Test]
-        public void TheFirstGame_HasTwoTimelinesAndNoCards()
-        {
-            var first = GameSetup.First;
-            Assert.That(first.Timelines, Is.EqualTo(2));
-            foreach (var hand in new[] { first.X, first.O })
-                Assert.That((hand.Energy, hand.ExpandCards, hand.RotateCards), Is.EqualTo((6, 0, 0)));
         }
 
         /// <summary>Whole games of the bot, so that every helper has seen such games.</summary>

@@ -56,7 +56,7 @@ Bổ sung cho [thiết kế chính](2026-12-24-caro-5d-design.md). Phần D đã
 - Đã thử: "chọn các quân của một lượt cùng lúc" làm máy yếu đi (36–46% trong 200 ván), nên không dùng.
 - Ngưỡng: mức Khó thắng mức Thường mới từ 60% trở lên trên 400 ván. **Không đạt thì không thêm mức Khó trong đợt này**, và ghi lại số đo.
 
-**A4. Ván đầu mở bằng hai timeline.** "First game (no cards)" ("Ván đầu (không thẻ)") đổi từ một timeline sang hai. Vẫn không có thẻ. Bài học 1 phút giữ nguyên một timeline. Nút "Start with two timelines" vẫn còn, ai muốn một timeline thì tắt.
+*(Bỏ từ tối 2026-12-25: mọi ván lại mở bằng một bàn, theo yêu cầu của bạn.)* **A4. Ván đầu mở bằng hai timeline.** "First game (no cards)" ("Ván đầu (không thẻ)") đổi từ một timeline sang hai. Vẫn không có thẻ. Bài học 1 phút giữ nguyên một timeline. Nút "Start with two timelines" vẫn còn, ai muốn một timeline thì tắt.
 
 ## 3. Phần B: vòng "ván nữa"
 

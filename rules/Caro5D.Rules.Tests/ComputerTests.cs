@@ -144,7 +144,7 @@ namespace Caro5D.Rules.Tests
             session.Click(At(0, 2, 1, 0));
             var now = session.State;
             Assert.That(session.RewindTo(TestGame.PlayWith("6,1,1", "6,1,1", "0 0 2 2, 0 1 1 1")), Is.False);
-            Assert.That(session.RewindTo(GameState.Start(GameSetup.Default)), Is.False);
+            Assert.That(session.RewindTo(GameState.Start(TestGame.TwoTimelines)), Is.False);
             Assert.That(session.State, Is.SameAs(now));
             Assert.That(session.IsPractice, Is.False);
         }
@@ -161,7 +161,7 @@ namespace Caro5D.Rules.Tests
 
         [Test]
         public void BetweenTwoPeople_NothingCounts() =>
-            Assert.That(new Session(GameState.Start(GameSetup.Default)).Counts, Is.False);
+            Assert.That(new Session(GameState.Start(TestGame.TwoTimelines)).Counts, Is.False);
 
         [Test]
         public void WhatTheComputerDidBesidesAStone_IsSaid()
@@ -217,7 +217,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void WholeGames_CanBePlayedAgainstTheComputer([Values] Side computer, [Range(0, 5)] int seed)
         {
-            var session = new Session(GameState.Start(GameSetup.Default), computer);
+            var session = new Session(GameState.Start(TestGame.TwoTimelines), computer);
             var (bot, player) = (new Bot(seed), new Bot(seed + 100));
             while (session.State.Result == GameResult.InProgress)
             {

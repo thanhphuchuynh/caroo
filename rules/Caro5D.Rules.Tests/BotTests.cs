@@ -54,7 +54,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void Bot_WinsTheSimpleWay([Range(0, 5)] int seed)
         {
-            var state = TestGame.Play(GameState.Start(GameSetup.Default), WonWithoutJumps.Split(','));
+            var state = TestGame.Play(GameState.Start(TestGame.TwoTimelines), WonWithoutJumps.Split(','));
             while (state.ToMove == Side.X)
             {
                 var move = new Bot(seed).Choose(state);
@@ -72,7 +72,7 @@ namespace Caro5D.Rules.Tests
 
         static GameState AfterTheTurnOf(Bot bot, string moves)
         {
-            var state = TestGame.Play(GameState.Start(GameSetup.Default), moves.Split(','));
+            var state = TestGame.Play(GameState.Start(TestGame.TwoTimelines), moves.Split(','));
             var side = state.ToMove;
             while (state.ToMove == side) state = state.TryApply(bot.Choose(state)).State;
             return state;
@@ -95,7 +95,7 @@ namespace Caro5D.Rules.Tests
             Parallel.For(0, 20, seed =>
             {
                 var (x, o) = (new Bot(2 * seed + 1), new Bot(2 * seed + 2));
-                var state = GameState.Start(GameSetup.Default);
+                var state = GameState.Start(TestGame.TwoTimelines);
                 while (state.Result == GameResult.InProgress)
                 {
                     var move = (state.ToMove == Side.X ? x : o).Choose(state);
@@ -148,7 +148,7 @@ namespace Caro5D.Rules.Tests
             {
                 var easy = seed % 2 == 0 ? Side.X : Side.O;
                 var (bot, other) = (new Bot(seed, Level.Easy), new Bot(seed + 100));
-                var state = GameState.Start(GameSetup.Default);
+                var state = GameState.Start(TestGame.TwoTimelines);
                 while (state.Result == GameResult.InProgress)
                 {
                     var move = state.ToMove == easy ? bot.Choose(state) : other.Choose(state);
@@ -173,7 +173,7 @@ namespace Caro5D.Rules.Tests
             Parallel.For(0, 16, seed =>
             {
                 var (hard, other) = (new Bot(seed, Level.Hard), new Bot(seed + 100));
-                var state = GameState.Start(GameSetup.Default);
+                var state = GameState.Start(TestGame.TwoTimelines);
                 while (state.Result == GameResult.InProgress)
                 {
                     var isHard = state.ToMove == Side.O;

@@ -90,7 +90,7 @@ namespace Caro5D.Rules.Tests
         static GameState OneTimeline(string moves, int count = int.MaxValue) => TestGame.Play(moves.Split(',').Take(count).ToArray());
 
         static GameState TwoTimelines(string moves, int count = int.MaxValue) =>
-            TestGame.Play(GameState.Start(GameSetup.Default), moves.Split(',').Take(count).ToArray());
+            TestGame.Play(GameState.Start(TestGame.TwoTimelines), moves.Split(',').Take(count).ToArray());
 
         /// <summary>The game after no move, after one move, and so on.</summary>
         static List<GameState> Positions(GameState start, string moves)
@@ -499,8 +499,8 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void AfterStonesAreTakenBack_TheScoreIsWhatTheGameOnTheTableIsWorth([Values] Side player)
         {
-            var passed = Positions(GameState.Start(GameSetup.Default), PassedUp);
-            var eight = Positions(GameState.Start(GameSetup.Default), EightRows);
+            var passed = Positions(GameState.Start(TestGame.TwoTimelines), PassedUp);
+            var eight = Positions(GameState.Start(TestGame.TwoTimelines), EightRows);
             var scorer = new Scorer(player);
             string[] Look(GameState game)
             {
@@ -533,7 +533,7 @@ namespace Caro5D.Rules.Tests
             var missed = Positions(GameState.Start(TestGame.OneTimeline), TestGame.Missed + ", 0 8 3 0");
             var blocked = Positions(GameState.Start(TestGame.OneTimeline), TestGame.FourToBlock + ", 0 7 3 0");
             var trick = Positions(GameState.Start(TestGame.OneTimeline), TrickWon);
-            var back = Positions(GameState.Start(GameSetup.Default), OGoesBack);
+            var back = Positions(GameState.Start(TestGame.TwoTimelines), OGoesBack);
             var shown = new[]
             {
                 missed[7], missed[10], missed[11],  // the game grew, and ended
@@ -581,7 +581,7 @@ namespace Caro5D.Rules.Tests
         public void WholeGamesOfTheComputer_PayTheWinnerAndNotTheLoser([Range(1, 4)] int seed)
         {
             var (x, o) = (new Bot(2 * seed + 1), new Bot(2 * seed + 2));
-            var positions = new List<GameState> { GameState.Start(GameSetup.Default) };
+            var positions = new List<GameState> { GameState.Start(TestGame.TwoTimelines) };
             while (positions[positions.Count - 1].Result == GameResult.InProgress)
             {
                 var state = positions[positions.Count - 1];

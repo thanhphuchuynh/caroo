@@ -58,7 +58,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void DangerAndChance_SayWhere()
         {
-            var five = TestGame.Play(GameState.Start(GameSetup.Default), NearWinTests.FiveTimelines.Split(','));
+            var five = TestGame.Play(GameState.Start(TestGame.TwoTimelines), NearWinTests.FiveTimelines.Split(','));
             Assert.That(Texts.Danger(five, 1), Is.EqualTo("X có thể thắng lượt tới ở timeline +4 (2/2)"));
             var trick = TestGame.Play(TestGame.Trick.TrimEnd(',', ' ').Split(','));
             Assert.That(Texts.Danger(trick), Is.EqualTo("X có thể thắng lượt tới qua timeline 0 và +1, mỗi bên một quân"));
@@ -238,8 +238,8 @@ namespace Caro5D.Rules.Tests
                 "nơi những món trong hộp bút làm các ván sau khác đi. Thua một ván là dừng."));
             Assert.That(Texts.Rules, Does.StartWith("Thắng khi có 5 quân liền một hàng trên một bàn."));
             Assert.That(Texts.Rules, Does.Not.Contain("\r"));
-            Assert.That(Texts.Rules, Does.Contain("Ván đấu mở đầu bằng hai timeline, nên lượt đầu tiên đã đánh hai bàn."));
-            Assert.That(Texts.Rules, Does.Not.Contain("chỉ có một"));
+            Assert.That(Texts.Rules, Does.Contain("Ván đấu mở đầu bằng một bàn. Khi có người nhảy về quá khứ thì có thêm timeline, " +
+                "và nhiều bàn cùng tới lượt thì phải đánh hết trong lượt đó. Nếu không, ai cũng sẽ bỏ mặc bàn mình đang thua."));
         }
 
         [Test]
