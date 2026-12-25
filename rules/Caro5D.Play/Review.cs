@@ -58,7 +58,7 @@ namespace Caro5D.Play
         /// One stone after the other: the first ordinary one after which the winner has no strike. Cells on the winner's
         /// threats are tried first, because that is where a stone can stop something.
         /// </summary>
-        static IReadOnlyList<Move> Better(GameState before, Side winner, long budget)
+        internal static IReadOnlyList<Move> Better(GameState before, Side winner, long budget)
         {
             var search = new StrikeSearch(budget);
             var turn = new List<Move>();

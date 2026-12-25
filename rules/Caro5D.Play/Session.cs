@@ -32,6 +32,9 @@ namespace Caro5D.Play
     /// </summary>
     public sealed class Session
     {
+        // The words of a written game that are not stones.
+        const string Stays = "stays", Erased = "erased", Advised = "advised", Practice = "practice";
+
         public GameState State { get; private set; }
         public Pending? Pending { get; private set; }
 
@@ -51,18 +54,33 @@ namespace Caro5D.Play
 
         /// <summary>
         /// The games before each stone that can be taken back, the latest on top. Between two people those are the stones that the
-        /// last side has played since the other one, and against the computer all stones of the player.
+        /// last side has played since the other one, and against the computer all stones of the player. In a run only those
+        /// that the computer has not answered.
         /// </summary>
         readonly Stack<GameState> taken = new Stack<GameState>();
 
-        public Session(GameState start, Side? computer = null) => (State, Computer) = (start, computer);
+        readonly IReadOnlyCollection<Item>? items;
+
+        /// <summary>In a run: the game before the first stone of the player's last turn that the computer has answered.</summary>
+        GameState? answered;
+
+        bool erased, advised;
+
+        /// <param name="items">What the player holds in a game of a run, or null outside a run.</param>
+        public Session(GameState start, Side? computer = null, IReadOnlyCollection<Item>? items = null) =>
+            (State, Computer, this.items) = (start, computer, items);
+
+        /// <summary>
+        /// True for a game of a run. There a stone comes back only inside the turn that goes on, or no game could be lost.
+        /// </summary>
+        public bool IsRun => items != null;
 
         /// <summary>
         /// A side can take its stones back until the opponent plays. Often a turn is only one stone, so waiting for the end of
         /// the turn would not help against a wrong click. The computer does not mind: there the player can go back as far as
-        /// wanted, also after the end, to try something else.
+        /// wanted, also after the end, to try something else. In a run it is as between two people.
         /// </summary>
-        public bool CanUndo => Pending == null && taken.Count > 0 && (Computer != null || State.Result == GameResult.InProgress);
+        public bool CanUndo => Pending == null && taken.Count > 0 && ((Computer != null && !IsRun) || State.Result == GameResult.InProgress);
 
         public void Undo()
         {
@@ -72,6 +90,83 @@ namespace Caro5D.Play
                 IsPractice |= GameState.MoverOf(State.History[i].Board) == Computer;
             State = before;
             Cancel();
+        }
+
+        bool Has(Item item) => items != null && items.Contains(item);
+
+        /// <summary>
+        /// True when the Eraser can be used: once per game, when the computer has answered a turn and the player is to move, or
+        /// when that answer has just won the game. Never after the player won, and never in a game that nobody won.
+        /// </summary>
+        public bool CanErase => !erased && answered != null && Has(Item.Eraser)
+            && (State.ToMove != null ? !IsComputersTurn : State.WinningLine is Line win && win.Side == Computer);
+
+        /// <summary>
+        /// The Eraser: back to the start of the player's last turn that the computer has answered. The answer is gone with it,
+        /// and so are the stones of a turn that was begun since. That is what the item is for, so it makes no practice game.
+        /// </summary>
+        public void Erase()
+        {
+            if (!CanErase) return;
+            State = answered!;
+            taken.Clear();
+            erased = true;
+            Cancel();
+        }
+
+        /// <summary>True when the Magnifier can be asked: once per game, when the player is to move.</summary>
+        public bool CanAdvise => !advised && Has(Item.Magnifier) && State.ToMove != null && !IsComputersTurn;
+
+        /// <summary>
+        /// Uses the Magnifier up and gives the game to look at with <see cref="Advice.For"/>, or null when it cannot be asked.
+        /// The looking takes a while, so it is not done here.
+        /// </summary>
+        public GameState? TakeAdvice()
+        {
+            if (!CanAdvise) return null;
+            advised = true;
+            Cancel();
+            return State;
+        }
+
+        /// <summary>
+        /// The game on one line, to go on with it after the app was closed: its stones in order, and the help that was used.
+        /// The stones before "stays" cannot come back any more. A preview is not written.
+        /// </summary>
+        public string Write()
+        {
+            var words = State.History.Select(m => m.ToString()).ToList();
+            var oldest = !erased && answered != null ? answered : taken.Count > 0 ? taken.Last() : State;
+            if (oldest.History.Count > 0) words.Insert(oldest.History.Count, Stays);
+            if (erased) words.Add(Erased);
+            if (advised) words.Add(Advised);
+            if (IsPractice) words.Add(Practice);
+            return string.Join(", ", words);
+        }
+
+        /// <summary>
+        /// The game that <see cref="Write"/> wrote down. The stones that can still come back are played again one by one, the
+        /// way a live game plays them, so taking back leads to the same games as before.
+        /// </summary>
+        /// <exception cref="FormatException">The line is not a game with this setup.</exception>
+        public static Session Read(string line, GameSetup setup, Side? computer, IReadOnlyCollection<Item>? items)
+        {
+            var session = new Session(GameState.Start(setup), computer, items);
+            foreach (var word in line.Trim() == "" ? new string[0] : line.Split(',').Select(w => w.Trim()))
+            {
+                if (word == Stays) session = new Session(session.State, computer, items);
+                else if (word == Erased) session.erased = true;
+                else if (word == Advised) session.advised = true;
+                else if (word == Practice) session.IsPractice = true;
+                else
+                {
+                    var result = session.State.TryApply(Move.Parse(word));
+                    if (result.Error != MoveError.None) throw new FormatException($"\"{word}\" is not allowed: {result.Error}.");
+                    session.Play(result.State);
+                }
+            }
+            session.Message = "";
+            return session;
         }
 
         /// <summary>
@@ -184,6 +279,12 @@ namespace Caro5D.Play
         {
             Message = NotALine.At(after, new Step(State, after).Stone) is NotALine line ? Texts.Of(line) : "";
             if (Computer == null && taken.Count > 0 && taken.Peek().ToMove != State.ToMove) taken.Clear();
+            if (IsRun && IsComputersTurn && taken.Count > 0)
+            {
+                // The answer closes the player's turn: its stones stay, and only the Eraser goes back before the first of them.
+                answered = taken.Last();
+                taken.Clear();
+            }
             if (!IsComputersTurn) taken.Push(State);
             State = after;
             Pending = null;
