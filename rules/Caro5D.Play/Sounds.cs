@@ -7,7 +7,7 @@ using Caro5D.Rules;
 
 namespace Caro5D.Play
 {
-    public enum Sound { StoneX, StoneO, Timeline, Card, Erase, Alert, Press, Win, Lose, Note1, Note2, Note3, Note4, Note5 }
+    public enum Sound { StoneX, StoneO, Timeline, Card, Erase, Alert, Press, Win, Lose, Note1, Note2, Note3, Note4, Note5, Coin, Purchase }
 
     /// <summary>
     /// The sounds of the game, made of numbers: a pencil on paper, tape, a rubber, knocks on the desk and a few notes. There
@@ -18,7 +18,7 @@ namespace Caro5D.Play
         /// <summary>Samples in a second. One channel.</summary>
         public const int Rate = 44100;
 
-        const double C4 = 261.63, E4 = 329.63, C5 = 523.25, D5 = 587.33, E5 = 659.25, G5 = 783.99, A5 = 880.00, C6 = 1046.50;
+        const double C4 = 261.63, E4 = 329.63, C5 = 523.25, D5 = 587.33, E5 = 659.25, G5 = 783.99, A5 = 880.00, C6 = 1046.50, E6 = 1318.51, G6 = 1567.98;
 
         static readonly ConcurrentDictionary<Sound, float[]> made = new ConcurrentDictionary<Sound, float[]>();
 
@@ -89,6 +89,11 @@ namespace Caro5D.Play
                 case Sound.Note4: return Finish(.45f, (0, Note(G5, .26, .09)));
                 case Sound.Note5: return Finish(.45f, (0, Note(A5, .26, .09)));
                 case Sound.Win: return Finish(.5f, (0, Note(C5, .5, .22)), (.03, Note(E5, .5, .22)), (.06, Note(G5, .5, .22)), (.09, Note(C6, .5, .22)));
+
+                // A coin for points: one ping, higher than every other note and gone at once, because several come in a row.
+                // Something bought is two of them, going up.
+                case Sound.Coin: return Finish(.3f, (0, Note(E6, .09, .03)));
+                case Sound.Purchase: return Finish(.35f, (0, Note(C6, .12, .04)), (.1, Note(G6, .12, .05)));
                 default: return Finish(.3f, (0, Note(E4, .22, .12)), (.2, Note(C4, .24, .14)));
             }
         }

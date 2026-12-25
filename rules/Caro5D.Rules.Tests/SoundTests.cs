@@ -43,6 +43,35 @@ namespace Caro5D.Rules.Tests
         public void TheKnocks_AreLowerThanTheNotes() =>
             Assert.That(Crossings(Sounds.Samples(Sound.Alert)), Is.LessThan(Crossings(Sounds.Samples(Sound.Note1))));
 
+        /// <summary>The pitch between two moments, in seconds, from how often the wave changes its sign there.</summary>
+        static double Pitch(float[] samples, double from, double to)
+        {
+            var (first, last) = ((int)(from * Sounds.Rate), (int)(to * Sounds.Rate));
+            return Enumerable.Range(first + 1, last - first - 1).Count(i => samples[i - 1] < 0 != samples[i] < 0) / (2 * (to - from));
+        }
+
+        static double Milliseconds(float[] samples) => 1000.0 * samples.Length / Sounds.Rate;
+
+        /// <summary>The pitch is measured after the first hundredths of a second, when the bright start of a note is gone.</summary>
+        [Test]
+        public void ACoin_IsOneShortBrightPing()
+        {
+            var coin = Sounds.Samples(Sound.Coin);
+            Assert.That(Milliseconds(coin), Is.EqualTo(90).Within(10));
+            Assert.That(coin.Max(Math.Abs), Is.EqualTo(.3f).Within(.001f));
+            Assert.That(Pitch(coin, .02, .08), Is.EqualTo(1320).Within(40));
+        }
+
+        [Test]
+        public void APurchase_IsTwoPingsGoingUp()
+        {
+            var purchase = Sounds.Samples(Sound.Purchase);
+            Assert.That(Milliseconds(purchase), Is.EqualTo(220).Within(20));
+            Assert.That(purchase.Max(Math.Abs), Is.EqualTo(.35f).Within(.001f));
+            Assert.That(Pitch(purchase, .02, .09), Is.EqualTo(1047).Within(30), "the first ping");
+            Assert.That(Pitch(purchase, .14, .21), Is.EqualTo(1568).Within(45), "the second one, alone");
+        }
+
         [Test]
         public void AStone_SoundsLikeItsSide()
         {
