@@ -86,6 +86,22 @@ namespace Caro5D.Rules.Tests
             Assert.That(new StrikeSearch(Plenty).Hold(after, Side.X, 1), Is.EqualTo(Verdict.Win), "O cannot stop it");
         }
 
+        /// <summary>
+        /// From another game between the bots, X to move with two boards. There is a win by force, with a stone that goes back in
+        /// time. The hard level does not find it, and the stone it would play gives the win away.
+        /// </summary>
+        const string AWinTheHardLevelMisses = "1 0 0 1, 0 0 -1 1, 1 1 -1 1, 0 1 0 0, 1 2 0 0, 0 2 -1 0, 0 3 -1 -1, 1 3 0 -1, 0 4 -2 -1, 1 4 1 2, 1 5 -1 0, 0 5 1 1";
+
+        [Test]
+        public void AWinThatTheHardLevelMisses_IsShownAllTheSame()
+        {
+            var state = TestGame.Play(GameState.Start(GameSetup.Default), AWinTheHardLevelMisses.Split(','));
+            var (advice, after) = Ask(state);
+            Assert.That(advice.Kind, Is.EqualTo(AdviceKind.Wins));
+            Assert.That(advice.Moves[0].ToString(), Is.Not.EqualTo(new Bot(state.History.Count, Level.Hard).Choose(state).ToString()));
+            Assert.That(new StrikeSearch(Plenty).Hold(after, Side.X, 1), Is.EqualTo(Verdict.Win), "O cannot stop it");
+        }
+
         [Test]
         public void ARowThatMustBeStopped_IsStopped()
         {
@@ -102,6 +118,16 @@ namespace Caro5D.Rules.Tests
             Assert.That(advice.Kind, Is.EqualTo(AdviceKind.Holds));
             Assert.That(advice.Moves.Select(m => m.Timeline), Is.EquivalentTo(Enumerable.Range(0, timelines)));
             Assert.That(after.ToMove, Is.EqualTo(Side.O));
+        }
+
+        [Test]
+        public void TheLastStoneOfAGameThatNobodyWins_Holds()
+        {
+            var moves = WinTests.FullBoardMoves();
+            var (advice, after) = Ask(TestGame.PlayWith("0,0,0", "0,0,0", string.Join(",", moves.Take(moves.Length - 1))));
+            Assert.That(advice.Kind, Is.EqualTo(AdviceKind.Holds));
+            Assert.That(advice.Moves.Select(m => m.ToString()), Is.EqualTo(new[] { moves[moves.Length - 1] }));
+            Assert.That(after.Result, Is.EqualTo(GameResult.Draw));
         }
 
         [Test]
