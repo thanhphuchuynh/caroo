@@ -132,6 +132,7 @@ namespace Caro5D.Game
             if (Has("-run")) yield return PlayARun(app);
             if (Has("-help")) yield return HelpInARun(app);
             if (Has("-boss")) yield return Boss(app);
+            if (Has("-full")) yield return FullOfThings(app);
             if (Argument("-cancel") is string cancelled) yield return CancelPreview(app, Move.Parse(cancelled));
 
             // For pictures: a puzzle at its start, or the list of them.
@@ -153,7 +154,7 @@ namespace Caro5D.Game
                 app.Session.ChooseCard(move.Card);
                 if (app.Session.Pending == null || app.Session.Message != "") Debug.LogError($"cannot preview {preview}: {app.Session.Message}");
             }
-            if (Argument("-puzzle") != null || Has("-puzzle-list") || Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds") || Has("-win-drawn") || Has("-puzzles") || Has("-points") || Has("-run") || Has("-help") || Has("-boss"))
+            if (Argument("-puzzle") != null || Has("-puzzle-list") || Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds") || Has("-win-drawn") || Has("-puzzles") || Has("-points") || Has("-run") || Has("-help") || Has("-boss") || Has("-full"))
             {
                 app.View.Finish();
                 if (Argument("-shot") is string picture) yield return Shoot(picture);
@@ -1172,6 +1173,41 @@ namespace Caro5D.Game
             if (!IsShown(root.Q("to-shop")) || IsShown(root.Q("end-run")) || Caption("score-O") != Texts.Coins(run.Coins) || root.Q("pops").Query<Label>().ToList().Count == 0)
                 Debug.LogError($"after the win as O the strip and the label are wrong: \"{Caption("score-O")}\"");
             if (root.Q<Label>("score")?.text != Texts.Earned(app.Points)) Debug.LogError($"the strip says \"{root.Q<Label>("score")?.text}\" about the coins");
+        }
+
+        /// <summary>Five things is the most. The shop says so, sells nothing more, and sells again when one is dropped.</summary>
+        IEnumerator FullOfThings(App app)
+        {
+            var root = app.Rig.Surface.panel.visualTree;
+            string Caption(string name) => root.Q(name) is VisualElement element && IsShown(element) ? element.Q<Label>().text : "(none)";
+            bool CanPress(int place) => root.Q($"offer-{place}") is VisualElement slip && slip.enabledSelf;
+
+            // Rich enough for anything: three things, three others, and two of those.
+            var run = Caro5D.Play.Run.Start(1, Enum.GetValues(typeof(Item)).Cast<Item>().ToList()).AfterGame(GameResult.XWins, 9000);
+            foreach (var place in new[] { 0, 1, 2 }) run = run.Buy(place);
+            run = run.Reroll();
+            foreach (var place in new[] { 0, 1 }) run = run.Buy(place);
+            app.ContinueWith(run);
+            yield return null;
+            if (!IsShown(root.Q("shop")) || app.Run!.Items.Count != 5 || !(app.Run.Offers[2] is Item left))
+            {
+                Debug.LogError($"the shop of a run with five things is not open: {app.Run?.Items.Count} things");
+                yield break;
+            }
+            if (Caption("shop-full") != Texts.Full || Caption("yours") != Texts.Yours(5, 5) || CanPress(2))
+                Debug.LogError($"with five things the shop says \"{Caption("shop-full")}\", \"{Caption("yours")}\", and the last thing can be bought: {CanPress(2)}");
+            foreach (var item in app.Run.Items)
+                if (!IsShown(root.Q($"held-{item}")) || Caption($"drop-{item}") != Texts.Drop) Debug.LogError($"{item} is not among the things of the player, with a way to drop it");
+            yield return Click(app, "offer-2");
+            if (app.Run.Items.Count != 5) Debug.LogError("a sixth thing was bought");
+
+            var dropped = app.Run.Items[0];
+            yield return Click(app, $"drop-{dropped}");
+            yield return Click(app, $"drop-{dropped}");
+            if (app.Run.Items.Count != 4 || app.Run.Items.Contains(dropped) || IsShown(root.Q("shop-full")) || Caption("yours") != Texts.Yours(4, 5) || !CanPress(2))
+                Debug.LogError($"after dropping {dropped}: {app.Run.Items.Count} things, \"{Caption("yours")}\", the last thing can be bought: {CanPress(2)}");
+            yield return Click(app, "offer-2");
+            if (app.Run.Items.Count != 5 || !app.Run.Items.Contains(left) || !IsShown(root.Q("shop-full"))) Debug.LogError($"after buying {left} in the free place: {app.Run.Items.Count} things");
         }
 
         static IEnumerable<Move> Ordinary(GameState state) =>
