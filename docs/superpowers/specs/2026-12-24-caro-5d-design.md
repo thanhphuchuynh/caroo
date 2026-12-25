@@ -247,6 +247,26 @@ Lý do thử: với luật một timeline, khoảng 14 lượt đầu chỉ là 
 - Đã thử thêm ba timeline: X thắng 60%, và lượt nào cũng ba bàn. Hai bàn 5x5: dài hơn, 17 lượt và 36 nước. Cả hai chỉ chạy 60 ván.
 - Đòn thắng chắc: cả 490 kiểu lượt đầu của X đều có nước đáp chặn được đòn dài 2 lượt. Dò đòn 3 lượt không xong trong thời gian cho phép, nên **chưa biết**. Trong 800 ván, ván ngắn nhất kết thúc ở lượt 8.
 
+#### Đo lại sau khi sửa máy (ngày 2026-12-25)
+
+Chạy bằng lệnh mới của Lab, `duel <số ván mỗi màu> <mức A> <mức B> 2`, đủ thẻ, hai timeline. "Trước" là commit `bdb52db`.
+
+| | Trước | Sau |
+|---|---|---|
+| Ván máy Thường đấu nhau kết thúc vì bên thua bỏ chặn dù còn nước chặn, trên 300 ván | 105 | 0 |
+| Máy Thường thắng máy Dễ | 63% (300 ván) | 71% (400 ván) |
+| Máy Khó thắng máy Thường | chưa có mức Khó | 66% (400 ván) |
+| Số lần nhảy của mỗi bên trong một ván, Thường đấu Thường | 0,8 | 1,3 |
+| Ván thắng có nước nhảy của bên thắng trong hai lượt cuối | 6% | 38% |
+| Độ dài ván, Thường đấu Thường, giữa bảng xếp / một phần mười dài nhất | 13 / 21 lượt | 13 / 19 lượt |
+| X thắng, Thường đấu Thường | 53% | 57% |
+
+- Máy cũ chọn từng quân riêng lẻ. Lượt có hai bàn thì quân đầu không biết cả lượt phải chặn hết. Giờ quân chưa phải quân cuối chỉ được đánh khi các bàn còn lại vẫn đủ để chặn.
+- Máy cũ nhảy ngẫu nhiên ở 8% số nước. Giờ nó chỉ nhảy khi nước nhảy tạo ra một hàng trên timeline mới còn thiếu đúng một quân, và thế cờ tốt hơn nước thường tốt nhất.
+- Đã thử luật lỏng hơn, "tạo ra bất kỳ đường dọa nào": mỗi bên nhảy 1,9 lần, nhưng ván dài 16 lượt, 44 quân, cuối ván có 5,7 timeline. Luật chặt giữ ván ở 13 lượt, 28 quân, 4,1 timeline, và máy mạnh hơn một chút.
+- X vẫn thắng 57% ở mức máy này. Chưa bù cho O.
+- Chi tiết và các số đo khác: [thiết kế "hay hơn và muốn chơi lại"](2026-12-25-hay-va-muon-choi-lai-design.md).
+
 ### 3.11. Định nghĩa chính xác
 
 Phần này là chuẩn để viết code. Nếu câu chữ ở trên gây hiểu khác, theo phần này.
@@ -316,13 +336,19 @@ Phần này là chuẩn để viết code. Nếu câu chữ ở trên gây hiể
   - **Bài học 1 phút** (`Caro5D.Play/Lesson.cs`): bấm theo ô được đánh dấu, 5 quân là thắng xuyên hai timeline. Người chưa chơi lần nào thấy nút này nổi nhất, và ván mặc định là ván không thẻ.
   - Trục x, y, z chỉ vẽ ở bàn đã xoay. Phím tắt của hai thẻ là E và R, vì số 1 và 2 trông như số thẻ còn lại.
 - **Đấu với máy, ngày 2026-12-24** **[Bạn yêu cầu]**: màn bắt đầu chọn hai người, hoặc đấu máy và cầm X hay O. Mặc định là đấu máy và cầm X, vì người mở game thường ngồi một mình.
-  - Máy là `Caro5D.Play/Bot.cs`, chính là máy đã dùng để dò lỗ hổng luật ở bước 1b. Mức **Normal** biết thắng, chặn và ép thắng trong 2 lượt, nhưng nhảy về quá khứ còn ngẫu nhiên.
+  - Máy là `Caro5D.Play/Bot.cs`, chính là máy đã dùng để dò lỗ hổng luật ở bước 1b. Mức **Normal** biết thắng, chặn và ép thắng trong 2 lượt. Lúc đó nó còn nhảy về quá khứ ngẫu nhiên, đã sửa ngày 2026-12-25.
   - Mức **Easy** **[Bạn duyệt]** cũng thắng, chặn và xếp hàng, nhưng không tính trước, không nhảy và không dùng thẻ. Đây là mức chọn sẵn, tới khi người chơi chọn mức khác. App nhớ mức của ván đấu máy gần nhất.
   - Đo bằng người chơi mô phỏng không nhảy và không dùng thẻ, 200 ván mỗi ô. Người chỉ biết caro thường thắng Easy 32%, Normal 11%. Người đọc được gợi ý "sắp thắng" thắng Easy 56%, Normal 40%. Người thật có thể khác.
   - Khi thắng chắc, máy chọn cách ít nhảy nhất, và trong đó chọn quân thường tốt nhất mà vẫn giữ được thắng. Trước đó nó lấy cách đầu tiên tìm thấy: 14% số ván có lượt nhảy từ hai lần trở lên, có lần từ 2 lên 5 timeline trong một lượt. Giờ còn dưới 1%, và máy vẫn thắng ngang như cũ.
   - Máy nghĩ song song với phần vẽ. Nó chờ quân của người chơi hiện xong rồi mới đánh, và không đánh khi người chơi đang mở luật, soi đèn hoặc kéo camera.
   - Người chơi không được xem trước nước của máy. Vì vậy máy nhảy hoặc dùng thẻ thì có dòng chữ nói nó vừa làm gì, và camera cho thấy cả bàn nó nhảy từ đó.
   - Phím Z lấy lại quân của mình cùng các quân máy đánh sau đó, bao nhiêu nước cũng được, kể cả khi ván đã xong.
+- **Hay hơn và muốn chơi lại, ngày 2026-12-25** **[Bạn chọn làm cả bốn phần]**. Thiết kế riêng: [đối thủ, vòng "ván nữa", âm thanh](2026-12-25-hay-va-muon-choi-lai-design.md) và [câu đố](2026-12-25-cau-do-design.md).
+  - **Ba mức máy:** Easy, Normal, Hard. Normal không còn bỏ chặn và chỉ nhảy để dọa thắng. Hard đánh ít ngẫu nhiên hơn và trốn về quá khứ khi mọi nước thường đều thua. Máy nhảy thì app nói lý do, ví dụ "to threaten on timeline +2".
+  - **Ván đầu** mở bằng hai timeline, không thẻ.
+  - **Hết ván:** tờ kết quả ghi thắng thua và chuỗi thắng theo từng mức, có nút "Play again" (cũng là phím Enter). Thắng 3 ván liền thì có nút lên mức. Thua máy thì có nút "Back to board N", đưa ván về bàn mà từ đó máy ép thắng được, kèm nút "Hint". Ván có đi lại quân mà máy đã đáp là ván tập, không tính.
+  - **Âm thanh** tạo bằng code: bút chì, băng keo, giấy, tẩy, tiếng gõ, vài nốt nhạc. Phím M bật tắt. Hàng thắng được vẽ từng ô, mỗi ô một nốt cao dần, rồi tờ kết quả mới hiện.
+  - **Câu đố:** nút "Puzzles" ở màn bắt đầu, 12 câu theo bốn nhóm. Phép dò chấm sau mỗi lượt, nên cách thắng nào đúng hạn cũng được tính.
 - **Đường nối** **[Bạn yêu cầu]**: hàng xuyên bàn nối bằng nét cong mềm, rời bàn này và vào bàn kia theo đúng hướng của hàng. Mỗi lần nhảy có thêm một vòng cung nét đứt, đi từ bàn mới nhất của timeline đó lúc nhảy về bàn quá khứ, ghi số năng lượng đã tốn. Bàn dựng đứng thì vòng cung vồng cao lên. Đây chỉ là nét vẽ: hàng thắng không bao giờ nối qua thời gian.
 - **Soi đèn** **[Bạn chọn]**: phím S. Hai tờ giấy mới nhất của hai timeline kề nhau áp lên đèn, quân của cả hai cùng hiện, nên hàng xuyên bàn thành một hàng thẳng.
   - Quân đánh trực tiếp hiện rõ, quân thừa kế hiện mờ, vì chỉ quân trực tiếp mới tính cho hàng xuyên bàn.
@@ -378,7 +404,8 @@ Mỗi giai đoạn có kế hoạch riêng. Chỉ sang giai đoạn sau khi giai
    - **1b. Dò lỗ hổng.** Máy đánh ngẫu nhiên để bắt lỗi luật. Máy đánh có chiến thuật: biết chặn, tìm hàng 4, tìm hàng xuyên bàn, dùng năng lượng và cả hai loại thẻ. Máy dò nước thắng chắc, tính cả nước nhảy của O. Đạt khi không còn thấy đòn thắng chắc quá sớm. Nếu thấy thì sửa luật trước khi làm giao diện.
    - **1c. Giao diện chơi thử.** Phần bắt buộc ở mục 4, hình khối đơn giản, 2 người chung máy, chạy trên macOS. Có chuyển động cho nước đi và góc nhìn, thêm sau lần chơi thử đầu tiên vì khó nhìn và khó điều khiển. Có một trang luật ngắn. Trước ván chỉnh được năng lượng và số thẻ của từng bên, để người mới chơi ván đầu không có thẻ, và để so ván có thẻ xoay với ván không có.
      - Đã làm, ngày 2026-12-24: app ở `game/`, phần quy tắc hiển thị ở `rules/Caro5D.Play`. `game/check.sh` đánh lại ba ván mẫu bằng chuột giả lập, ở nhiều cỡ cửa sổ, và so với file ván. Cách tổ chức chơi thử nằm ở `docs/playtest/huong-dan.md`.
-     - Chưa làm: chơi thử với người thật.
+     - Đã làm thêm, ngày 2026-12-25: ba mức máy, tờ kết quả có thành tích và "Play again", xem lại ván thua, âm thanh, 12 câu đố.
+     - Chưa làm: chơi thử với người thật. Chưa ai nghe các âm thanh.
    - Cho người khác chơi thử và hỏi: ván dài bao lâu, có hiểu vì sao mình thắng hoặc thua không, có học được đòn mới không, có muốn chơi lại ngay không. Đạt khi người mới chơi trọn một ván mà không cần hỏi luật giữa chừng, và phần lớn muốn chơi lại. Chưa đạt thì sửa luật, chưa sang giai đoạn 2.
 2. **Bản caro hoàn chỉnh cho Steam.** Hướng dẫn chơi, đồ họa riêng, âm thanh, cài đặt, tiếng Việt và tiếng Anh, bản Windows và macOS. Chơi từ xa qua Steam Remote Play Together, không cần server riêng. Xem lại ván theo cây timeline, chỉ ra nước bước ngoặt và cơ hội bị bỏ lỡ. **[Đề xuất]**
 3. **Lớp Balatro.** Thiết kế riêng sau khi luật caro đã ổn.

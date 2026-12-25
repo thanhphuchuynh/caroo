@@ -1,6 +1,6 @@
 # Caro 5D: hay hơn và muốn chơi lại. Thiết kế ngắn
 
-Ngày: 2026-12-25. Trạng thái: bạn đã chọn làm cả bốn phần A, B, C, D ngày 2026-12-25. Chi tiết bên dưới là đề xuất, bạn sửa được.
+Ngày: 2026-12-25. Trạng thái: đã làm xong cả bốn phần A, B, C, D ngày 2026-12-25, trên nhánh `feat/worth-replaying`. Bạn chọn làm cả bốn; chi tiết là đề xuất của tôi, bạn sửa được. Chỗ nào làm khác thiết kế thì ghi ở mục 7.
 
 Bổ sung cho [thiết kế chính](2026-12-24-caro-5d-design.md). Phần D đã có [thiết kế câu đố](2026-12-25-cau-do-design.md) riêng, tài liệu này không lặp lại.
 
@@ -126,3 +126,30 @@ Thường · thắng 12, thua 7 · chuỗi thắng 0
 - B: chuột giả lập thua một ván trong app, bấm "Xem lại lượt", thấy ván về đúng lượt đó, bấm "Gợi ý", rồi "Chơi lại". Thành tích tăng đúng, và ván tập không được tính.
 - C: mỗi loại nước đi gọi đúng tiếng của nó. Tắt âm thì không tiếng nào được gọi. Hàng thắng sáng dần rồi tờ kết quả mới hiện.
 - Sau cùng, đo lại bảng ở mục 1 và ghi vào thiết kế chính, mục 3.10.
+
+## 7. Kết quả và chỗ làm khác thiết kế
+
+Đo bằng `duel`, hai timeline, đủ thẻ.
+
+| Ngưỡng | Đạt? | Số đo |
+|---|---|---|
+| A1: ván kết thúc vì bỏ chặn dưới 5% | đạt | 0 trên 300 ván (trước 105) |
+| A2: máy Thường nhảy từ 1,5 lần mỗi ván | **không đạt** | 1,3 lần khi đấu Thường, 1,0 lần khi đấu Dễ |
+| A2: máy Thường mới không thua máy cũ | đạt | 63% trên 400 ván, đo với luật nhảy lỏng lúc đầu |
+| A3: máy Khó thắng máy Thường từ 60% | đạt | 66% trên 400 ván |
+
+**Làm khác thiết kế**
+
+- **Luật nhảy chặt hơn mục 2 (A2).** Mục 2 viết "tạo ngay một đường dọa thắng". Làm xong thì thấy luật đó kéo ván từ 13 lên 16 lượt, từ 28 lên 44 quân, cuối ván có 5,7 timeline. Luật đang dùng: nước nhảy phải tạo ra một hàng trên timeline mới **còn thiếu đúng một quân**, tức là đối thủ phải đáp ngay. Ván giữ 13 lượt, máy Thường thắng máy Dễ 71% thay vì 69%. Cái giá là ngưỡng 1,5 lần nhảy không đạt.
+- **Máy Thường cũng "trốn" khi nước nhảy có dọa.** Khi mọi nước thường đều thua, nước nhảy nào có dọa cũng tốt hơn, nên luật trên tự cho phép. Chỉ máy Khó mới trốn khi không dọa được gì.
+- **Hai lỗ hổng lộ ra khi làm, đã bịt.** Máy nhảy về đúng bàn mà hàng 4 của đối thủ còn mở, tự trao ván. Và lượt có 5 tới 6 bàn thì phép kiểm "còn chặn hết được không" hết lượt thử, 18% số ván vẫn thua vì bỏ chặn.
+- **Không có tiếng "bàn mới trượt ra".** Mỗi quân đều sinh một bàn, nên sẽ là hai tiếng cho mỗi quân.
+- **"Xem lại lượt N" thành "Back to board N" ("Về lại bàn N").** Màn hình ghi số bàn, không ghi số lượt.
+- **Đi lại quân thắng của chính mình không làm ván thành ván tập.** Chỉ khi lấy lại quân mà máy đã đáp.
+- **Hàng thắng được vẽ lại** khi thắng lần nữa sau khi đi lại.
+
+**Chưa kiểm được**
+
+- **Chưa ai nghe âm thanh.** Tôi chỉ kiểm bằng số: độ dài, độ lớn, không vỡ tiếng, nốt cao dần. Các phép kiểm tra của app không phát tiếng thật, nên đường phát tiếng của Unity chưa được chạy lần nào. File để nghe: `game/out/sounds/*.wav`, tạo bằng `rules/dotnet.sh run --project rules/Caro5D.Lab -c Release -- sounds game/out/sounds`.
+- **Chưa người thật nào chơi.** Mọi số đo là máy đấu máy.
+- Bộ kiểm thử giờ chạy khoảng 2 phút, trước là 30 giây: ván của máy Thường không còn kết thúc sớm vì lỗi.

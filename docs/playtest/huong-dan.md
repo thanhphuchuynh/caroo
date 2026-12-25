@@ -5,7 +5,7 @@ Dành cho người tổ chức buổi chơi thử. Người chơi chỉ cần đ
 ## Chuẩn bị
 
 1. Gửi file `game/out/Caro5D-playtest.zip`. Chưa có thì chạy `game/build.sh`, rồi trong thư mục `game/out` chạy `ditto -c -k --keepParent "Caro 5D.app" Caro5D-playtest.zip`.
-2. Máy cần chạy macOS. Hai người ngồi chung một máy, dùng chung chuột. Chỉ có một người thì đấu với máy: app chọn sẵn mức "Easy" ("Dễ"), thắng được vài ván thì đổi sang "Normal" ("Thường").
+2. Máy cần chạy macOS. Hai người ngồi chung một máy, dùng chung chuột. Chỉ có một người thì đấu với máy: app chọn sẵn mức "Easy" ("Dễ"). Thắng 3 ván liền thì tờ kết quả có nút lên "Normal" ("Thường"), rồi "Hard" ("Khó").
 3. App chưa có chữ ký của Apple, nên lần đầu macOS không cho mở:
    - Bấm đúp vào app, rồi đóng thông báo.
    - Vào **Cài đặt hệ thống**, **Quyền riêng tư & Bảo mật**, kéo xuống dưới và bấm **Vẫn mở**.
@@ -20,6 +20,10 @@ Dành cho người tổ chức buổi chơi thử. Người chơi chỉ cần đ
 6. **So hai cách mở đầu:** sau ván "Full game" ("Đầy đủ"), chơi thêm một ván đủ thẻ nhưng tắt "Start with two timelines" ("Mở đầu bằng 2 timeline"). Hỏi ván nào vui hơn và ván nào rối hơn.
 7. Chỉ đưa trang "Rules" ("Luật") trong app. Không giải thích thêm.
 8. Người chơi hỏi luật thì ghi lại câu hỏi và lúc hỏi, rồi mới trả lời.
+
+Hết ván, tờ kết quả có "Play again" ("Chơi lại", cũng là phím Enter) và số ván thắng thua với mức máy đó. Thua máy thì có thêm "Back to board N" ("Về lại bàn N"): ván quay về bàn mà từ đó máy ép thắng được, và nút "Hint" ("Gợi ý") đánh dấu một nước giữ được ván. Ghi lại người chơi có bấm hai nút này không.
+
+App có âm thanh, phím M để tắt. Chưa ai nghe thử các âm thanh này, nên hãy hỏi người chơi tiếng nào khó chịu.
 
 Cách điều khiển: bấm để đánh, kéo để di chuyển, cuộn để phóng to thu nhỏ, bấm chuột phải để huỷ. Giữ chuột phải rồi kéo để xoay góc nhìn, phím T đổi giữa ba góc có sẵn. Chuột chỉ có một nút thì giữ Option hoặc Shift rồi kéo. Phím Z đi lại, tới khi đối thủ đánh quân đầu tiên. Đấu với máy thì đi lại bao nhiêu nước cũng được. Phím S soi đèn: áp hai bàn mới nhất của hai timeline kề nhau để thấy hàng xuyên bàn. Dòng chữ báo ai sắp thắng cũng bấm được, bấm vào thì tới đúng bàn đó. Các phím khác ghi sẵn trên nút.
 

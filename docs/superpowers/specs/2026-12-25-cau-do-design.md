@@ -1,6 +1,6 @@
 # Câu đố cho Caro 5D: thiết kế ngắn
 
-Ngày: 2026-12-25. Trạng thái: chờ duyệt.
+Ngày: 2026-12-25. Trạng thái: đã làm ngày 2026-12-25, trên nhánh `feat/worth-replaying`. Bạn chọn làm phần này trong popup; tôi coi đó là duyệt thiết kế như đã viết. Chỗ làm khác ghi ở mục 6.
 
 Bổ sung cho [thiết kế chính](2026-12-24-caro-5d-design.md). **[Bạn chọn]** là điều bạn đã chốt, còn lại là đề xuất.
 
@@ -71,3 +71,15 @@ Dùng thẻ         mở rộng, xoay
 - Mọi câu chữ có cả hai thứ tiếng.
 
 Hướng dẫn chơi thử thêm một bước: sau bài học, giải câu 1 tới 3 rồi mới vào ván đầu.
+
+## 6. Kết quả và chỗ làm khác thiết kế
+
+Lệnh `puzzles 2500 <nhóm>` của Lab tìm được 210 thế "nối hai bàn", 877 "ép thắng", 210 "về quá khứ", 304 "dùng thẻ". Mười hai câu nằm trong `rules/Caro5D.Play/Puzzles.cs`, mỗi câu có một dòng ghi ý của nó.
+
+- **Hai câu mở rộng, một câu xoay.** Thế nào cần thẻ xoay cũng phải đánh hai quân kèm một phép lật khó hình dung. Một câu, đặt cuối cùng, là đủ.
+- **Ba câu "về quá khứ" đều là "bàn này đã thua hoặc đã bị chặn, quay về trước đó và đi trước".** Mọi thế tìm được dưới 12 quân đều thuộc kiểu này. Chiêu của bài học, nối hàng qua timeline mới, không bao giờ là đòn thắng chắc trong hai lượt, vì O được đáp trước trên bàn mới.
+- **Câu 6 không thuần là tấn công.** Hàng 4 trên một bàn chưa đủ: quân ở bàn kia phải chặn hai hàng xuyên bàn của O.
+- **Khi người chơi đi đúng, O vẫn chặn chỗ chặn được.** Thiết kế ghi "nước cầm cự lâu nhất"; O chọn quân để X còn ít hàng nhất.
+- **Gợi ý nói tên thẻ** khi nước gợi ý cần thẻ. Sau khi đi sai, bấm "Hint" thì câu đố bắt đầu lại rồi mới đánh dấu.
+- **O thắng trước thì câu đố nói vậy** ("O finishes a row first."), không nói "O thoát được".
+- Câu đố mở ra ở các bàn phải đánh, và các bàn X đủ năng lượng để quay về. Không hiện cả lịch sử, vì bàn sẽ quá nhỏ.
