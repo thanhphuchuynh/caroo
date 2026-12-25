@@ -49,8 +49,8 @@ They are worked out when a turn of the player ends, from the game before and aft
 
 | What the player did | Points | Limit |
 |---|---|---|
-| Stopped a row of the computer that it could have finished next turn | +5 | 3 per turn |
-| Made a row that can be finished next turn (what the app marks as a near win) | +10 | 2 per turn; each row once per game |
+| Stopped a row of the computer that it could have finished next turn | +5 | 3 per turn, 6 per game |
+| Made a row that can be finished next turn (what the app marks as a near win) | +10 | 2 per turn, 6 per game; each row once per game |
 | Made a double threat: ordinary stones cannot stop every row | +50 | once per turn |
 | Went back in time | +30 | per jump |
 | Played a card | +20 | per card |
@@ -59,7 +59,8 @@ They are worked out when a turn of the player ends, from the game before and aft
 | Won fast | +10 for every turn under 12 | |
 
 - A lost game pays nothing.
-- "Each row once per game" and the limits per turn are what keeps stalling from paying.
+- **A turn that passes up a win pays nothing.** When an ordinary stone would have won at the start of the turn and the player did not win in it, nothing of that turn is paid, and a row made in it is not paid later either.
+- That rule, "each row once per game" and the limits per game are what keeps stalling from paying. Without them a new double threat every turn (+50) would beat finishing the game (10 lost for a slower win). The builder check found this.
 - The numbers are a starting point. The lab tunes them (section 9).
 - **What the player sees:** each payment pops next to the strip that says whose turn it is, for example `+10 Threat`, `+50 Double threat`, `+30 Back in time`, with a tick that rises in pitch when several come together. The player's label shows the total.
 - **Taking a stone back** takes its points back: the score is always what the game on the table is worth.
@@ -78,12 +79,14 @@ RUN · opponent 3 of 8                                   coins 240
 ```
 
 - **Eight opponents**, harder each time, with a boss at 4 and at 8. Each is a level of the computer, the hand it gets, and at most one twist. Everything about the opponent is shown before the game.
-- Opponents 1 and 2 are the easy level with slips: every fourth, then every tenth stone is a random one. Without that, a newcomer modelled by the easy level would lose the first game 4 times out of 10.
+- Opponents 1 and 2 are the easy level with slips: about every fourth, then every tenth stone is a random one next to the stones on the board. Without that, a newcomer modelled by the easy level would lose the first game 4 times out of 10. A stone that wins at once is never slipped.
+- Any opponent may slip, and its card says how often. The lab sets these numbers (section 9): the sketch above shows the levels, not the final strength.
 - The player's hand is the usual one (6 energy, one Expand, one Rotate; no cards against opponent 1) plus what the items add.
 - **Win:** the points of that game become coins, and the shop opens.
 - **Lose once: the run is over.** The run's score is every coin earned in it.
 - **Taking back** works only inside the turn that goes on, as between two people. Otherwise no game of a run could be lost.
-- **Saved** after every game and every purchase, so a run survives closing the app. A game that was going on when the app closed starts again.
+- **Saved** after every stone and every purchase, so a run survives closing the app. A game that was going on is continued where it was, with the help that was already used. Leaving a game for the start screen does the same: the run waits. (Starting the game again would be a free second try, which "lose once" forbids.)
+- A run can be given up from the start screen. It ends where it stood and counts for the records.
 - The tally of free play does not count games of a run.
 
 ## 6. The shop
@@ -124,13 +127,14 @@ Sixteen to begin with, in the language of the desk: things from a pencil case. E
 | Clean sheet | +60 for a win without playing a card | points |
 | Piggy bank | when a game starts, +1 coin for every 10 you hold, at most +30 | points |
 | Sticker | the first item of every shop costs half | points |
-| Eraser | once per game, take back your last turn after the computer has answered | help |
+| Eraser | once per game, take back your last turn after the computer has answered, also when that answer won the game | help |
 | Magnifier | once per game, a hint: a stone that wins by force, or else one that holds | help |
 | Hourglass | going back costs you 1 energy, however far | rule |
 | Big sheet | games start on boards of 9 by 9, for both sides | rule |
 | Third notebook | games start with three timelines, for both sides | rule |
 
-- "Hand" and "points" items need no change to the rules. "Help" items reuse the hint and the take-back that exist. "Rule" items need the small rule changes of section 10.
+- "Points" items need no change to the rules, and of the "hand" items only Tape and Compass do: a second card of a kind (section 10). "Help" items reuse the hint and the take-back that exist. "Rule" items need the small rule changes of section 10.
+- The Eraser is a second chance in every game. It does not save a game that was lost two turns before, and it is priced at the top of the range.
 - The first eight: Battery, Tape, Compass, Highlighter, Time card, Red pen, Stopwatch, Eraser.
 - Prices between 150 and 450 coins. A game pays roughly 250 to 450, so a win buys about one item, and items that raise points buy more later. The lab sets the prices.
 
@@ -153,14 +157,19 @@ New item for later runs: Hourglass        New item for later runs: Third noteboo
 
 A new lab command lets the computer play whole runs: `run <runs> <level of the player>`. The player buys the first item it can afford. It prints how far the runs get, how often a run is cleared, coins per game, and which items were bought. Help items do nothing for it.
 
-The ladder, the points and the prices are tuned until:
+The targets hold and the ladder moves: how often each opponent slips, and what it holds, is tuned together with the points and the prices until:
 
 | The player is modelled by | Target |
 |---|---|
 | the easy level | beats opponent 1 at least 75% of the time, opponent 2 at least 60% |
 | the normal level | reaches opponent 5 in at least half of its runs; clears 10 to 30% |
 | the hard level | clears 40 to 70% |
-| any level | no item is bought in fewer than 3% or more than 40% of shops where it was offered and affordable |
+| any level | after a win the player can afford at least one of the three items in 80% of the shops; a cleared run ends with 4 or 5 items |
+| the normal level | holding any one item from the first game on, it clears less than twice as often as with none |
+
+The measured strengths say how far the first ladder is from this: the normal level beats itself 57% of the time when it moves first, and the hard level 34%. For 10% of runs to be cleared, the eight opponents have to be beaten three times out of four on average, so most of them will slip.
+
+An earlier target, "no item is bought in fewer than 3% or more than 40% of shops", is gone: with a buyer that takes the first item it can afford it measures the place in the shop, not the item.
 
 These are stand-ins. No person has played yet, and the first playtest sets the real numbers.
 
@@ -174,7 +183,7 @@ These are stand-ins. No person has played yet, and the first playtest sets the r
   - A board cannot grow beyond 11 by 11. With more Expand cards and larger boards this can now be tried, so it becomes a move that is not allowed, with its own text.
   - A saved game writes these, and old saved games still read.
 - **The app:** the run's strip, coins and items by the player's label, the pops, the shop page, the page for the end of a run, the button on the start screen. All in the paper look that exists. New sounds from the code that makes the others: a coin, a purchase.
-- **Three steps, each one playable**, in this order: (1) points and pops in every game against the computer; (2) the run with its shop, the ladder, the eleven items that need no rule change, saving, and the lab command; (3) the three rule items, the two help items, the twists of the bosses that need them, and the unlocks.
+- **Three steps, each one playable**, in this order: (1) points and pops in every game against the computer; (2) the run with its shop, the ladder, the eleven hand and points items, saving, and the lab command; (3) the three rule items, the two help items, the twists of the bosses that need them, and the unlocks. The rule changes are all built before step 2, because Tape, Compass and the last boss need a second card of a kind.
 
 ## 11. Checks
 
@@ -197,3 +206,10 @@ The exact points and prices within the ranges given. How an item is drawn. Where
 - Items are things from a pencil case.
 - "Big sheet" and "Third notebook" change the game for both sides.
 - The three steps of section 10, in that order.
+
+After the builder check (2026-12-25), also mine:
+- A turn that passes up a win pays nothing, and blocks and threats pay at most 6 times per game.
+- The targets of section 9 hold, and the ladder is tuned to them. Any opponent may slip.
+- A game of a run is continued after closing the app, not started again.
+- The Eraser also takes back the turn that lost the game.
+- A run can be given up, and counts.

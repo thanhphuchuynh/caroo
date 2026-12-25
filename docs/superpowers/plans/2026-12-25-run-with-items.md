@@ -12,7 +12,7 @@
 
 **Branch:** `feat/run`, on top of `feat/worth-replaying`. Local commits, no push, no merge into `main` without the user.
 
-**Execution:** the user asked for several agents in parallel. Lanes R and P start at once, each in its own git worktree. Lane M starts when R is merged. Lane L starts when R, P and M are merged. The screens (lane U) are built in the main checkout by the coordinator, because `App.cs` and `Hud.cs` are shared by every screen.
+**Execution:** the user asked for several agents in parallel. Lanes R, P and H start at once, each in its own git worktree. Lane M starts when R is merged. Lane L starts when R, P, H and M are merged. The screens (lane U) are built in the main checkout by the coordinator, because `App.cs` and `Hud.cs` are shared by every screen.
 
 ## Global Constraints
 
@@ -31,7 +31,7 @@
 1. A stone taken back after points popped: the total goes down by exactly those points, and nothing pops twice when the stone is played again.
 2. The app closed in the shop and opened again: the same three items, the same prices, the same coins; nothing bought twice.
 3. Five items held and a sixth bought: it cannot be bought until one is dropped, and the dropped one can come back in a later shop.
-4. A run game left through "New game" or by closing the app in the middle: the run is neither lost nor advanced, and the game starts again.
+4. A run game left through "New game" or by closing the app in the middle: the run is neither lost nor advanced, and the game is continued where it was, with the Eraser and the Magnifier as used as they were.
 5. A boss where the player moves second: points, the pops, the result strip and the review all speak about the right side.
 
 ---
@@ -64,16 +64,48 @@ public static class Scoring
 }
 ```
 
-- Block 5 (3 per turn), Threat 10 (2 per turn, each row once per game), DoubleThreat 50, BackInTime 30, Card 20, Win 100, WinAcross 250, FastWin 10 per turn under 12, CleanSheet 60 (item). A game that is over and not won by the player pays nothing.
+- Block 5 (3 per turn, 6 per game), Threat 10 (2 per turn, 6 per game, each row once per game), DoubleThreat 50, BackInTime 30, Card 20, Win 100, WinAcross 250, FastWin 10 per turn under 12, CleanSheet 60 (item). A game that is over and not won by the player pays nothing.
+- A turn that began with a win at hand (`Threats.WinningMove(start, allowJumps: false) != null`) and did not win pays nothing, and a row made in it is not paid later.
 - Items: Highlighter (threat across two timelines 20, WinAcross 500), TimeCard (BackInTime 70), RedPen (DoubleThreat 100), Stopwatch (FastWin three times), CleanSheet.
 - `Texts.Of(PointKind)`, `Texts.Pop(Payment)` (`"+10 Threat"`), `Texts.Score(score, best)` (`"Score 340 · best 520"` / `"Điểm 340 · cao nhất 520"`).
 - `Sound.Coin`, `Sound.Purchase`, at the end of the enum.
 
+## Lane H: help in a run (worktree agent)
+
+**Files:** modify `rules/Caro5D.Play/Session.cs`; create `Advice.cs`, `Texts.Help.cs`; tests `RunSessionTests.cs`, `AdviceTests.cs`.
+
+**Produces:**
+
+```csharp
+public sealed class Session
+{
+    public Session(GameState start, Side? computer = null, IReadOnlyCollection<Item>? items = null);   // items != null: a game of a run
+    public bool IsRun { get; }
+    public bool CanErase { get; }          // the Eraser, once per game, also after the computer's answer won
+    public void Erase();                   // back to the start of the player's last turn that the computer answered
+    public bool CanAdvise { get; }         // the Magnifier, once per game
+    public GameState? TakeAdvice();        // marks it used and gives the game to look at
+    public string Write();                 // one line: the stones and the help that was used
+    public static Session Read(string line, GameSetup setup, Side? computer, IReadOnlyCollection<Item>? items);   // FormatException
+}
+
+public enum AdviceKind { Wins, Holds, Unsure }
+public sealed class Advice
+{
+    public AdviceKind Kind { get; }
+    public IReadOnlyList<Move> Moves { get; }     // the rest of the turn of the side to move
+    public static Advice For(GameState state, long budget = 600_000);
+}
+```
+
+- In a run a stone comes back only inside the turn that goes on.
+- `Texts.Of(Advice)`, `Texts.Erased`.
+
 ## Lane M: the run (worktree agent, after R)
 
-**Files:** create `rules/Caro5D.Play/Run.cs`, `RunBook.cs`, `Advice.cs`, `Texts.Run.cs`; tests `RunTests.cs`, `RunBookTests.cs`, `AdviceTests.cs`, `RunTextTests.cs`.
+**Files:** create `rules/Caro5D.Play/Run.cs`, `RunBook.cs`, `Texts.Run.cs`; tests `RunTests.cs`, `RunBookTests.cs`, `RunTextTests.cs`.
 
-**Consumes:** lane R's constructors, `Item`, `Level`, `Bot`, `Threats.WinningMove`, `Review` (its search for a turn that holds), `StrikeSearch`. Not lane P: the coins of a game are handed in as a number.
+**Consumes:** lane R's constructors, `Item`, `Level`, `Bot`, `Threats.WinningMove`. Not lane P: the coins of a game are handed in as a number. Not lane H: the game that goes on is kept as a line of text that `Session` writes.
 
 **Produces:**
 
@@ -121,6 +153,10 @@ public sealed class Run
     public Run Drop(Item item);
     public Run Reroll();
     public Run LeaveShop();                         // the next opponent; the Piggy bank pays here
+    public Run GiveUp();                            // Over, where it stood
+
+    public string Game { get; }                     // the game against Opponent as far as it was played (a line of Session.Write), "" before its first stone
+    public Run Playing(string game);                // remembers it; AfterGame and LeaveShop forget it
 
     public string Write();
     public static Run Read(string text, IReadOnlyCollection<Item> unlocked);   // FormatException for anything that is not a run
@@ -139,11 +175,6 @@ public sealed class RunBook
     public static RunBook Read(string text);
 }
 
-public static class Advice
-{
-    /// A stone for the side to move: the first of a win by force within two turns, else one after which the other side has no such win, else the hard level's stone.
-    public static Move For(GameState state, long budget = 600_000);
-}
 ```
 
 **The ladder:**
@@ -164,10 +195,11 @@ public static class Advice
 - **Prices (to be tuned by lane L):** Battery 250, Tape 200, Compass 200, OldPhoto 300, Highlighter 200, TimeCard 150, RedPen 200, Stopwatch 150, CleanSheet 150, PiggyBank 250, Sticker 200, Eraser 250, Magnifier 150, Hourglass 400, BigSheet 300, ThirdNotebook 350.
 - **The shop:** three different items the player does not hold, from the unlocked ones, chosen from the run's seed, the stage and the number of rerolls, so that `Read(Write())` gives the same offers. Fewer than three when not enough are left.
 - **PiggyBank:** in `LeaveShop`, +1 coin for every 10 held, at most 30. It does not count for `Score`.
+- **Slips:** a slipped stone is a random free cell next to a stone on a board to play (any free cell when there is none). A stone that wins at once is never slipped. Every opponent has a `Slips` number; lane L tunes them.
 - **Unlocks**, two each, by the run that just ended: opponent 4 reached (`Stage >= 3`): OldPhoto, CleanSheet. Boss 4 beaten (`Stage >= 4`): PiggyBank, Sticker. Opponent 8 reached (`Stage >= 7`): Magnifier, Hourglass. Cleared: BigSheet, ThirdNotebook. Start: Battery, Tape, Compass, Highlighter, TimeCard, RedPen, Stopwatch, Eraser.
 - **Texts** (`Texts.Run.cs`): `NameOf(Item)`, `About(Item)`, `Run`, `ContinueRun(run)`, `OpponentOf(run)`, `About(Opponent)`, `Boss`, `Shop`, `Coins(n)`, `OtherThree(price)`, `NextOpponent`, `Yours(held, most)`, `Drop`, `RunOver(opponent)`, `RunCleared`, `RunScore(score, best)`, `Furthest(opponent)`, `RunsCleared(n)`, `NewItem(item)`, `NewRun`. Wording as in the spec's sketches (sections 5 to 8); Vietnamese: "Vượt ải" for the run, "xu" for coins, "TRÙM" for boss, "Cửa hàng" for the shop.
 
-**Tests first.** Every transition of `Run` (won, lost, drawn, the last opponent, buying, not enough coins, the sixth item, dropping, rerolling and its rising price, leaving); `Setup` for every item and every opponent, played as a whole game by `Bot` against `Opponent.Choose` without an exception; the same offers after `Read(Write())` at every point of a scripted run; a broken text throws `FormatException`; `RunBook.After` for runs that ended at each milestone, and that an item is unlocked once; `Opponent.Choose` takes a win at once, slips about as often as it says over many seeds, and is the same for the same seed; `Advice.For` on `TestGame.OpenThree` (the stone of the forced win), on a position where a row has to be stopped, and on the empty board.
+**Tests first.** Every transition of `Run` (won, lost, drawn, the last opponent, buying, not enough coins, the sixth item, dropping, rerolling and its rising price, leaving); `Setup` for every item and every opponent, played as a whole game by `Bot` against `Opponent.Choose` without an exception; the same offers after `Read(Write())` at every point of a scripted run; a broken text throws `FormatException`; `RunBook.After` for runs that ended at each milestone, a run that was given up, and that an item is unlocked once; `Opponent.Choose` takes a win at once, slips about as often as it says over many seeds, and is the same for the same seed; `Playing` survives `Read(Write())`, also with every character a line of moves can hold.
 
 ## Lane L: the lab plays runs (worktree agent, after R, P and M)
 
@@ -175,7 +207,7 @@ public static class Advice
 
 **Produces:** command `run <runs> <level of the player>`. The player is `Bot` at that level; it buys the first offer it can afford, repeats, never rerolls, never drops. One summary: how many runs ended at each stage, the share cleared, the mean coins of a won game by opponent, and for every item how often it was bought out of the shops where it was offered and affordable.
 
-**Then tune** the ladder, the prices and the points until the targets of spec section 9 hold, changing only constants and the ladder table. Every change is one commit with the numbers before and after in its message. What cannot be reached is reported with numbers, not hidden.
+**Then tune** the ladder (how often each opponent slips, what it holds), the prices and the points until the targets of spec section 9 hold, changing only constants and the ladder table. Every change is one commit with the numbers before and after in its message. What cannot be reached is reported with numbers, not hidden.
 
 ## Lane U: the screens (coordinator, main checkout)
 
@@ -186,9 +218,10 @@ public static class Advice
 
 **Step 2, after M:** the run.
 - Start screen: main button `run` (`Texts.Run`, or `Texts.ContinueRun`). `App.StartRun()`, `App.Run`, `App.RunBook`; the run and the book are remembered as text under `run` and `run-book`, never in batch mode.
-- In a game of a run: the strip under the turn shows `Texts.OpponentOf(run)` and the twist; the player's label shows coins and the items as small drawings with their names. The computer plays `Opponent.Choose`. Taking back only inside the turn. No tally, no "Back to board", no saved game file.
+- In a game of a run: the strip under the turn shows `Texts.OpponentOf(run)` and the twist; the player's label shows coins and the items as small drawings with their names. The computer plays `Opponent.Choose`. Taking back only inside the turn. No tally, no "Back to board", no saved game file. After every stone the run remembers the game (`run.Playing(Session.Write())`), and "Continue run" reads it again; a line that cannot be read starts the game fresh.
+- A win is given to the run at once (`AfterGame`), a loss when the player leaves the lost game or has no Eraser left. "New game" in a game of a run leads to the start screen without a question: the run waits. The start screen has "Give up" next to "Continue run", asked twice.
 - After a win the shop page: three slips with name, text and price, the coins, the items held with `Drop`, `OtherThree`, `NextOpponent`. After the end of a run its page: `RunOver` or `RunCleared`, score and best, furthest, new items, `NewRun`.
-- Check `-run`: the mouse wins two games against a computer that plays the first free cell, buys in the shop, drops, rerolls; the app is "closed and opened" (the texts read again) in the shop; then loses on purpose and sees the page of the end. In both languages and in the small window. Pictures of the shop and of the end.
+- Check `-run`: the mouse wins two games against a computer that plays the first free cell, buys in the shop, drops, rerolls; the app is "closed and opened" (the texts read again) in the shop and in the middle of a game; then loses on purpose and sees the page of the end. In both languages and in the small window. Pictures of the shop and of the end.
 
 **Step 3:** Eraser and Magnifier as buttons on the player's label (once per game), the boss where the player moves second, unlocks shown at the end of a run. Checks for each.
 
