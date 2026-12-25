@@ -328,6 +328,19 @@ namespace Caro5D.Play
             return next;
         }
 
+        /// <summary>
+        /// The run with this item in the hand, for nothing. No step of a run leads there: the lab asks with it what an item
+        /// is worth that is held from the first game on.
+        /// </summary>
+        internal Run Holding(Item item)
+        {
+            Need(RunPhase.Game);
+            if (Holds(item) || items.Length == MostItems) throw new ArgumentException($"{item} is held already, or there is no room for it.", nameof(item));
+            var next = Copy();
+            next.items = items.Append(item).ToArray();
+            return next;
+        }
+
         const string Header = "caro5d run 1";
 
         /// <summary>Everything about the run, as text: one line for each thing, so that a person can read it too.</summary>

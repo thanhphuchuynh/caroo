@@ -157,6 +157,15 @@ namespace Caro5D.Rules.Tests
         [TestCase("openings 1")]
         [TestCase("openings -1 2 6,1,1 6,1,1")]
         [TestCase("openings 1 two 6,1,1 6,1,1")]
+        [TestCase("run")]
+        [TestCase("run 0 normal")]
+        [TestCase("run 3 king")]
+        [TestCase("run 3 normal second")]
+        [TestCase("run 3 normal first first")]
+        [TestCase("run-with battery 3")]
+        [TestCase("run-with pencil 3 normal")]
+        [TestCase("run-with battery 0 normal")]
+        [TestCase("run-with battery 3 king")]
         public void BadArguments_PrintUsage(string arguments) =>
             Assert.That(Lab.Program.Main(arguments.Split(' ')), Is.EqualTo(2));
     }

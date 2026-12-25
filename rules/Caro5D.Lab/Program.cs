@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using Caro5D.Play;
@@ -22,7 +23,14 @@ namespace Caro5D.Lab
             "                                            easy level against itself\n" +
             "openings <quiet> <turns> <X hand> <O hand>  looks for forced wins from the first move:\n" +
             "                                            up to <quiet> quiet moves, then a strike of up to <turns> turns\n" +
-            "A hand is energy,expandCards,rotateCards, for example 6,1,1. A game begins with 1 timeline, or with 2. A level is easy, normal or hard.";
+            "run <runs> <level> [first]                  the computer plays whole runs as a player of that level and buys what it\n" +
+            "                                            can: how far it gets, what a game pays, what the shops sell. Every item\n" +
+            "                                            is unlocked, or with \"first\" the eight of a first run\n" +
+            "run-with <item> <runs> <level>              the same, and every run holds that item from its first game on\n" +
+            "A hand is energy,expandCards,rotateCards, for example 6,1,1. A game begins with 1 timeline, or with 2. A level is easy, normal or hard.\n" +
+            "An item is named as in the code, for example OldPhoto.";
+
+        static readonly Item[] AllItems = (Item[])Enum.GetValues(typeof(Item));
 
         static readonly Cell Centre = new Cell(0, 0);
 
@@ -84,9 +92,21 @@ namespace Caro5D.Lab
             if (args.Length == 5 && args[0] == "openings" && Number(args[1], 0) is int quiet && Number(args[2], 1) is int turns
                 && Setup(args[3], args[4]) is GameSetup setup)
                 return CheckOpenings(setup, quiet, turns);
+            if ((args.Length == 3 || (args.Length == 4 && args[3] == "first")) && args[0] == "run" && Number(args[1], 1) is int runs && LevelOf(args[2]) is Level player)
+                return PlayRuns(runs, player, args.Length == 4 ? RunBook.New.Unlocked : AllItems, null);
+            if (args.Length == 4 && args[0] == "run-with" && Enum.TryParse<Item>(args[1], true, out var held) && Enum.IsDefined(typeof(Item), held)
+                && Number(args[2], 1) is int holding && LevelOf(args[3]) is Level holder)
+                return PlayRuns(holding, holder, AllItems, held);
 
             Console.Error.WriteLine(Usage);
             return 2;
+        }
+
+        static int PlayRuns(int runs, Level level, IReadOnlyCollection<Item> unlocked, Item? held)
+        {
+            var watch = Stopwatch.StartNew();
+            Console.WriteLine(Runs.Summary(Runs.Play(runs, level, unlocked, held, Threads), watch.Elapsed));
+            return 0;
         }
 
         static int? Number(string text, int min) => int.TryParse(text, out var number) && number >= min ? number : (int?)null;
