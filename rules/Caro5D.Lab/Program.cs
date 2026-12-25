@@ -14,6 +14,7 @@ namespace Caro5D.Lab
             "play <games> <X hand> <O hand> [timelines]  the bot plays itself\n" +
             "record <seed> <X hand> <O hand> [timelines] prints one game of the bot against itself, as a saved game\n" +
             "duel <games> <level A> <level B> [timelines] two levels play each other, <games> times with each colour\n" +
+            "sounds <folder>                             writes every sound of the game as a file to listen to\n" +
             "openings <quiet> <turns> <X hand> <O hand>  looks for forced wins from the first move:\n" +
             "                                            up to <quiet> quiet moves, then a strike of up to <turns> turns\n" +
             "A hand is energy,expandCards,rotateCards, for example 6,1,1. A game begins with 1 timeline, or with 2. A level is easy, normal or hard.";
@@ -47,6 +48,18 @@ namespace Caro5D.Lab
             {
                 var full = new GameSetup(GameSetup.Default.X, GameSetup.Default.O, timelines);
                 Console.WriteLine(Match.Duel(full, a, b, each, Threads).Summary);
+                return 0;
+            }
+            if (args.Length == 2 && args[0] == "sounds")
+            {
+                System.IO.Directory.CreateDirectory(args[1]);
+                foreach (Sound sound in Enum.GetValues(typeof(Sound)))
+                {
+                    var samples = Sounds.Samples(sound);
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(args[1], sound + ".wav"), Sounds.Wav(samples));
+                    var loud = Math.Sqrt(samples.Sum(s => (double)s * s) / samples.Length);
+                    Console.WriteLine(FormattableString.Invariant($"{sound,-9} {1000 * samples.Length / Sounds.Rate,4} ms  peak {samples.Max(Math.Abs):F2}  rms {loud:F3}"));
+                }
                 return 0;
             }
             if (args.Length == 5 && args[0] == "openings" && Number(args[1], 0) is int quiet && Number(args[2], 1) is int turns

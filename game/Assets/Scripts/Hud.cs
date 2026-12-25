@@ -129,7 +129,10 @@ namespace Caro5D.Game
         readonly VisualElement signs;
         readonly VisualElement legend;
         readonly Label lowerSheet, upperSheet;
-        readonly Button nearWins, look, light, undo, again, firstGame, fullGame, twoTimelines;
+        readonly Button nearWins, look, light, undo, again, firstGame, fullGame, twoTimelines, sound;
+
+        /// <summary>Any button was pressed, before it does what it is for.</summary>
+        public static event Action? Pressed;
         bool hasTwoTimelines;
 
         /// <summary>The buttons for who plays, with the side of the computer that each one stands for.</summary>
@@ -193,6 +196,7 @@ namespace Caro5D.Game
             light = Tool(ruler, "light", Icon.Lamp, Texts.LightTable, "S", app.NextLight);
             nearWins = Tool(ruler, "near-wins", Icon.Row, Texts.MarkNearWins, "H", app.ToggleNearWins);
             Tool(ruler, "show-rules", Icon.Book, Texts.ShowRules, "L", ShowRules);
+            sound = Tool(ruler, "sound", Icon.Sound, Texts.Sound, "M", app.ToggleSound);
             Tool(ruler, "new-game", Icon.Sheet, Texts.NewGame, "", AskNewGame);
 
             signs = Box(game, "signs", "row");
@@ -268,6 +272,7 @@ namespace Caro5D.Game
                 [KeyCode.T] = app.NextLook,
                 [KeyCode.H] = app.ToggleNearWins,
                 [KeyCode.L] = ShowRules,
+                [KeyCode.M] = app.ToggleSound,
                 [KeyCode.Return] = Enter,
                 [KeyCode.KeypadEnter] = Enter,
                 [KeyCode.Escape] = () =>
@@ -317,7 +322,11 @@ namespace Caro5D.Game
         /// <summary>Buttons never get the focus. Otherwise Enter would confirm a move and press a button too.</summary>
         static Button Button(VisualElement parent, string name, string text, Action action, string? style = null)
         {
-            var button = new Button(action) { name = name, focusable = false };
+            var button = new Button(() =>
+            {
+                Pressed?.Invoke();
+                action();
+            }) { name = name, focusable = false };
             if (style != null) button.AddToClassList(style);
             if (text != "") Text(button, text, "caption");
             parent.Add(button);
@@ -536,6 +545,7 @@ namespace Caro5D.Game
             message.text = string.Join(" ", new[] { lesson?.Text ?? "", session.Message, notice, help }.Where(t => t != ""));
             Show(message, message.text != "");
             nearWins.EnableInClassList("on", app.ShowNearWins);
+            sound.EnableInClassList("on", app.Speaker.IsOn);
             light.EnableInClassList("on", app.View.IsLit);
             undo.SetEnabled(session.CanUndo && lesson == null);
             var lit = app.View.Lit;

@@ -315,6 +315,7 @@ namespace Caro5D.Play
         public static string NothingToLayOver => Say("The light table needs two timelines.", "Cần ít nhất hai timeline để soi.");
         public static string MarkNearWins => Say("Near wins", "Sắp thành");
         public static string ShowRules => Say("Rules", "Luật");
+        public static string Sound => Say("Sound", "Âm thanh");
         public static string NewGame => Say("New game", "Ván mới");
 
         public static string PreviewTitle => Say("Preview", "Xem trước");

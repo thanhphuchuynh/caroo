@@ -548,6 +548,15 @@ Button:disabled {
     padding: 3px 6px;
 }
 
+/* The ruler of a narrow window has no room for one more word. The picture of a loudspeaker says enough. */
+.narrow #sound .caption {
+    display: none;
+}
+
+.narrow #sound .icon {
+    margin-right: 0;
+}
+
 .narrow #middle {
     left: 295px;
     right: 295px;

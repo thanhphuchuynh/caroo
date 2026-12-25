@@ -1,0 +1,78 @@
+using System.Collections.Generic;
+using System.Linq;
+using Caro5D.Play;
+using UnityEngine;
+
+namespace Caro5D.Game
+{
+    /// <summary>
+    /// Plays the sounds, which are made of numbers when the app starts. A check hears nothing, it only reads what was asked
+    /// for: no check may make noise on somebody's computer.
+    /// </summary>
+    public sealed class Speaker
+    {
+        /// <summary>No more sounds than this may start within the same moment, or they add up to noise.</summary>
+        const int MostAtOnce = 4;
+        const float Moment = .05f;
+        const float Loudness = .7f;
+
+        readonly AudioSource source;
+        readonly Dictionary<Sound, AudioClip> clips = new Dictionary<Sound, AudioClip>();
+        readonly List<Sound> heard = new List<Sound>();
+        readonly List<(float At, Sound Sound)> waiting = new List<(float, Sound)>();
+        readonly List<float> starts = new List<float>();
+
+        public bool IsOn { get; set; }
+
+        /// <summary>Every sound that was taken, in the order it was asked for.</summary>
+        public IReadOnlyList<Sound> Heard => heard;
+
+        public Speaker(GameObject on, bool isOn)
+        {
+            IsOn = isOn;
+            source = on.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            foreach (Sound sound in System.Enum.GetValues(typeof(Sound)))
+            {
+                var samples = Sounds.Samples(sound);
+                var clip = AudioClip.Create(sound.ToString(), samples.Length, 1, Sounds.Rate, false);
+                clip.SetData(samples, 0);
+                clips[sound] = clip;
+            }
+        }
+
+        /// <summary>Asks for a sound, now or some seconds later. It is dropped when the sound is off, or when too many start together.</summary>
+        public void Play(Sound sound, float delay = 0)
+        {
+            if (!IsOn) return;
+            var at = Time.unscaledTime + delay;
+            starts.RemoveAll(start => start < Time.unscaledTime - 1);
+            if (starts.Count(start => Mathf.Abs(start - at) < Moment) >= MostAtOnce) return;
+            starts.Add(at);
+            heard.Add(sound);
+            waiting.Add((at, sound));
+        }
+
+        /// <summary>The sounds of one move, one after the other.</summary>
+        public void Play(IReadOnlyList<Sound> sounds)
+        {
+            var delay = 0f;
+            foreach (var sound in sounds)
+            {
+                Play(sound, delay);
+                delay += sound == Sound.Timeline ? .22f : sound == Sound.Card ? .13f : .2f;
+            }
+        }
+
+        /// <summary>Every frame: starts what is due.</summary>
+        public void Update()
+        {
+            for (var i = waiting.Count - 1; i >= 0; i--)
+            {
+                if (waiting[i].At > Time.unscaledTime) continue;
+                if (IsOn && !Application.isBatchMode) source.PlayOneShot(clips[waiting[i].Sound], Loudness);
+                waiting.RemoveAt(i);
+            }
+        }
+    }
+}

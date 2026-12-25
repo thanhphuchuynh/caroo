@@ -123,6 +123,7 @@ namespace Caro5D.Game
             if (Has("-broken-computer")) yield return BrokenComputer(app);
             if (Has("-tally")) yield return Tally(app);
             if (Has("-review")) yield return Review(app);
+            if (Has("-sounds")) yield return Hear(app);
             if (Argument("-cancel") is string cancelled) yield return CancelPreview(app, Move.Parse(cancelled));
 
             if (Has("-plain")) app.ToggleNearWins();
@@ -136,7 +137,7 @@ namespace Caro5D.Game
                 app.Session.ChooseCard(move.Card);
                 if (app.Session.Pending == null || app.Session.Message != "") Debug.LogError($"cannot preview {preview}: {app.Session.Message}");
             }
-            if (Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review"))
+            if (Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds"))
             {
                 app.View.Finish();
                 if (Argument("-shot") is string picture) yield return Shoot(picture);
@@ -448,6 +449,58 @@ namespace Caro5D.Game
             for (var inner = element; inner != null; inner = inner.parent)
                 if (inner.resolvedStyle.display == DisplayStyle.None) return false;
             return element != null;
+        }
+
+        /// <summary>
+        /// Every kind of move asks for its sounds, a button for its tap, taking back for the rubber. With the sound off nothing is
+        /// asked for, and ten sounds at once do not pile up.
+        /// </summary>
+        IEnumerator Hear(App app)
+        {
+            // Nobody clicks as fast as a check. Without a pause everything would be at once, where the fifth sound is dropped.
+            static IEnumerator Pause()
+            {
+                yield return new WaitForSecondsRealtime(.2f);
+            }
+
+            var heard = app.Speaker.Heard;
+            var root = app.Rig.Surface.panel.visualTree;
+            string Since(int count) => string.Join(" ", heard.Skip(count));
+            string Of(GameState before) => string.Join(" ", Sounds.Of(before, app.Session.State));
+
+            var before = app.Session.State;
+            var count = heard.Count;
+            var plain = new Move(0, before.PresentNumber!.Value, new Cell(1, -1));
+            yield return Play(app, plain);
+            if (app.Session.State == before || Since(count) != Of(before) || !Since(count).Contains($"Stone{before.ToMove}"))
+                Debug.LogError($"a stone sounds like \"{Since(count)}\", not like \"{Of(before)}\"");
+
+            yield return Pause();
+            count = heard.Count;
+            yield return Click(app, "undo");
+            if (Since(count) != "Press Erase") Debug.LogError($"taking back sounds like \"{Since(count)}\"");
+
+            // With a card, through the preview: three buttons, then the move.
+            yield return Pause();
+            count = heard.Count;
+            yield return Play(app, new Move(plain.Timeline, plain.Board, plain.Cell, Card.Expand));
+            if (Since(count) != "Press Press Press " + Of(before) || !Of(before).StartsWith("Card Stone"))
+                Debug.LogError($"a stone with a card sounds like \"{Since(count)}\", and the move alone like \"{Of(before)}\"");
+
+            yield return Pause();
+            yield return Click(app, "sound");
+            if (app.Speaker.IsOn || root.Q("sound").ClassListContains("on")) Debug.LogError("the sound is still on");
+            before = app.Session.State;
+            count = heard.Count;
+            yield return Play(app, app.Session.State.LegalMoves().First());
+            if (app.Session.State == before || heard.Count != count) Debug.LogError($"with the sound off there was \"{Since(count)}\"");
+
+            yield return Pause();
+            app.Hud.Press(KeyCode.M);
+            if (!app.Speaker.IsOn || !root.Q("sound").ClassListContains("on")) Debug.LogError("the key M does not turn the sound on again");
+            count = heard.Count;
+            for (var i = 0; i < 10; i++) app.Speaker.Play(Sound.Press);
+            if (heard.Count - count != 4) Debug.LogError($"of ten sounds at once {heard.Count - count} were taken");
         }
 
         /// <summary>The mouse plays its side like the bot does, until the game is over.</summary>

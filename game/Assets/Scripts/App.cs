@@ -33,6 +33,7 @@ namespace Caro5D.Game
         public TableView View { get; private set; } = null!;
         public Hud Hud { get; private set; } = null!;
         public Session Session { get; private set; } = null!;
+        public Speaker Speaker { get; private set; } = null!;
         public bool ShowNearWins { get; private set; } = true;
 
         /// <summary>True when nothing moves by itself, so that every frame of a check looks the same.</summary>
@@ -162,6 +163,8 @@ namespace Caro5D.Game
             View.Init(Rig, names);
             Session = new Session(check?.Game ?? GameState.Start(GameSetup.Default));
             ReadTallies();
+            Speaker = new Speaker(gameObject, check != null || PlayerPrefs.GetInt(SoundKey, 1) == 1);
+            Hud.Pressed += () => Speaker.Play(Sound.Press);
             around = new VisualElement { name = "around", pickingMode = PickingMode.Ignore };
             around.StretchToParentSize();
             root.Add(around);
@@ -179,7 +182,15 @@ namespace Caro5D.Game
         /// <summary>How many pixels one panel point has: 2 on a Retina screen. Those have 160 pixels per inch or more, others about 110.</summary>
         static float ScreenScale() => Screen.dpi >= 140 ? 2 : 1;
 
-        const string LanguageKey = "language", OpenedKey = "opened", PlayedKey = "played", LevelKey = "level";
+        const string LanguageKey = "language", OpenedKey = "opened", PlayedKey = "played", LevelKey = "level", SoundKey = "sound";
+
+        /// <summary>Turns the sounds off, or on again, also for the next time.</summary>
+        public void ToggleSound()
+        {
+            Speaker.IsOn = !Speaker.IsOn;
+            Remember(SoundKey, Speaker.IsOn ? 1 : 0);
+            Hud.Refresh(notice, lesson);
+        }
 
         /// <summary>For the next time the app opens. Written at once, because by itself Unity only does so when the app is closed properly.</summary>
         static void Remember(string key, int value)
@@ -254,6 +265,7 @@ namespace Caro5D.Game
             View.Finish();
             planned = null;
             if (!Session.RewindTo(slip.Before)) return;
+            Speaker.Play(Sound.Erase);
             isAtSlip = true;
             notice = saves?.Save(Session.State) == false ? Texts.NotSaved : Texts.Slipped(slip.Board);
             ForgetLooks();
@@ -348,6 +360,7 @@ namespace Caro5D.Game
             var isPlayed = Session.State != state;
             if (isPlayed)
             {
+                Speaker.Play(Sounds.Of(state, Session.State));
                 ForgetSlip();
                 CountResult();
                 ReviewIfLost();
@@ -376,6 +389,7 @@ namespace Caro5D.Game
             View.Finish();
             planned = null;
             ForgetSlip();
+            Speaker.Play(Sound.Erase);
             Session.Undo();
             notice = saves?.Save(Session.State) == false ? Texts.NotSaved : "";
             ForgetLooks();
@@ -774,6 +788,7 @@ namespace Caro5D.Game
         void Update()
         {
             if (Hud == null) return;
+            Speaker.Update();
             if (planned != null && MayGoOn) DoPlanned();
             if (reviewing != null && reviewing.IsCompleted) ShowSlip();
             if (modifiers.Any(Input.GetKey))

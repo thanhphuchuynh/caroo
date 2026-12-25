@@ -2,6 +2,7 @@
   "dependencies": {
     "com.caro5d.play": "file:../../rules/Caro5D.Play",
     "com.caro5d.rules": "file:../../rules/Caro5D.Rules",
+    "com.unity.modules.audio": "1.0.0",
     "com.unity.modules.imageconversion": "1.0.0",
     "com.unity.modules.imgui": "1.0.0",
     "com.unity.modules.jsonserialize": "1.0.0",
