@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Caro5D.Play;
 using NUnit.Framework;
 
@@ -80,6 +83,64 @@ namespace Caro5D.Rules.Tests
             var table = new Table(TestGame.Play(GameState.Start(Three), "0 0 0 0", "1 0 0 0", "2 0 1 0 rot90"));
             Assert.That(table.AxesOf(2, 0), Is.EqualTo(Axes.Straight));
             Assert.That(table.AxesOf(2, 1), Is.EqualTo(Axes.Straight.After(Card.Rotate90)));
+        }
+
+        /// <summary>Three big sheets, and X holds what the items of a run give: two of each card, and flat jumps.</summary>
+        static readonly GameSetup WithItems = new GameSetup(new PlayerSetup(6, 2, 2, flatJumps: true), Hand, 3, radius: 4);
+
+        static readonly GameSetup ThreeExpandCardsEach = new GameSetup(new PlayerSetup(6, 3, 1), new PlayerSetup(6, 3, 1), 3);
+
+        /// <summary>The old boards that the rules let the side pay for.</summary>
+        static IEnumerable<(int Timeline, int Board)> Affordable(GameState state, Side side) =>
+            from timeline in state.Timelines
+            from board in timeline.Boards.Take(timeline.Boards.Count - 1)
+            where GameState.MoverOf(board.Number) == side && state.JumpCost(timeline.Id, board.Number) <= state.Energy(side)
+            select (timeline.Id, board.Number);
+
+        /// <summary>Whole games of the computer, so that the search and every helper have seen what a run can make of a game.</summary>
+        [Test]
+        public void HelpersAndBot_ManageWholeGames()
+        {
+            var games = (from setup in new[] { WithItems, ThreeExpandCardsEach }
+                         from levels in new[] { (X: Level.Normal, O: Level.Normal), (X: Level.Hard, O: Level.Easy) }
+                         from seed in Enumerable.Range(0, 3)
+                         select (setup, levels, seed)).ToList();
+            int jumps = 0, expansions = 0, rotations = 0, atTheLimit = 0;
+
+            Parallel.ForEach(games, game =>
+            {
+                var (x, o) = (new Bot(2 * game.seed + 1, game.levels.X), new Bot(2 * game.seed + 2, game.levels.O));
+                var state = GameState.Start(game.setup);
+                while (state.Result == GameResult.InProgress)
+                {
+                    foreach (var side in new[] { Side.X, Side.O })
+                    {
+                        var lab = Threats.Of(state, side).Where(t => Threats.IsReady(state, t, 0, state.PresentNumber!.Value + 1)).ToList();
+                        if (NearWins.Of(state, side).Count > 0) Assert.That(lab, Is.Not.Empty, GameRecord.Write(state));
+                        Assert.That(Threats.Past(state, side).Select(p => (p.Timeline.Id, p.Board.Number)), Is.EquivalentTo(Affordable(state, side)), GameRecord.Write(state));
+                    }
+                    Assert.That(() => (Texts.Chance(state), Texts.Danger(state), Overlay.Of(state).Count, new Table(state).Arrows.Count), Throws.Nothing, GameRecord.Write(state));
+
+                    var mover = state.ToMove!.Value;
+                    if (state.ExpandCards(mover) > 0 && state.Timelines.Any(t => state.PlayableTimelines.Contains(t.Id) && !t.Latest.CanGrow))
+                        Interlocked.Increment(ref atTheLimit);
+                    var move = (mover == Side.X ? x : o).Choose(state);
+                    if (state.JumpCost(move.Timeline, move.Board) > 0) Interlocked.Increment(ref jumps);
+                    if (move.Card == Card.Expand) Interlocked.Increment(ref expansions);
+                    if (move.Card.IsRotation()) Interlocked.Increment(ref rotations);
+                    state = TestGame.Play(state, move.ToString());
+                }
+
+                Assert.That(TestGame.Dump(GameRecord.Read(GameRecord.Write(state))), Is.EqualTo(TestGame.Dump(state)));
+                var arrows = new Table(state).Arrows;
+                foreach (var (side, hand) in new[] { (Side.X, game.setup.X), (Side.O, game.setup.O) })
+                    Assert.That(arrows.Where(a => a.Jumper == side).Sum(a => a.Cost), Is.EqualTo(hand.Energy - state.Energy(side)), GameRecord.Write(state));
+            });
+
+            // Guards against games that never reach the rules they are here for: at the limit, the side to move holds
+            // the card Expand and has a board to play that cannot grow.
+            TestContext.Out.WriteLine($"{jumps} jumps, {expansions} expansions, {rotations} rotations, {atTheLimit} positions at the limit");
+            Assert.That(new[] { jumps, expansions, rotations, atTheLimit }, Is.All.GreaterThan(0));
         }
     }
 }
