@@ -59,8 +59,14 @@ They are worked out when a turn of the player ends, from the game before and aft
 | Won fast | +10 for every turn under 12 | |
 
 - A lost game pays nothing.
-- **A turn that passes up a win pays nothing.** When an ordinary stone would have won at the start of the turn and the player did not win in it, nothing of that turn is paid, and a row made in it is not paid later either.
-- That rule, "each row once per game" and the limits per game are what keeps stalling from paying. Without them a new double threat every turn (+50) would beat finishing the game (10 lost for a slower win). The builder check found this.
+- **Once a win is passed up, only the win pays.** When a stone would have won at the start of a turn, an ordinary one or one that goes back, and the player did not win in that turn, that turn and every later one pay nothing for blocks, threats, double threats, going back or cards. The win itself still pays, with its bonus for speed.
+- That rule, "each row once per game" and the limits per game are what keeps stalling from paying. Without them a new double threat every turn (+50) would beat finishing the game (10 lost for a slower win). The builder check found this, and the builder of the points found three ways around a weaker rule; with this one, in all three, stalling pays less than winning at once (210 against 240, 340 against 360, 230 against 240).
+- **Exactly, as built:**
+  - A turn is every run of the player's stones with no stone of the other side between them. A win in turn N under 12 pays 10 x (12 - N).
+  - A threat is a row of five cells with no enemy stone that needs one more stone on one board, or one on each of two neighbouring boards, on boards the player can play next turn. The same five cells on the same timelines are one row, whatever the board numbers.
+  - A block is a stone on the board that follows one of the row's boards, on one of the cells the computer still needed.
+  - The Clean sheet is decided from the hand: as many cards at the end as at the start.
+  - Bot against bot, the side that won earned 265 to 515 points in a game.
 - The numbers are a starting point. The lab tunes them (section 9).
 - **What the player sees:** each payment pops next to the strip that says whose turn it is, for example `+10 Threat`, `+50 Double threat`, `+30 Back in time`, with a tick that rises in pitch when several come together. The player's label shows the total.
 - **Taking a stone back** takes its points back: the score is always what the game on the table is worth.
