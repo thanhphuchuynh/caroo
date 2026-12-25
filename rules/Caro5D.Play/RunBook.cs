@@ -43,6 +43,9 @@ namespace Caro5D.Play
         /// <summary>How many runs were cleared.</summary>
         public int Cleared { get; }
 
+        /// <summary>How many opponents a run has to beat for the next two items, or null when everything is unlocked.</summary>
+        public int? NextMilestone => Milestones.Where(m => !Unlocked.Contains(m.First) || !Unlocked.Contains(m.Second)).Select(m => (int?)m.Stage).FirstOrDefault();
+
         RunBook(Item[] unlocked, int best, int furthest, int cleared) => (Unlocked, Best, Furthest, Cleared) = (unlocked, best, furthest, cleared);
 
         /// <summary>The book with a run that is over or cleared. A run that was given up counts like any other.</summary>

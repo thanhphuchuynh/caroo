@@ -887,6 +887,8 @@ namespace Caro5D.Game
             // The start screen leads into a run.
             app.Think = (seed, level, state) => FarAway(state);
             if (Caption("run") != Texts.Run || IsShown(root.Q("give-up"))) Debug.LogError($"before any run the start screen says \"{Caption("run")}\"");
+            // There is always something to play for: the start screen says what unlocks the next things.
+            if (Caption("run-goal") != Texts.NextItems(3)) Debug.LogError($"before any run the start screen says \"{Caption("run-goal")}\" about what comes next");
             yield return Click(app, "run");
             var run = app.Run;
             if (run == null || run.Phase != RunPhase.Game || run.Stage != 0 || !app.Session.IsRun || app.Hud.IsCovering || app.Session.State.Setup.Timelines != 2
@@ -1001,6 +1003,7 @@ namespace Caro5D.Game
             if (!IsShown(root.Q("run-end")) || Caption("run-end-title") != Texts.RunOver(3) || Caption("run-end-score") != Texts.RunScore(score, 0)
                 || Caption("run-end-furthest") != Texts.Furthest(3) || app.Book.Best != score || app.Book.Furthest != 3 || score == 0)
                 Debug.LogError($"the end of the run says \"{Caption("run-end-title")}\", \"{Caption("run-end-score")}\", \"{Caption("run-end-furthest")}\"; the book has {app.Book.Best} and {app.Book.Furthest}");
+            if (Caption("run-end-goal") != Texts.NextItems(3)) Debug.LogError($"the end of the run says \"{Caption("run-end-goal")}\" about what comes next");
 
             if (Argument("-stop") == "end") yield break;
 

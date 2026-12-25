@@ -18,6 +18,16 @@ namespace Caro5D.Play
         /// <summary>While the Magnifier is at work.</summary>
         public static string Looking => Say("Looking at the boards ...", "Đang xem các bàn ...");
 
+        /// <summary>What a run has to do for the next two items: on the start screen and at the end of a run.</summary>
+        /// <param name="stage">How many opponents have to be beaten.</param>
+        public static string NextItems(int stage)
+        {
+            var ladder = global::Caro5D.Play.Run.Ladder;
+            return stage >= ladder.Count ? Say("Clear a run for the last two items", "Vượt hết tám đối thủ để mở hai món cuối")
+                : ladder[stage - 1].IsBoss ? Say($"Beat the boss at opponent {stage} for two new items", $"Thắng trùm ở đối thủ {stage} để mở hai món mới")
+                : Say($"Reach opponent {stage + 1} for two new items", $"Tới đối thủ {stage + 1} để mở hai món mới");
+        }
+
         /// <summary>The second press of Drop, which gives nothing back.</summary>
         public static string DropSure => Say("Drop for good?", "Bỏ luôn?");
 

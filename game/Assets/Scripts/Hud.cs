@@ -167,6 +167,7 @@ namespace Caro5D.Game
         readonly VisualElement results;
         readonly Button playAgain, tryNext, backToSlip, hint, retry, nextPuzzle, toShop, endRun, eraser;
         readonly Button run, giveUp, reroll;
+        readonly Label runGoal, endGoal;
         readonly Label runRecords, shopTitle, shopOpponent, shopCoins, yours, shopFull, endTitle, endScore, endFurthest, endCleared;
         readonly VisualElement shop, offers, held, runEnd, newItems;
         readonly VisualElement puzzleList;
@@ -272,6 +273,7 @@ namespace Caro5D.Game
             giveUp = Button(runs, "give-up", Texts.GiveUp, AskGiveUp, "quiet");
             runRecords = Text(card, "", "small");
             runRecords.name = "run-records";
+            runGoal = Named(Text(card, "", "small"), "run-goal");
             var who = Box(card, "who", "row");
             Opponent("two-players", Texts.TwoPlayers, null);
             Opponent("play-X", Texts.AgainstComputer(Side.X), Side.O);
@@ -361,6 +363,7 @@ namespace Caro5D.Game
             endScore = Named(Text(last, "", "coins"), "run-end-score");
             endFurthest = Named(Text(last, "", "small"), "run-end-furthest");
             endCleared = Named(Text(last, "", "small"), "run-end-cleared");
+            endGoal = Named(Text(last, "", "small"), "run-end-goal");
             newItems = Box(last, "new-items", "column");
             var after = Box(last, "after-run", "row");
             Key(Button(after, "new-run", Texts.NewRun, () =>
@@ -480,6 +483,9 @@ namespace Caro5D.Game
             endFurthest.text = Texts.Furthest(book.Furthest);
             endCleared.text = Texts.RunsCleared(book.Cleared);
             Show(endCleared, book.Cleared > 0);
+            // What the next run can still unlock, so that the end of one is the reason for another.
+            endGoal.text = book.NextMilestone is int next ? Texts.NextItems(next) : "";
+            Show(endGoal, endGoal.text != "");
             newItems.Clear();
             foreach (var item in app.NewItems)
             {
@@ -600,6 +606,8 @@ namespace Caro5D.Game
             var book = app.Book;
             runRecords.text = book.Furthest == 0 ? "" : string.Join(" · ", new[] { Texts.BestRun(book.Best), Texts.Furthest(book.Furthest), book.Cleared > 0 ? Texts.RunsCleared(book.Cleared) : "" }.Where(t => t != ""));
             Show(runRecords, runRecords.text != "");
+            runGoal.text = book.NextMilestone is int next ? Texts.NextItems(next) : "";
+            Show(runGoal, runGoal.text != "");
         }
 
         /// <summary>Under the levels: what the player has won and lost against the chosen one, once there is something to say.</summary>
