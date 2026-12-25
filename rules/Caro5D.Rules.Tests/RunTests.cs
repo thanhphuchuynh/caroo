@@ -796,6 +796,31 @@ namespace Caro5D.Rules.Tests
             Assert.Throws<InvalidOperationException>(() => Game(Won(Holding(7))), "a cleared run has no game");
         }
 
+        /// <summary>No step of a run leads to an item before the first game. The lab gives one, to ask what it is worth from there on.</summary>
+        [Test]
+        public void TheLab_CanGiveARunAnItem_ForNothing()
+        {
+            var run = Run.Start(7, All).Holding(Item.Battery);
+            Assert.That((run.Phase, run.Stage, run.Coins, run.Score), Is.EqualTo((RunPhase.Game, 0, 0, 0)));
+            Assert.That(run.Items, Is.EqualTo(new[] { Item.Battery }));
+            Assert.That(run.Setup.X.Energy, Is.EqualTo(8), "the first game is played with it");
+            Assert.That(Run.Start(7, All).Items, Is.Empty, "a run never changes");
+            Saved(run);
+
+            Assert.That(AtStage(3).Holding(Item.Tape).Holding(Item.Eraser).Items, Is.EqualTo(new[] { Item.Tape, Item.Eraser }), "in a later game too, and after what is held");
+            Assert.Throws<ArgumentException>(() => run.Holding(Item.Battery), "it is held");
+            var full = All.Take(Run.MostItems).Aggregate(Run.Start(7, All), (held, item) => held.Holding(item));
+            Assert.Throws<ArgumentException>(() => full.Holding(All[Run.MostItems]), "there is no room");
+            Assert.Throws<InvalidOperationException>(() => Won(run).Holding(Item.Tape), "not in a shop, where it could lie as well");
+
+            for (var stage = 1; stage < 8; stage++)
+            {
+                run = Won(run);
+                Assert.That(run.Offers, Has.None.EqualTo(Item.Battery), $"the shop after {stage} wins shows what is held");
+                run = run.LeaveShop();
+            }
+        }
+
         /// <summary>An opponent of the easy level that slips with every stone.</summary>
         static readonly Opponent Clumsy = new Opponent(1, Level.Easy, 1, new PlayerSetup(6, 1, 1));
 
