@@ -114,7 +114,8 @@ namespace Caro5D.Rules.Tests
             {
                 var after = before.TryApply(move).State;
                 var side = before.ToMove!.Value;
-                Assert.That(after.Result != GameResult.InProgress || Threats.MadeWith(after, side)
+                // One stone short: a row that still needs two is no reason to spend energy.
+                Assert.That(after.Result != GameResult.InProgress || Threats.MadeWith(after, side, mostMissing: 1)
                     || new StrikeSearch(1_000_000).Attack(before, 2) == Verdict.Win, $"{move} after {string.Join(", ", before.History)}");
             }
         }

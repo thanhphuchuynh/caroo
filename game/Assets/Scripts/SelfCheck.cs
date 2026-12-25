@@ -480,6 +480,10 @@ namespace Caro5D.Game
             string Since(int count) => string.Join(" ", heard.Skip(count));
             string Of(GameState before) => string.Join(" ", Sounds.Of(before, app.Session.State));
 
+            // A check goes the whole way of a sound, so that it cannot break unseen. Nobody hears it: the listener is turned down.
+            if (UnityEngine.Object.FindObjectsByType<AudioListener>().Length != 1) Debug.LogError("exactly one AudioListener has to be there, or nobody hears a sound");
+            if (AudioListener.volume != 0) Debug.LogError("a check must not make noise: the listener is not turned down");
+
             var before = app.Session.State;
             var count = heard.Count;
             var plain = new Move(0, before.PresentNumber!.Value, new Cell(1, -1));
@@ -487,7 +491,15 @@ namespace Caro5D.Game
             if (app.Session.State == before || Since(count) != Of(before) || !Since(count).Contains($"Stone{before.ToMove}"))
                 Debug.LogError($"a stone sounds like \"{Since(count)}\", not like \"{Of(before)}\"");
 
-            yield return Pause();
+            // The stone is on its way out: the source plays it, and the clock of the sound runs.
+            var (clock, isPlayed) = (AudioSettings.dspTime, false);
+            for (var until = Time.realtimeSinceStartup + .2f; Time.realtimeSinceStartup < until;)
+            {
+                isPlayed |= app.Speaker.IsPlaying;
+                yield return null;
+            }
+            if (app.Speaker.Started != heard.Count) Debug.LogError($"{heard.Count} sounds were asked for and {app.Speaker.Started} started");
+            if (!isPlayed || !(AudioSettings.dspTime > clock)) Debug.LogError("the stone was started, but the source does not play it");
             count = heard.Count;
             yield return Click(app, "undo");
             if (Since(count) != "Press Erase") Debug.LogError($"taking back sounds like \"{Since(count)}\"");
@@ -532,10 +544,12 @@ namespace Caro5D.Game
                 yield break;
             }
 
+            // Filling a gap gives a row of six or more, and every cell of it is drawn.
+            var cells = app.Session.State.WinningLine!.Cells.Count;
             if (Moves)
             {
                 yield return null;
-                if (app.View.WinCells >= 5 || app.View.IsWinDrawn || app.IsResultShown) Debug.LogError($"right after the stone {app.View.WinCells} cells of the row are drawn");
+                if (app.View.WinCells >= cells || app.View.IsWinDrawn || app.IsResultShown) Debug.LogError($"right after the stone {app.View.WinCells} cells of the row are drawn");
                 if (IsShown(root.Q("play-again")) || root.Q("turn").ClassListContains("won")) Debug.LogError("the strip says who won before the row is drawn");
                 var seen = new List<int>();
                 var until = Time.realtimeSinceStartup + 4;
@@ -552,8 +566,9 @@ namespace Caro5D.Game
             }
 
             var sounds = string.Join(" ", heard.Skip(count));
-            var wanted = Moves ? "Note1 Note2 Note3 Note4 Note5 Win" : "Win";
-            if (app.View.WinCells != 5 || !app.IsResultShown) Debug.LogError($"{app.View.WinCells} cells of the row are drawn in the end");
+            // There are five notes. The cells after the fifth get the highest one again.
+            var wanted = Moves ? string.Join(" ", Enumerable.Range(1, cells).Select(cell => $"Note{Math.Min(cell, 5)}")) + " Win" : "Win";
+            if (app.View.WinCells != cells || !app.IsResultShown) Debug.LogError($"{app.View.WinCells} cells of the row are drawn in the end");
             if (!IsShown(root.Q("play-again")) || !root.Q("turn").ClassListContains("won")) Debug.LogError("the strip does not say who won");
             if (!sounds.EndsWith(wanted) || sounds.Contains("Note") != Moves) Debug.LogError($"winning sounds like \"{sounds}\"");
         }
@@ -602,6 +617,27 @@ namespace Caro5D.Game
                         Debug.LogError("half a turn was judged");
                     yield return Click(app, "undo");
                     if (app.Session.State != run.Puzzle.Start) Debug.LogError("the stone of a turn that goes on cannot be taken back");
+
+                    // A stone that spoils the win: nothing is left to point at, so the hint takes it back first.
+                    yield return Play(app, Spoiling(run));
+                    yield return Settle();
+                    if (run.State != PuzzleState.Solving || !IsShown(root.Q("hint"))) Debug.LogError($"after half a wrong turn the puzzle is {run.State}");
+                    yield return Click(app, "hint");
+                    if (app.Session.State != run.Puzzle.Start || app.View.PointedAt.Count != 1)
+                        Debug.LogError($"after a stone that spoils the win the hint points at {app.View.PointedAt.Count} cells, with {app.Session.State.History.Count - run.Puzzle.Start.History.Count} stones played");
+
+                    // The whole turn wrong: no turn is left, and nothing is there for O to show. Retry and Hint are, and the hint starts again.
+                    yield return Play(app, Spoiling(run));
+                    yield return Settle();
+                    yield return Play(app, Ordinary(app.Session.State).First());
+                    yield return Settle();
+                    yield return null;
+                    if (run.State != PuzzleState.Refuted || Strip() != Texts.NoTurnLeft || !IsShown(root.Q("retry")) || !IsShown(root.Q("hint")))
+                        Debug.LogError($"after a wrong turn in a puzzle of one turn: {run.State}, \"{Strip()}\", retry {IsShown(root.Q("retry"))}, hint {IsShown(root.Q("hint"))}");
+                    yield return Click(app, "hint");
+                    yield return Settle();
+                    if (app.Session.State != run.Puzzle.Start || run.State != PuzzleState.Solving || app.View.PointedAt.Count != 1)
+                        Debug.LogError($"the hint after a wrong turn points at {app.View.PointedAt.Count} cells, and the puzzle is {run.State}");
                 }
 
                 if (number == 4)
@@ -651,6 +687,21 @@ namespace Caro5D.Game
                 Debug.LogError($"after puzzle {last} the list says \"{count}\"");
             yield return Click(app, "close-puzzles");
             if (IsShown(root.Q("puzzle-list")) || !IsShown(root.Q("start"))) Debug.LogError("closing the list does not lead to the start screen");
+        }
+
+        static IEnumerable<Move> Ordinary(GameState state) =>
+            state.LegalMoves().Where(m => m.Card == Card.None && state.JumpCost(m.Timeline, m.Board) == 0);
+
+        /// <summary>An ordinary first stone of the puzzle after which no win is left in its turns.</summary>
+        static Move Spoiling(PuzzleRun run)
+        {
+            foreach (var move in Ordinary(run.Puzzle.Start))
+            {
+                var tried = new PuzzleRun(run.Puzzle);
+                tried.Session.Click(new Spot(move.Timeline, move.Board, move.Cell));
+                if (tried.Session.State.ToMove == Side.X && tried.HintMove == null) return move;
+            }
+            throw new InvalidOperationException($"every first stone of puzzle {run.Puzzle.Number} keeps the win");
         }
 
         /// <summary>The mouse plays its side like the bot does, until the game is over.</summary>

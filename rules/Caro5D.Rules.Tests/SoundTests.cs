@@ -26,8 +26,12 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test]
-        public void EverySound_IsTheSameEveryTime([Values] Sound sound) =>
-            Assert.That(Sounds.Samples(sound), Is.EqualTo(Sounds.Samples(sound)));
+        public void EverySound_IsTheSameEveryTime([Values] Sound sound)
+        {
+            // Made twice: what Samples gives is kept, and would be the same as itself whatever it is.
+            Assert.That(Sounds.Make(sound), Is.EqualTo(Sounds.Make(sound)));
+            Assert.That(Sounds.Samples(sound), Is.EqualTo(Sounds.Make(sound)));
+        }
 
         [Test]
         public void NoTwoSounds_AreTheSame()

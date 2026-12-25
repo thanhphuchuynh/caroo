@@ -112,6 +112,21 @@ namespace Caro5D.Play
             }
         }
 
+        /// <summary>
+        /// Takes back the stones of the turn that goes on after which no win is left, so that there is a stone to point at
+        /// again. True when something came back.
+        /// </summary>
+        public bool BackToAWin()
+        {
+            var came = false;
+            while (State == PuzzleState.Solving && CanUndo && HintMove == null)
+            {
+                Undo();
+                came = true;
+            }
+            return came;
+        }
+
         /// <summary>Where the stone of the hint goes.</summary>
         public IReadOnlyList<Spot> Hint() => HintMove is Move move ? new[] { new Spot(move.Timeline, move.Board, move.Cell) } : new Spot[0];
 

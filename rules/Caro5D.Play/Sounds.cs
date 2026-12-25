@@ -63,7 +63,7 @@ namespace Caro5D.Play
             return bytes.ToArray();
         }
 
-        static float[] Make(Sound sound)
+        internal static float[] Make(Sound sound)
         {
             switch (sound)
             {

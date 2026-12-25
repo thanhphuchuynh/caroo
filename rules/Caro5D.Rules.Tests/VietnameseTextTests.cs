@@ -232,6 +232,8 @@ namespace Caro5D.Rules.Tests
             Assert.That(Texts.Rules.Split("\n\n"), Has.Length.EqualTo(9));
             Assert.That(Texts.Rules, Does.StartWith("Thắng khi có 5 quân liền một hàng trên một bàn."));
             Assert.That(Texts.Rules, Does.Not.Contain("\r"));
+            Assert.That(Texts.Rules, Does.Contain("Ván đấu mở đầu bằng hai timeline, nên lượt đầu tiên đã đánh hai bàn."));
+            Assert.That(Texts.Rules, Does.Not.Contain("chỉ có một"));
         }
 
         [Test]
