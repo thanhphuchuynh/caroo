@@ -28,11 +28,11 @@ namespace Caro5D.Play
     {
         // Every number is here. They are a starting point: the lab tunes them.
 
-        /// <summary>For a row of the opponent that the player stopped, and how many of them one turn pays.</summary>
-        public const int Block = 5, BlocksPerTurn = 3;
+        /// <summary>For a row of the opponent that the player stopped, and how many of them one turn and one game pay.</summary>
+        public const int Block = 5, BlocksPerTurn = 3, MostBlocks = 6;
 
-        /// <summary>For a row that the player can finish next turn, and how many of them one turn pays.</summary>
-        public const int Threat = 10, ThreatsPerTurn = 2;
+        /// <summary>For a row that the player can finish next turn, and how many of them one turn and one game pay.</summary>
+        public const int Threat = 10, ThreatsPerTurn = 2, MostThreats = 6;
 
         public const int DoubleThreat = 50;
         public const int BackInTime = 30;
@@ -82,7 +82,7 @@ namespace Caro5D.Play
 
         /// <summary>
         /// The turns of the player that have ended, in the game that was shown last: the game at the end of each, what it paid,
-        /// and the rows that it paid as threats.
+        /// and the rows that count as paid since then. A row is paid as a threat once in a game.
         /// </summary>
         readonly List<(GameState End, List<Payment> Payments, List<string> Rows)> turns = new List<(GameState, List<Payment>, List<string>)>();
 
@@ -151,9 +151,16 @@ namespace Caro5D.Play
             var payments = new List<Payment>();
             var rows = new List<string>();
             void Add(PointKind kind, int points) => payments.Add(new Payment(kind, points, number));
+            int Left(PointKind kind, int most) => most - turns.Sum(t => t.Payments.Count(p => p.Kind == kind));
+
+            // Nobody may earn more by not finishing. A turn that began with a win at hand and did not take it pays nothing,
+            // and every row that is there when it ends, within reach or waiting, counts as paid.
+            if (end.WinningLine == null && Threats.WinningMove(start, allowJumps: false) != null)
+                return (end, payments, NearWins.Of(end, player).Concat(NearWins.Waiting(end, player)).Select(Name).ToList());
 
             var stopped = NearWins.Of(start, player.Opponent()).Count(row => stones.Any(stone => Stops(stone, row)));
-            for (var i = 0; i < Math.Min(stopped, Scoring.BlocksPerTurn); i++) Add(PointKind.Block, Scoring.Block);
+            var blocks = Math.Min(stopped, Math.Min(Scoring.BlocksPerTurn, Left(PointKind.Block, Scoring.MostBlocks)));
+            for (var i = 0; i < blocks; i++) Add(PointKind.Block, Scoring.Block);
 
             // Only the player moved, so every new timeline is one that it made, and every card that is gone is one that it played.
             for (var i = start.Timelines.Count; i < end.Timelines.Count; i++)
@@ -161,9 +168,10 @@ namespace Caro5D.Play
             for (var i = Cards(end); i < Cards(start); i++) Add(PointKind.Card, Scoring.Card);
 
             // Nothing is near when the game is over.
+            var threats = Math.Min(Scoring.ThreatsPerTurn, Left(PointKind.Threat, Scoring.MostThreats));
             foreach (var row in NearWins.Of(end, player))
             {
-                if (rows.Count == Scoring.ThreatsPerTurn) break;
+                if (rows.Count == threats) break;
                 var name = Name(row);
                 if (rows.Contains(name) || turns.Any(t => t.Rows.Contains(name))) continue;
                 rows.Add(name);
