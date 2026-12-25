@@ -75,14 +75,15 @@ namespace Caro5D.Rules.Tests
             Assert.That(Texts.Price(usual, 0, 8), Is.EqualTo("costs 3, you have 1"));
         }
 
+        /// <summary>Also with flat jumps for both sides: the search has to find the wins on old boards that only they put in reach.</summary>
         [Test]
-        public void WinningMove_MatchesBruteForce()
+        public void WinningMove_MatchesBruteForce([Values] bool flatJumps)
         {
             int wins = 0, onlyByJumping = 0, mixedSizes = 0;
             Parallel.For(0, 200, seed =>
             {
                 var random = new Random(seed);
-                var state = GameState.Start(TestGame.OneTimeline);
+                var state = GameState.Start(new GameSetup(new PlayerSetup(6, 1, 1, flatJumps), new PlayerSetup(6, 1, 1, flatJumps)));
                 while (state.Result == GameResult.InProgress)
                 {
                     if (state.PlayableTimelines.Count <= 2)
