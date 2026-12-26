@@ -1,6 +1,6 @@
 # Caro 5D: playing over the internet. Design
 
-Date: 2026-12-26. Status: waiting for your approval. Nothing is built.
+Date: 2026-12-26. Status: approved by you on 2026-12-26, both steps of section 6. Where the public server runs is decided later (section 8).
 
 Adds to the [main design](2026-12-24-caro-5d-design.md), which left out "online play through our own server", and builds on the branch `feat/run`. **[You chose]** marks what you decided in the conversation. Everything else is my proposal, and you can change it.
 
@@ -90,15 +90,19 @@ Won and lost games against strangers are counted on the device, like those again
 The server keeps one thing for each room: a list of lines that only grows.
 
 ```
-game 1 full 48213377        the number of the game, which game, the seed of its first stones
+game 1 full 48213377 0      the number of the game, which game, the seed of its first stones, the seat that plays X
 turn 1 <moves>              odd turns are X, even turns O
 turn 2 <moves>
-over X                      the app of the side that moved says that the game is won, or "over draw"
-resign O  /  timeout O
-again X
-again O
-game 2 full 90211845        sides swapped
+last 3 <moves>              the same, for the turn that ended the game
+resign 1  /  timeout 1      this seat gave up, or its time was over
+stop 0                      this seat read a turn that the rules do not allow
+again 0                     this seat wants another game
+again 1
+game 2 full 90211845 1      sides swapped
+left 0                      this seat has gone and does not come back
 ```
+
+A seat is 0 for whoever made the room and 1 for whoever joined.
 
 - Both apps build the game from these lines with `GameState.TryApply` and `Opening.On`. The seed comes from the server, so neither player can choose the first stones.
 - Coming back after a lost connection means reading the list again. There is no other state that could differ.
@@ -111,7 +115,7 @@ game 2 full 90211845        sides swapped
 |---|---|
 | `POST /rooms` with the rules version and which game | the code and a secret seat number |
 | `POST /rooms/{code}/join` with the rules version | a secret seat number |
-| `POST /find` with the rules version | the same as for a room, once somebody is there |
+| `POST /find` with the rules version | the code and a secret seat number: of a room where a stranger waits right now, or of a new one to wait in |
 | `GET /rooms/{code}?from=N` | the lines from N on; waits up to 25 seconds for a new one |
 | `POST /rooms/{code}` with one line | accepted, or why not |
 
@@ -131,8 +135,9 @@ The seat number is 128 random bits and goes with every later request. Sending th
 | Place | What |
 |---|---|
 | `server/` (new, Go) | rooms, the queue, the time, one file for each room so that a restart loses nothing |
-| `rules/Caro5D.Play/Online.cs` (new) | from lines to a game, and from a turn to a line; no network, so it is tested like the rest |
-| `rules/Caro5D.Play/OnlineClient.cs` (new) | the requests, trying again after a failure |
+| `rules/Caro5D.Play/OnlineRoom.cs` (new) | from lines to a game, and from a turn to a line; no network, so it is tested like the rest |
+| `rules/Caro5D.Play/OnlineClient.cs` (new) | the requests |
+| `rules/Caro5D.Play/OnlinePlay.cs` (new) | keeps asking, keeps sending, tries again after a failure; the app and the lab use the same code |
 | `rules/Caro5D.Play/Session.cs` | a side that is played from elsewhere, next to the side the computer plays |
 | `game/Assets/Scripts/` | the page, the texts in both languages, the remote side in the place where the computer moves now |
 
