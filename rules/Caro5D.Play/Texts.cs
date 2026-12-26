@@ -33,6 +33,7 @@ namespace Caro5D.Play
             MoveError.CellOccupied => Say("This cell is taken.", "Ô này đã có quân."),
             MoveError.CellAlreadyPlayed => Say("This cell was already played from this board. Choose another one.", "Từ bàn này đã đánh ô này rồi. Chọn ô khác."),
             MoveError.NoJumpLeft => OnlySoOften(GameState.MoverOf(move.Board) == Side.X ? state.Setup.X.Jumps : state.Setup.O.Jumps),
+            MoveError.BeforeLastJump => Say("Too old. You can only go back to boards that came after your last jump.", "Bàn này cũ quá. Chỉ về được bàn có sau lần nhảy trước của bạn."),
             MoveError.NoCardLeft => Say("No card left.", "Hết thẻ này."),
             MoveError.BoardAtMax => Say("The board cannot grow any more.", "Bàn không to thêm được nữa."),
             MoveError.RotationMakesLine => Say("It would make 5 in a row.", "Xoay xong có ngay hàng 5."),
@@ -95,11 +96,12 @@ namespace Caro5D.Play
             }
 
             var step = new Step(before, after);
-            var (timeline, neighbour) = (Timeline(step.Stone.Timeline), Timeline(step.Stone.Timeline + (step.Side == Side.X ? -1 : 1)));
+            var (timeline, neighbour) = (Timeline(step.Stone.Timeline), Timeline(before.NextToJump(step.Side).Id));
             var board = Say($"New board: timeline {timeline}, board {step.Stone.Board}", $"Bàn mới: timeline {timeline}, bàn {step.Stone.Board}");
             if (step.IsJump) board += Say($", next to timeline {neighbour}", $", kề timeline {neighbour}");
             var lines = new List<string> { board };
-            if (step.IsJump) lines.Add(JumpsLeft(after.JumpsLeft(step.Side)));
+            if (step.IsJump && before.LeavesWithJump(step.Side) is Timeline leaves) lines.Add(Say($"Timeline {Timeline(leaves.Id)} drifts away", $"Timeline {Timeline(leaves.Id)} trôi đi"));
+            if (step.IsJump) lines.Add(BackInTime(after, step.Side));
             if (after.Result == GameResult.Draw)
             {
                 lines.Add(Status(after));
@@ -112,9 +114,15 @@ namespace Caro5D.Play
             return lines;
         }
 
-        /// <summary>On the label of a player.</summary>
-        public static string JumpsLeft(int left) => left > 0
-            ? Say($"Back in time: {left} left", $"Về quá khứ: còn {left} lần") : Say("Back in time: used", "Về quá khứ: đã dùng");
+        /// <summary>On the label of a player: how far back it can go, or how often where that is limited.</summary>
+        public static string BackInTime(GameState state, Side side)
+        {
+            var (setup, left) = (side == Side.X ? state.Setup.X : state.Setup.O, state.JumpsLeft(side));
+            return left == 0 ? Say("Back in time: used", "Về quá khứ: đã dùng")
+                : setup.Jumps < PlayerSetup.NoLimit ? Say($"Back in time: {left} left", $"Về quá khứ: còn {left} lần")
+                : setup.GoesAnywhere || !state.HasJumped(side) ? Say("Back in time: any board", "Về quá khứ: mọi bàn")
+                : Say("Back in time: newer boards", "Về quá khứ: các bàn mới");
+        }
 
         static string OnlySoOften(int jumps) => jumps == 0 ? Say("You cannot go back in time here.", "Ở đây không được về quá khứ.")
             : jumps == 1 ? Say("You can go back in time once in a game.", "Mỗi ván chỉ được về quá khứ một lần.")
@@ -127,7 +135,8 @@ namespace Caro5D.Play
             if (IsWaiting(state, timeline, board)) return Say("waiting for NOW", "đang chờ");
             if (!state.IsOld(timeline, board)) return null;
             if (GameState.MoverOf(board) != side) return Say($"only {side.Opponent()} can go back here", $"chỉ {side.Opponent()} về lại được bàn này");
-            return state.JumpsLeft(side) > 0 ? Say("go back in time to here", "về quá khứ tới đây")
+            return state.JumpsLeft(side) > 0 ? state.Timelines.Single(t => t.Id == timeline).BoardAt(board) is Board old && !state.Reaches(side, old)
+                    ? Say("older than your last jump", "cũ hơn lần nhảy trước của bạn") : Say("go back in time to here", "về quá khứ tới đây")
                 : (side == Side.X ? state.Setup.X : state.Setup.O).Jumps > 0 ? Say("already went back", "đã về quá khứ rồi") : OnlySoOften(0);
         }
 
@@ -367,8 +376,8 @@ namespace Caro5D.Play
             "Your turn: play a stone on every board with a frame in your color. Each stone makes a new board to the right, and the old ones stay. " +
             "When several boards are due you play them all, or everybody would walk away from the board they are losing.\n\n" +
             "Back in time: click an old board of your own turn. Your stone starts a new timeline there, with thin copies of the older stones. " +
-            "The old timeline waits, and so do the threats on it. Each player can go back once in a game, as far as you like. " +
-            "Do it to start a row that ends on the other timeline.\n\n" +
+            "The old timeline waits, and so do the threats on it. Go back as often as you like, but only to boards that came after your last jump. " +
+            "You keep one timeline of your own: when you start another, the one before drifts away with everything on it.\n\n" +
             "Cards, at most one with a stone. Expand: the new board gets one more ring of cells. " +
             "Rotate: the new board is rotated or flipped, and its rows to other timelines change.\n\n" +
             (IsTouch
@@ -384,8 +393,8 @@ namespace Caro5D.Play
             "Tới lượt: đánh một quân vào mỗi bàn có viền màu của bạn. Mỗi quân tạo ra một bàn mới ở bên phải, bàn cũ vẫn còn đó. " +
             "Nhiều bàn cùng tới lượt thì đánh hết, không thì ai cũng bỏ mặc bàn mình đang thua.\n\n" +
             "Về quá khứ: bấm vào một bàn cũ của lượt mình. Quân đó mở ra một timeline mới, các quân có trước là bản chép, vẽ mảnh. " +
-            "Timeline cũ đứng chờ, đòn dọa ở đó cũng vậy. Mỗi người chỉ được về một lần mỗi ván, xa bao nhiêu cũng được. " +
-            "Làm vậy để mở một hàng nối sang timeline kia.\n\n" +
+            "Timeline cũ đứng chờ, đòn dọa ở đó cũng vậy. Về bao nhiêu lần cũng được, nhưng chỉ về được bàn có sau lần nhảy trước của bạn. " +
+            "Bạn chỉ giữ một timeline của riêng mình: mở cái mới thì cái trước trôi đi, cùng mọi thứ trên đó.\n\n" +
             "Thẻ, mỗi quân tối đa một thẻ. Mở rộng: bàn mới rộng thêm một vòng ô. " +
             "Xoay: bàn mới bị xoay hoặc lật, hàng nối sang timeline khác thay đổi theo.\n\n" +
             (IsTouch

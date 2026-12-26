@@ -62,7 +62,7 @@ namespace Caro5D.Rules.Tests
         /// <summary>Seat 0 of the room ABCDEF, with these lines.</summary>
         void Enter(params string[] lines)
         {
-            server.Answer = asked => asked == "POST /rooms 1 full *" ? (200, "ABCDEF\n")
+            server.Answer = asked => asked == "POST /rooms 2 full *" ? (200, "ABCDEF\n")
                 : asked == "GET /rooms/ABCDEF?from=0" && lines.Length > 0 ? (200, string.Join("\n", lines) + "\n")
                 : asked.StartsWith("POST /rooms/ABCDEF") ? (200, "") : ((int, string)?)null;
             play.Make(true);
@@ -87,7 +87,7 @@ namespace Caro5D.Rules.Tests
             server.Answer = asked => asked.StartsWith("POST") ? (200, "ABCDEF") : ((int, string)?)null;
             play.Make(false);
             for (var watch = Stopwatch.StartNew(); server.Asked.Count < 2 && watch.Elapsed.TotalSeconds < 5;) Thread.Sleep(1);
-            Assert.That((server.Asked.First(), play.Room, play.Code), Is.EqualTo(("POST /rooms 1 first *", (OnlineRoom?)null, "")));
+            Assert.That((server.Asked.First(), play.Room, play.Code), Is.EqualTo(("POST /rooms 2 first *", (OnlineRoom?)null, "")));
             play.Tick();
             Assert.That(play.Code, Is.EqualTo("ABCDEF"));
         }
@@ -101,7 +101,7 @@ namespace Caro5D.Rules.Tests
             server.Answer = _ => (status, word + "\n");
             play.Join(" abc def ");
             Until(() => play.Error != OnlineError.None, "the error");
-            Assert.That((play.Error, play.Room, play.Write(), string.Join("|", server.Asked)), Is.EqualTo((error, (OnlineRoom?)null, "", "POST /rooms/ABCDEF/join 1 *")));
+            Assert.That((play.Error, play.Room, play.Write(), string.Join("|", server.Asked)), Is.EqualTo((error, (OnlineRoom?)null, "", "POST /rooms/ABCDEF/join 2 *")));
         }
 
         [TestCase("")]
@@ -124,7 +124,7 @@ namespace Caro5D.Rules.Tests
             Assert.That((play.Room!.Mine, play.Write().Split(' ')[0]), Is.EqualTo((Side.O, "friend")));
             play.Dispose();
             Open();
-            server.Answer = asked => asked == "POST /find 1 *" ? (200, "BCDEFG 1") : asked == "GET /rooms/BCDEFG?from=0" ? (200, "game 1 full 1 0") : ((int, string)?)null;
+            server.Answer = asked => asked == "POST /find 2 *" ? (200, "BCDEFG 1") : asked == "GET /rooms/BCDEFG?from=0" ? (200, "game 1 full 1 0") : ((int, string)?)null;
             play.Find();
             Until(() => play.Room?.Number == 1, "the game");
             Assert.That((play.Room!.Mine, play.IsStranger, play.Code), Is.EqualTo((Side.O, true, "BCDEFG")));

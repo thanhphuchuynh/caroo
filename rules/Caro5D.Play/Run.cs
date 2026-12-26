@@ -90,14 +90,14 @@ namespace Caro5D.Play
         /// <summary>Harder each time. The lab tunes how often each one slips and what it holds.</summary>
         public static IReadOnlyList<Opponent> Ladder { get; } = new[]
         {
-            new Opponent(1, Level.Easy, 0.30, new PlayerSetup(1, 0, 0), Twist.NobodyHasCards),
-            new Opponent(2, Level.Easy, 0.10, new PlayerSetup(1, 1, 1)),
-            new Opponent(3, Level.Normal, 0.25, new PlayerSetup(1, 0, 0)),
-            new Opponent(4, Level.Normal, 0.20, new PlayerSetup(1, 1, 1), Twist.YouMoveSecond, isBoss: true),
-            new Opponent(5, Level.Normal, 0.15, new PlayerSetup(1, 1, 1)),
-            new Opponent(6, Level.Hard, 0.08, new PlayerSetup(1, 0, 0)),
-            new Opponent(7, Level.Hard, 0.22, new PlayerSetup(1, 1, 1)),
-            new Opponent(8, Level.Hard, 0.12, new PlayerSetup(1, 2, 2), isBoss: true),
+            new Opponent(1, Level.Easy, 0.30, new PlayerSetup(PlayerSetup.NoLimit, 0, 0), Twist.NobodyHasCards),
+            new Opponent(2, Level.Easy, 0.10, new PlayerSetup(PlayerSetup.NoLimit, 1, 1)),
+            new Opponent(3, Level.Normal, 0.25, new PlayerSetup(PlayerSetup.NoLimit, 0, 0)),
+            new Opponent(4, Level.Normal, 0.20, new PlayerSetup(PlayerSetup.NoLimit, 1, 1), Twist.YouMoveSecond, isBoss: true),
+            new Opponent(5, Level.Normal, 0.15, new PlayerSetup(PlayerSetup.NoLimit, 1, 1)),
+            new Opponent(6, Level.Hard, 0.08, new PlayerSetup(PlayerSetup.NoLimit, 0, 0)),
+            new Opponent(7, Level.Hard, 0.22, new PlayerSetup(PlayerSetup.NoLimit, 1, 1)),
+            new Opponent(8, Level.Hard, 0.12, new PlayerSetup(PlayerSetup.NoLimit, 2, 2), isBoss: true),
         };
 
         /// <summary>What an item costs in the shop. A game pays about as much as one item costs. The lab tunes these.</summary>
@@ -184,9 +184,10 @@ namespace Caro5D.Play
                 // Where nobody has cards, Tape and Compass add none.
                 var cards = opponent.Twist != Twist.NobodyHasCards;
                 var player = new PlayerSetup(
-                    Holds(Item.Hourglass) ? 2 : 1,
+                    PlayerSetup.NoLimit,
                     !cards ? 0 : Holds(Item.Tape) ? 2 : 1,
-                    !cards ? 0 : Holds(Item.Compass) ? 2 : 1);
+                    !cards ? 0 : Holds(Item.Compass) ? 2 : 1,
+                    goesAnywhere: Holds(Item.Hourglass));
                 var (timelines, radius) = (Holds(Item.SecondNotebook) ? 2 : 1, Holds(Item.BigSheet) ? 4 : 3);
                 var (yours, theirs) = (Holds(Item.Stamp) ? 3 : 2, Holds(Item.CorrectionPen) ? 1 : 2);
                 var stones = new Dice(seed, Stage).Below(int.MaxValue);

@@ -44,7 +44,7 @@ namespace Caro5D.Play
             Item.Sticker => Say("The first item of every shop costs half", "Món đầu tiên của mỗi cửa hàng giảm nửa giá"),
             Item.Eraser => Say("Once per game: take back your last turn, also after the computer has answered", "Mỗi ván một lần: xóa lượt vừa đi, kể cả khi máy đã đáp lại"),
             Item.Magnifier => Say("Once per game: a hint for your turn", "Mỗi ván một lần: gợi ý cho lượt của bạn"),
-            Item.Hourglass => Say("Go back in time twice in a game", "Được về quá khứ hai lần mỗi ván"),
+            Item.Hourglass => Say("Go back to any board, also before your last jump", "Về được mọi bàn cũ, kể cả trước lần nhảy trước"),
             Item.BigSheet => Say("Games start on boards of 9 by 9", "Ván bắt đầu với bàn 9x9"),
             Item.SecondNotebook => Say("Games start with two timelines", "Ván bắt đầu với hai timeline"),
             _ => throw new ArgumentOutOfRangeException(nameof(item), item, null),

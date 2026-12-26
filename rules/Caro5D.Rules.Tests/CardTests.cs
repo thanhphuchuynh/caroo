@@ -111,9 +111,10 @@ namespace Caro5D.Rules.Tests
             Assert.That(state.ToMove, Is.EqualTo(Side.O));
             Assert.That(state.PlayableTimelines, Is.EqualTo(new[] { 1 }), "timeline 0 is also at 49, but full");
 
-            state = TestGame.Play(state, "1 49 4 -4", "0 44 0 3");
-            Assert.That(TestGame.Ids(state), Is.EqualTo(new[] { 0, 1, 2 }));
-            Assert.That(state.JumpsLeft(Side.X), Is.EqualTo(4));
+            // O has not gone back yet, so it reaches every board of its own there.
+            state = TestGame.Play(state, "0 45 1 3");
+            Assert.That(TestGame.Ids(state), Is.EqualTo(new[] { -1, 0, 1 }));
+            Assert.That(state.JumpsLeft(Side.O), Is.EqualTo(5));
         }
 
         [Test]

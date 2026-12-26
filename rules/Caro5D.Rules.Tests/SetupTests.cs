@@ -94,7 +94,7 @@ namespace Caro5D.Rules.Tests
         static IEnumerable<(int Timeline, int Board)> InReach(GameState state, Side side) =>
             from timeline in state.Timelines
             from board in timeline.Boards.Take(timeline.Boards.Count - 1)
-            where GameState.MoverOf(board.Number) == side && state.JumpsLeft(side) > 0
+            where GameState.MoverOf(board.Number) == side && state.JumpsLeft(side) > 0 && state.Reaches(side, board)
             select (timeline.Id, board.Number);
 
         /// <summary>Whole games of the computer, so that the search and every helper have seen what a run can make of a game.</summary>
@@ -139,8 +139,8 @@ namespace Caro5D.Rules.Tests
 
                 Assert.That(TestGame.Dump(GameRecord.Read(GameRecord.Write(state))), Is.EqualTo(TestGame.Dump(state)));
                 var arrows = new Table(state).Arrows;
-                foreach (var (side, hand) in new[] { (Side.X, state.Setup.X), (Side.O, state.Setup.O) })
-                    Assert.That(arrows.Count(a => a.Jumper == side), Is.EqualTo(hand.Jumps - state.JumpsLeft(side)), GameRecord.Write(state));
+                foreach (var side in new[] { Side.X, Side.O })
+                    Assert.That(arrows.Count(a => a.Jumper == side), Is.EqualTo(state.HasJumped(side) ? 1 : 0), GameRecord.Write(state));
             });
 
             // Guards against games that never reach the rules they are here for: at the limit, the side to move holds

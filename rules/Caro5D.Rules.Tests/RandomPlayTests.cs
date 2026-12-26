@@ -49,7 +49,8 @@ namespace Caro5D.Rules.Tests
         static void PlayRandomGames(int seed, GameSetup setup)
         {
             var random = new Random(seed);
-            var most = setup.Timelines + setup.X.Jumps + setup.O.Jumps;
+            // All that there ever were, and those that belong to the game at one time.
+            var (ever, most) = (setup.Timelines + setup.X.Jumps + setup.O.Jumps, setup.Timelines + 2);
             int jumps = 0, expansions = 0, rotations = 0, crossWins = 0, singleWins = 0;
 
             for (var game = 0; game < 40; game++)
@@ -58,7 +59,7 @@ namespace Caro5D.Rules.Tests
                 while (state.Result == GameResult.InProgress)
                 {
                     var step = state.History.Count;
-                    Check(state, step < most * 121, "the game goes on for too long");
+                    Check(state, step < ever * 121, "the game goes on for too long");
                     Check(state, state.LegalMoves().Any(), "no legal move in an unfinished game");
 
                     var before = step % 10 == 0 ? TestGame.Dump(state) : null;
@@ -72,8 +73,10 @@ namespace Caro5D.Rules.Tests
 
                     var ids = TestGame.Ids(next).ToList();
                     Check(next, ids.Count <= most, "too many timelines");
-                    Check(next, ids.SequenceEqual(Enumerable.Range(ids[0], ids.Count)), "a gap between timelines");
-                    Check(next, TestGame.Ids(state).All(ids.Contains), "a timeline disappeared");
+                    Check(next, ids.SequenceEqual(ids.OrderBy(id => id)) && Enumerable.Range(0, setup.Timelines).All(ids.Contains), "a timeline of the start is missing");
+                    Check(next, ids.Count(id => id < 0) <= 1 && ids.Count(id => id >= setup.Timelines) <= 1, "a side has two timelines of its own");
+                    var gone = TestGame.Ids(state).Except(ids).ToList();
+                    Check(next, gone.SequenceEqual(isJump && state.LeavesWithJump(mover) is Timeline left ? new[] { left.Id } : new int[0]), "a timeline disappeared");
                     Check(next, next.Timelines.All(t => t.Latest.Radius >= setup.Radius && t.Latest.Radius <= 5), "wrong board size");
                     Check(next, !(isJump && next.WinningLine is { IsCross: true }), "a jump won across timelines at once");
 

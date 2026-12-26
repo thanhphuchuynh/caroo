@@ -245,15 +245,15 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void Undo_GoesThroughAllStonesOfATurn_AndGivesJumpsAndCardsBack()
         {
-            var session = After("0 0 0 0, 0 1 0 1, 0 2 1 0, 0 3 1 1, 0 2 -2 0, 1 3 3 3");
+            var session = new Session(TestGame.Play(GameState.Start(TestGame.TwoTimelines), "0 0 0 0", "1 0 0 0", "0 1 1 1", "1 1 1 1"));
             var before = session.State;
-            session.Click(At(0, 4, 3, -3));
+            session.Click(At(0, 2, 3, -3));
             session.Want(Card.Expand);
-            session.Click(At(0, 2, -1, -1));
+            session.Click(At(0, 0, -1, -1));
             session.Confirm();
             Assert.That((session.State.JumpsLeft(Side.X), session.State.ExpandCards(Side.X)), Is.Not.EqualTo((before.JumpsLeft(Side.X), before.ExpandCards(Side.X))));
             session.Undo();
-            Assert.That(Last(session), Is.EqualTo("0 4 3 -3"));
+            Assert.That(Last(session), Is.EqualTo("0 2 3 -3"));
             session.Undo();
             Assert.That(session.State, Is.SameAs(before));
         }

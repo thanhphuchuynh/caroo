@@ -22,9 +22,9 @@ namespace Caro5D.Rules.Tests
         /// <summary>
         /// O does not stop the four rows. It goes back twice, the first time to the cell that would have stopped them, and X
         /// can only play the new board each time, so the rows wait and are still there when its turn ends. Then O plays its
-        /// four boards, with a stone on all four rows.
+        /// three boards, with a stone on all four rows.
         /// </summary>
-        const string OGoesBack = FourRows + ", 0 1 1 0, -1 2 0 -3, 0 1 3 -3, -2 2 0 -3, 0 3 1 0, 1 3 3 -3, -1 3 2 2, -2 3 2 2";
+        const string OGoesBack = FourRows + ", 0 1 1 0, -1 2 0 -3, 0 1 3 -3, -2 2 0 -3, 0 3 1 0, 1 3 3 -3, -2 3 2 2";
 
         /// <summary>
         /// Two timelines. O has two rows over both boards. In its third turn X puts a stone on both of them, and then goes
@@ -90,7 +90,10 @@ namespace Caro5D.Rules.Tests
         static GameState OneTimeline(string moves, int count = int.MaxValue) => TestGame.Play(moves.Split(',').Take(count).ToArray());
 
         static GameState TwoTimelines(string moves, int count = int.MaxValue) =>
-            TestGame.Play(GameState.Start(TestGame.TwoTimelines), moves.Split(',').Take(count).ToArray());
+            TestGame.Play(GameState.Start(OFromAnywhere), moves.Split(',').Take(count).ToArray());
+
+        /// <summary>The time machine of O has no limits, so that it can go back to the same board twice.</summary>
+        static readonly GameSetup OFromAnywhere = new GameSetup(TestGame.TwoTimelines.X, new PlayerSetup(6, 1, 1, goesAnywhere: true), 2);
 
         /// <summary>The game after no move, after one move, and so on.</summary>
         static List<GameState> Positions(GameState start, string moves)
@@ -515,7 +518,7 @@ namespace Caro5D.Rules.Tests
             var missed = Positions(GameState.Start(TestGame.OneTimeline), TestGame.Missed + ", 0 8 3 0");
             var blocked = Positions(GameState.Start(TestGame.OneTimeline), TestGame.FourToBlock + ", 0 7 3 0");
             var trick = Positions(GameState.Start(TestGame.OneTimeline), TrickWon);
-            var back = Positions(GameState.Start(TestGame.TwoTimelines), OGoesBack);
+            var back = Positions(GameState.Start(OFromAnywhere), OGoesBack);
             var shown = new[]
             {
                 missed[7], missed[10], missed[11],  // the game grew, and ended
@@ -523,7 +526,7 @@ namespace Caro5D.Rules.Tests
                 missed[9],                          // and others played
                 blocked[8],                         // another game that begins with the same stone
                 trick[8], trick[5],                 // another game from its first stone on
-                back[14], back[8], back[10],        // another kind of game
+                back[13], back[8], back[10],        // another kind of game
                 missed[11],
             };
 

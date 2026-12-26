@@ -196,7 +196,7 @@ namespace Caro5D.Rules.Tests
                 }
                 Add(state.Result.ToString());
             }
-            Assert.That((OnlineRoom.RulesVersion, sum), Is.EqualTo((1, 2662420190u)));
+            Assert.That((OnlineRoom.RulesVersion, sum), Is.EqualTo((2, 1623139773u)));
         }
     }
 }

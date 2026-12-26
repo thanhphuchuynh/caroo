@@ -22,6 +22,9 @@ namespace Caro5D.Rules
         const string OldFlatWord = "flat";
         const string OldJumpsWord = "jumps";
 
+        /// <summary>After the numbers of a player whose time machine goes back to before its last journey.</summary>
+        const string AnywhereWord = "anywhere";
+
         /// <summary>Ends the line of a player who has stones on the board before the first move: x and y of each.</summary>
         const string StonesWord = "stones";
         static readonly Cell[] NoStones = new Cell[0];
@@ -81,6 +84,7 @@ namespace Caro5D.Rules
         static string PlayerLine(Side side, PlayerSetup setup)
         {
             var line = string.Format(CultureInfo.InvariantCulture, "{0} {1} {2} {3}", side, setup.Jumps, setup.ExpandCards, setup.RotateCards);
+            if (setup.GoesAnywhere) line += $" {AnywhereWord}";
             if (setup.Stones.Count > 0) line += $" {StonesWord}";
             foreach (var cell in setup.Stones) line += string.Format(CultureInfo.InvariantCulture, " {0} {1}", cell.X, cell.Y);
             return line;
@@ -98,18 +102,19 @@ namespace Caro5D.Rules
                     var jumps = Move.Number(parts[1]);
                     Next(OldFlatWord);
                     if (Next(OldJumpsWord) && at < parts.Length) jumps = Math.Min(jumps, Move.Number(parts[at++]));
+                    var anywhere = Next(AnywhereWord);
                     var stones = new List<Cell>();
                     if (Next(StonesWord) && at < parts.Length)
                         for (; at + 1 < parts.Length; at += 2) stones.Add(new Cell(Move.Number(parts[at]), Move.Number(parts[at + 1])));
                     if (at == parts.Length && parts[at - 1] != OldJumpsWord && parts[at - 1] != StonesWord)
-                        return new PlayerSetup(jumps, Move.Number(parts[2]), Move.Number(parts[3]), stones);
+                        return new PlayerSetup(jumps, Move.Number(parts[2]), Move.Number(parts[3]), stones, anywhere);
                 }
             }
             catch (Exception e) when (e is FormatException || e is ArgumentOutOfRangeException)
             {
                 throw Bad(index, e.Message, e);
             }
-            throw Bad(index, $"expected \"{side} jumps expandCards rotateCards [{StonesWord} x y ...]\".");
+            throw Bad(index, $"expected \"{side} jumps expandCards rotateCards [{AnywhereWord}] [{StonesWord} x y ...]\".");
         }
 
         /// <summary>

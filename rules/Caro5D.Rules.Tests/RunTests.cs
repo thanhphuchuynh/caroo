@@ -35,14 +35,14 @@ namespace Caro5D.Rules.Tests
         public void TheLadder_HasEightOpponents_WithABossAtFourAndAtEight() =>
             Assert.That(Run.Ladder.Select(o => (o.Number, o.Level, o.Slips, Hand(o.Hand), o.Twist, o.IsBoss)), Is.EqualTo(new[]
             {
-                (1, Level.Easy, 0.30, (1, 0, 0), Twist.NobodyHasCards, false),
-                (2, Level.Easy, 0.10, (1, 1, 1), Twist.None, false),
-                (3, Level.Normal, 0.25, (1, 0, 0), Twist.None, false),
-                (4, Level.Normal, 0.20, (1, 1, 1), Twist.YouMoveSecond, true),
-                (5, Level.Normal, 0.15, (1, 1, 1), Twist.None, false),
-                (6, Level.Hard, 0.08, (1, 0, 0), Twist.None, false),
-                (7, Level.Hard, 0.22, (1, 1, 1), Twist.None, false),
-                (8, Level.Hard, 0.12, (1, 2, 2), Twist.None, true),
+                (1, Level.Easy, 0.30, (PlayerSetup.NoLimit, 0, 0), Twist.NobodyHasCards, false),
+                (2, Level.Easy, 0.10, (PlayerSetup.NoLimit, 1, 1), Twist.None, false),
+                (3, Level.Normal, 0.25, (PlayerSetup.NoLimit, 0, 0), Twist.None, false),
+                (4, Level.Normal, 0.20, (PlayerSetup.NoLimit, 1, 1), Twist.YouMoveSecond, true),
+                (5, Level.Normal, 0.15, (PlayerSetup.NoLimit, 1, 1), Twist.None, false),
+                (6, Level.Hard, 0.08, (PlayerSetup.NoLimit, 0, 0), Twist.None, false),
+                (7, Level.Hard, 0.22, (PlayerSetup.NoLimit, 1, 1), Twist.None, false),
+                (8, Level.Hard, 0.12, (PlayerSetup.NoLimit, 2, 2), Twist.None, true),
             }));
 
         /// <summary>What must stay true however the ladder is tuned: the player is told everything that an opponent holds.</summary>
@@ -53,7 +53,7 @@ namespace Caro5D.Rules.Tests
             foreach (var opponent in Run.Ladder)
             {
                 Assert.That(opponent.Slips, Is.InRange(0, 1), $"opponent {opponent.Number}");
-                Assert.That(opponent.Hand.Jumps, Is.EqualTo(1), $"opponent {opponent.Number}: no text says that it goes back more often");
+                Assert.That((opponent.Hand.Jumps, opponent.Hand.GoesAnywhere), Is.EqualTo((PlayerSetup.NoLimit, false)), $"opponent {opponent.Number}: no text says that it is different");
                 if (opponent.Twist == Twist.NobodyHasCards)
                     Assert.That((opponent.Hand.ExpandCards, opponent.Hand.RotateCards), Is.EqualTo((0, 0)), $"opponent {opponent.Number}: nobody has cards");
             }
@@ -745,7 +745,7 @@ namespace Caro5D.Rules.Tests
             $"items={string.Join(",", items)}", "offers=,,", "rerolls=0", "game=", "end",
         }));
 
-        static string Held(PlayerSetup hand) => $"{hand.Jumps},{hand.ExpandCards},{hand.RotateCards}" + (hand.Stones.Count > 0 ? $"+{hand.Stones.Count}" : "");
+        static string Held(PlayerSetup hand) => $"{(hand.GoesAnywhere ? "anywhere" : hand.Jumps == PlayerSetup.NoLimit ? "after" : $"{hand.Jumps}")},{hand.ExpandCards},{hand.RotateCards}" + (hand.Stones.Count > 0 ? $"+{hand.Stones.Count}" : "");
 
         /// <summary>The game of a run in a few words: what the player holds, what the computer holds, and on what they play.</summary>
         static string Game(Run run)
@@ -755,10 +755,10 @@ namespace Caro5D.Rules.Tests
             return $"{Held(player)} against {Held(computer)}, {setup.Timelines} timelines, radius {setup.Radius}";
         }
 
-        const string UsualGame = "1,1,1+2 against 1,1,1+2, 1 timelines, radius 3";
+        const string UsualGame = "after,1,1+2 against after,1,1+2, 1 timelines, radius 3";
 
         /// <summary>An opponent that changes nothing about the game. The stage of a run that stands at it is one less than its number.</summary>
-        static Opponent Usual => Run.Ladder.First(o => o.Twist == Twist.None && Held(o.Hand) == "1,1,1");
+        static Opponent Usual => Run.Ladder.First(o => o.Twist == Twist.None && Held(o.Hand) == "after,1,1");
 
         [Test]
         public void WithoutItems_AGameIsTheUsualOne_ButForWhatTheOpponentSays()
@@ -766,20 +766,20 @@ namespace Caro5D.Rules.Tests
             foreach (var opponent in Run.Ladder)
             {
                 var run = Holding(opponent.Number - 1);
-                var player = opponent.Twist == Twist.NobodyHasCards ? "1,0,0+2" : "1,1,1+2";
+                var player = opponent.Twist == Twist.NobodyHasCards ? "after,0,0+2" : "after,1,1+2";
                 Assert.That(Game(run), Is.EqualTo($"{player} against {Held(opponent.Hand)}+2, 1 timelines, radius 3"), $"opponent {opponent.Number}");
                 Assert.That(run.Player, Is.EqualTo(opponent.Twist == Twist.YouMoveSecond ? Side.O : Side.X), $"opponent {opponent.Number}");
             }
             Assert.That(Game(Holding(Usual.Number - 1)), Is.EqualTo(UsualGame));
         }
 
-        [TestCase(Item.Stamp, "1,1,1+3 against 1,1,1+2, 1 timelines, radius 3")]
-        [TestCase(Item.Tape, "1,2,1+2 against 1,1,1+2, 1 timelines, radius 3")]
-        [TestCase(Item.Compass, "1,1,2+2 against 1,1,1+2, 1 timelines, radius 3")]
-        [TestCase(Item.CorrectionPen, "1,1,1+2 against 1,1,1+1, 1 timelines, radius 3")]
-        [TestCase(Item.Hourglass, "2,1,1+2 against 1,1,1+2, 1 timelines, radius 3")]
-        [TestCase(Item.BigSheet, "1,1,1+2 against 1,1,1+2, 1 timelines, radius 4")]
-        [TestCase(Item.SecondNotebook, "1,1,1+2 against 1,1,1+2, 2 timelines, radius 3")]
+        [TestCase(Item.Stamp, "after,1,1+3 against after,1,1+2, 1 timelines, radius 3")]
+        [TestCase(Item.Tape, "after,2,1+2 against after,1,1+2, 1 timelines, radius 3")]
+        [TestCase(Item.Compass, "after,1,2+2 against after,1,1+2, 1 timelines, radius 3")]
+        [TestCase(Item.CorrectionPen, "after,1,1+2 against after,1,1+1, 1 timelines, radius 3")]
+        [TestCase(Item.Hourglass, "anywhere,1,1+2 against after,1,1+2, 1 timelines, radius 3")]
+        [TestCase(Item.BigSheet, "after,1,1+2 against after,1,1+2, 1 timelines, radius 4")]
+        [TestCase(Item.SecondNotebook, "after,1,1+2 against after,1,1+2, 2 timelines, radius 3")]
         [TestCase(Item.Highlighter, UsualGame)]
         [TestCase(Item.TimeCard, UsualGame)]
         [TestCase(Item.RedPen, UsualGame)]
@@ -793,10 +793,10 @@ namespace Caro5D.Rules.Tests
             Assert.That(Game(Holding(Usual.Number - 1, item)), Is.EqualTo(game));
 
         /// <summary>All seven at once are more than a player can hold, so these are the hand, the rules, and two mixed hands of five.</summary>
-        [TestCase("Stamp,Tape,Compass,CorrectionPen", "1,2,2+3 against 1,1,1+1, 1 timelines, radius 3")]
-        [TestCase("Hourglass,BigSheet,SecondNotebook", "2,1,1+2 against 1,1,1+2, 2 timelines, radius 4")]
-        [TestCase("Stamp,Tape,Compass,CorrectionPen,Hourglass", "2,2,2+3 against 1,1,1+1, 1 timelines, radius 3")]
-        [TestCase("SecondNotebook,BigSheet,Hourglass,CorrectionPen,Stamp", "2,1,1+3 against 1,1,1+1, 2 timelines, radius 4")]
+        [TestCase("Stamp,Tape,Compass,CorrectionPen", "after,2,2+3 against after,1,1+1, 1 timelines, radius 3")]
+        [TestCase("Hourglass,BigSheet,SecondNotebook", "anywhere,1,1+2 against after,1,1+2, 2 timelines, radius 4")]
+        [TestCase("Stamp,Tape,Compass,CorrectionPen,Hourglass", "anywhere,2,2+3 against after,1,1+1, 1 timelines, radius 3")]
+        [TestCase("SecondNotebook,BigSheet,Hourglass,CorrectionPen,Stamp", "anywhere,1,1+3 against after,1,1+1, 2 timelines, radius 4")]
         public void Items_ChangeTheGameTogether(string items, string game) =>
             Assert.That(Game(Holding(Usual.Number - 1, items.Split(',').Select(Enum.Parse<Item>).ToArray())), Is.EqualTo(game));
 
@@ -805,7 +805,7 @@ namespace Caro5D.Rules.Tests
         {
             var stage = Run.Ladder.First(o => o.Twist == Twist.NobodyHasCards).Number - 1;
             Assert.That(Game(Holding(stage, Item.Tape, Item.Compass)), Is.EqualTo(Game(Holding(stage))));
-            Assert.That(Game(Holding(stage, Item.Tape, Item.Compass, Item.Stamp)), Does.StartWith("1,0,0+3 against "), "the Stamp works as ever");
+            Assert.That(Game(Holding(stage, Item.Tape, Item.Compass, Item.Stamp)), Does.StartWith("after,0,0+3 against "), "the Stamp works as ever");
         }
 
         [Test]
@@ -820,7 +820,7 @@ namespace Caro5D.Rules.Tests
         {
             var second = Run.Ladder.First(o => o.Twist == Twist.YouMoveSecond);
             var setup = Holding(second.Number - 1, Item.Stamp, Item.Hourglass).Setup;
-            Assert.That((Held(setup.X), Held(setup.O)), Is.EqualTo((Held(second.Hand) + "+2", "2,1,1+3")));
+            Assert.That((Held(setup.X), Held(setup.O)), Is.EqualTo((Held(second.Hand) + "+2", "anywhere,1,1+3")));
 
             setup = Holding(second.Number - 1, Item.CorrectionPen).Setup;
             Assert.That((setup.X.Stones.Count, setup.O.Stones.Count), Is.EqualTo((1, 2)), "and the computer's hand is the one of X");

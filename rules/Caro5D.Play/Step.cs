@@ -22,7 +22,7 @@ namespace Caro5D.Play
         {
             Move = after.History[after.History.Count - 1];
             Side = GameState.MoverOf(Move.Board);
-            IsJump = after.Timelines.Count > before.Timelines.Count;
+            IsJump = before.IsOld(Move.Timeline, Move.Board);
             Turn = after.RotateCards(Side) < before.RotateCards(Side) ? Move.Card : Card.None;
             var timeline = !IsJump ? Move.Timeline : (Side == Side.X ? after.Timelines.Last() : after.Timelines.First()).Id;
             Stone = new Spot(timeline, Move.Board + 1, Turn == Card.None ? Move.Cell : Turn.Rotate(Move.Cell));

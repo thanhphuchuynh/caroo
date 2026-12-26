@@ -167,7 +167,7 @@ namespace Caro5D.Rules.Tests
                 }
             });
             TestContext.Out.WriteLine($"{jumps} jumps in 40 games");
-            Assert.That(jumps, Is.InRange(12, 36));
+            Assert.That(jumps, Is.InRange(25, 90));
         }
 
         [Test]

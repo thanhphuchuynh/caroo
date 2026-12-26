@@ -6,8 +6,8 @@ using NUnit.Framework;
 namespace Caro5D.Rules.Tests
 {
     /// <summary>
-    /// Each player can go back in time once in a game. Every jump makes a timeline, and with many of them a turn was
-    /// playing ten boards one after the other. So a turn never has more than three.
+    /// How often a player can go back in time, where that is limited, as in a puzzle. The games that people play have no
+    /// limit, and still a turn never has more than three boards.
     /// </summary>
     [Parallelizable(ParallelScope.All)]
     public class JumpLimitTests
@@ -16,15 +16,15 @@ namespace Caro5D.Rules.Tests
             new GameSetup(new PlayerSetup(jumpsOfX, 1, 1), new PlayerSetup(jumpsOfO, 1, 1))), TestGame.Ten);
 
         [Test]
-        public void EveryUsualGame_LetsEachPlayerGoBackOnce()
+        public void NoUsualGame_HasALimit()
         {
             foreach (var setup in new[] { GameSetup.Default, GameSetup.First })
-                Assert.That((setup.X.Jumps, setup.O.Jumps), Is.EqualTo((1, 1)));
+                Assert.That((setup.X.Jumps, setup.O.Jumps), Is.EqualTo((PlayerSetup.NoLimit, PlayerSetup.NoLimit)));
             foreach (var stage in Enumerable.Range(0, 8))
             {
                 var run = Run.Start(1, RunBook.New.Unlocked);
                 for (var i = 0; i < stage; i++) run = run.AfterGame(run.Player == Side.X ? GameResult.XWins : GameResult.OWins, 0).LeaveShop();
-                Assert.That((run.Setup.X.Jumps, run.Setup.O.Jumps), Is.EqualTo((1, 1)), $"opponent {stage + 1}");
+                Assert.That((run.Setup.X.Jumps, run.Setup.O.Jumps), Is.EqualTo((PlayerSetup.NoLimit, PlayerSetup.NoLimit)), $"opponent {stage + 1}");
             }
         }
 
@@ -51,17 +51,15 @@ namespace Caro5D.Rules.Tests
             var state = TestGame.Play(Ten(1), "0 8 3 0", "1 9 3 1");
             Assert.That(Texts.Of(MoveError.NoJumpLeft, state, Move.Parse("0 6 3 1")), Is.EqualTo("You can go back in time once in a game."));
             Assert.That(Texts.Tip(state, 0, 6), Is.EqualTo("already went back"));
-            Assert.That(Texts.JumpsLeft(1), Is.EqualTo("Back in time: 1 left"));
-            Assert.That(Texts.JumpsLeft(0), Is.EqualTo("Back in time: used"));
-            Assert.That(Texts.Rules, Does.Contain("Each player can go back once in a game, as far as you like."));
+            Assert.That((Texts.BackInTime(state, Side.O), Texts.BackInTime(state, Side.X)), Is.EqualTo(("Back in time: 1 left", "Back in time: used")));
         }
 
         [Test]
-        public void WithTheHourglass_ThePlayerGoesBackTwice()
+        public void ALimitOfTwo_IsSaid()
         {
             var state = TestGame.Play(Ten(2), "0 2 3 0", "1 3 3 1");
             Assert.That(state.JumpsLeft(Side.X), Is.EqualTo(1));
-            state = TestGame.Play(state, "0 4 3 3");
+            state = TestGame.Play(state, "1 4 3 3", "1 5 2 3", "1 4 3 2");
             Assert.That(state.JumpsLeft(Side.X), Is.EqualTo(0));
             Assert.That(Texts.Of(MoveError.NoJumpLeft, state, Move.Parse("0 6 3 1")), Is.EqualTo("You can go back in time 2 times in a game."));
         }
@@ -95,7 +93,7 @@ namespace Caro5D.Rules.Tests
         public void ABrokenLimit_IsNotAGame(string line) =>
             Assert.Throws<System.FormatException>(() => GameRecord.Read($"caro5d 1\n{line}\nO 6 1 1\nend\n"));
 
-        /// <summary>Whole games of the computer: nobody goes back twice, and no turn has more than three boards.</summary>
+        /// <summary>Whole games of the computer: however often it goes back, no turn has more than three boards.</summary>
         [Test]
         public void NoTurn_HasMoreThanThreeBoards([Values(Level.Normal, Level.Hard)] Level level)
         {

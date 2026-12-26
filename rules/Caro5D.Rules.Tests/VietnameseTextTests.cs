@@ -59,8 +59,8 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void DangerAndChance_SayWhere()
         {
-            var five = TestGame.Play(GameState.Start(TestGame.TwoTimelines), NearWinTests.FiveTimelines.Split(','));
-            Assert.That(Texts.Danger(five, 1), Is.EqualTo("X có thể thắng lượt tới ở timeline +4 (2/2)"));
+            var five = TestGame.Play(GameState.Start(TestGame.TwoTimelines), NearWinTests.TwoPlaces.Split(','));
+            Assert.That(Texts.Danger(five, 1), Is.EqualTo("X có thể thắng lượt tới qua timeline +1 và +2, mỗi bên một quân (2/2)"));
             var trick = TestGame.Play(TestGame.Trick.TrimEnd(',', ' ').Split(','));
             Assert.That(Texts.Danger(trick), Is.EqualTo("X có thể thắng lượt tới qua timeline 0 và +1, mỗi bên một quân"));
             var missed = TestGame.PlayWith("6,1,1", "6,1,1", TestGame.Missed);
@@ -87,10 +87,10 @@ namespace Caro5D.Rules.Tests
 
         [Test]
         public void Preview_OfAJump() =>
-            Assert.That(Preview(TestGame.Trick + "1 3 -1 0, 0 4 -1 1, 1 4 1 1, 0 5 2 2, 1 5 2 0", "0 4 0 2 rot90"), Is.EqualTo(new[]
+            Assert.That(Preview(string.Join(", ", TestGame.Ten), "0 4 0 2 rot90"), Is.EqualTo(new[]
             {
-                "Bàn mới: timeline +2, bàn 5, kề timeline +1",
-                "Về quá khứ: còn 4 lần",
+                "Bàn mới: timeline +1, bàn 5, kề timeline 0",
+                "Về quá khứ: còn 5 lần",
                 "Đi tiếp: O",
                 "Hàng sắp thành: X 0, O 0",
             }));
@@ -234,7 +234,7 @@ namespace Caro5D.Rules.Tests
             foreach (var part in new[]
             {
                 "Nhiều bàn cùng tới lượt thì đánh hết, không thì ai cũng bỏ mặc bàn mình đang thua.",
-                "Mỗi người chỉ được về một lần mỗi ván, xa bao nhiêu cũng được.",
+                "Về bao nhiêu lần cũng được, nhưng chỉ về được bàn có sau lần nhảy trước của bạn.",
                 "Bỏ lỡ nước thắng thì từ đó chỉ còn nước thắng là được điểm.",
                 "Thua một ván là dừng.",
             }) Assert.That(Texts.Rules, Does.Contain(part));

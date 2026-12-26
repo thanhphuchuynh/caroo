@@ -99,7 +99,7 @@ namespace Caro5D.Play
             if (played >= (level == Level.Easy ? EasyJumpFrom : JumpFrom))
             {
                 // Most old boards cannot give a threat whatever is played there, and they are not looked at.
-                var edge = state.Timelines[side == Side.X ? state.Timelines.Count - 1 : 0].Latest;
+                var edge = state.NextToJump(side).Latest;
                 var jumps = new List<Option>();
                 foreach (var (timeline, board) in Threats.Past(state, side))
                     if (CouldThreaten(board, edge, side)) AddAll(jumps, timeline, board);
@@ -268,7 +268,7 @@ namespace Caro5D.Play
         static Move? Strike(GameState state, List<Option> plain)
         {
             var side = state.ToMove!.Value;
-            if (Search(state.JumpsLeft(side)).Attack(state, StrikeTurns) != Verdict.Win) return null;
+            if (Search(StrikeTurns).Attack(state, StrikeTurns) != Verdict.Win) return null;
 
             var jumps = 0;
             var search = Search(jumps);
@@ -278,7 +278,7 @@ namespace Caro5D.Play
                     : Search(jumps).Hold(option.Next, side, StrikeTurns - 1)) == Verdict.Win) return option.Move;
             return search.FirstMove;
 
-            StrikeSearch Search(int mostJumps) => new StrikeSearch(StrikeBudget, mostTimelines: state.Timelines.Count + mostJumps);
+            StrikeSearch Search(int mostJumps) => new StrikeSearch(StrikeBudget, mostJumps: mostJumps);
         }
 
         readonly struct Option

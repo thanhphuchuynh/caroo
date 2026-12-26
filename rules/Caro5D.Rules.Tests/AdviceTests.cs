@@ -64,19 +64,17 @@ namespace Caro5D.Rules.Tests
         }
 
         /// <summary>
-        /// From a game between the bots. X has five boards to play, jumps left, and a win by force. The first one that the search
-        /// finds puts four stones in a corner and goes back in time three times.
+        /// From a game between the bots. X has three boards to play, jumps left, and a win by force. The first one that the
+        /// search finds begins with a stone in a corner.
         /// </summary>
-        const string FiveBoardsAndAWin =
-            "0 0 1 0, 1 0 1 1, 1 1 1 0, 0 1 0 0, 1 2 -1 1, 0 2 -2 1, 1 3 0 1, 0 3 0 -1, 0 4 0 1, 1 4 -1 2 rot270, 1 5 0 1, 0 5 -1 -1, " +
-            "0 6 1 1, 1 6 0 0, 0 7 1 -1, 1 1 2 -1, -1 2 1 -1, -1 3 -1 2 rot90, -1 4 -1 -1, -1 5 0 1, -1 6 -1 0, -1 7 -1 2, -1 5 -1 0, " +
-            "-2 6 0 1, -2 7 -2 1, 1 5 0 0, -3 6 0 1, -3 7 -1 0, 1 7 -1 2";
+        const string ThreeBoardsAndAWin = "0 0 0 -1, 1 0 0 1, 0 1 0 1, 1 1 0 -1, 0 2 -1 -1, 1 2 -1 1, 1 3 -1 -1, 0 3 -2 -1, 1 4 1 1, 1 4 2 1, " +
+            "0 4 -1 -2 flipa, 1 5 2 1, 2 5 1 -1, 0 5 0 1";
 
         [Test]
         public void AWinByForce_IsOneThatAPersonCanFollow()
         {
-            var state = TestGame.Play(GameState.Start(TestGame.TwoTimelines), FiveBoardsAndAWin.Split(','));
-            Assert.That((state.PlayableTimelines.Count, state.JumpsLeft(Side.X)), Is.EqualTo((5, 6)));
+            var state = TestGame.Play(GameState.Start(TestGame.TwoTimelines), ThreeBoardsAndAWin.Split(','));
+            Assert.That((state.PlayableTimelines.Count, state.JumpsLeft(Side.X)), Is.EqualTo((3, 5)));
 
             var (advice, after) = Ask(state);
             Assert.That(advice.Kind, Is.EqualTo(AdviceKind.Wins));

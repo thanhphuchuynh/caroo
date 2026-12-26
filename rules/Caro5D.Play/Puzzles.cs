@@ -69,12 +69,12 @@ namespace Caro5D.Play
 
             if (Wins(start, 1) || !Wins(start, 2)) return false;
             return group == PuzzleGroup.Force ? jumps == 0 && cards == 0
-                : group == PuzzleGroup.Past ? jumps > 0 && cards == 0 && !Wins(start, 2, start.Timelines.Count)
+                : group == PuzzleGroup.Past ? jumps > 0 && cards == 0 && !Wins(start, 2, 0)
                 : jumps == 0 && cards > 0 && !Wins(Again(start, new PlayerSetup(0, 0, 0)), 2);
         }
 
-        static bool Wins(GameState state, int turns, int mostTimelines = int.MaxValue) =>
-            new StrikeSearch(PuzzleRun.Budget, Defence.Full, mostTimelines).Attack(state, turns) == Verdict.Win;
+        static bool Wins(GameState state, int turns, int mostJumps = int.MaxValue) =>
+            new StrikeSearch(PuzzleRun.Budget, Defence.Full, mostJumps).Attack(state, turns) == Verdict.Win;
 
         /// <summary>The same game, but X began with another hand.</summary>
         static GameState Again(GameState game, PlayerSetup x) =>

@@ -44,7 +44,7 @@ namespace Caro5D.Rules.Tests
             {
                 "Win: 5 stones in a row on one board.",
                 "When several boards are due you play them all, or everybody would walk away from the board they are losing.",
-                "Each player can go back once in a game, as far as you like.",
+                "Go back as often as you like, but only to boards that came after your last jump.",
                 "Pass up a win, and from then on only the win pays.",
                 "Lose once, and the run is over.",
             }) Assert.That(Texts.Rules, Does.Contain(part));
@@ -69,8 +69,8 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void Preview_InEnglish()
         {
-            Assert.That(Preview(TestGame.Trick + "1 3 -1 0, 0 4 -1 1, 1 4 1 1, 0 5 2 2, 1 5 2 0", "0 4 0 2 rot90"), Is.EqualTo(new[]
-                { "New board: timeline +2, board 5, next to timeline +1", "Back in time: 4 left", "Next to move: O", "Near wins: X 0, O 0" }));
+            Assert.That(Preview(string.Join(", ", TestGame.Ten), "0 4 0 2 rot90"), Is.EqualTo(new[]
+                { "New board: timeline +1, board 5, next to timeline 0", "Back in time: 5 left", "Next to move: O", "Near wins: X 0, O 0" }));
             Assert.That(Preview(TestGame.Missed, "0 8 3 0 rot90"), Is.EqualTo(new[] { "X wins at once.", "The rotation card is not used up." }));
         }
 
@@ -124,11 +124,11 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void DangerAndChance_NameEveryPlace_OneAfterTheOther()
         {
-            // X has a four with one free end on timeline +3, and one with two free ends on timeline +4.
-            var state = TestGame.Play(GameState.Start(TestGame.TwoTimelines), NearWinTests.FiveTimelines.Split(','));
+            // X has a four on timeline 0, and a row over the other two that needs a stone on each.
+            var state = TestGame.Play(GameState.Start(TestGame.TwoTimelines), NearWinTests.TwoPlaces.Split(','));
             Assert.That(NearWins.Closest(state, Side.X).Count, Is.EqualTo(2));
-            Assert.That(Texts.Danger(state), Is.EqualTo("X can win next turn on timeline +3 (1/2)"));
-            Assert.That(Texts.Danger(state, 1), Is.EqualTo("X can win next turn on timeline +4 (2/2)"));
+            Assert.That(Texts.Danger(state), Is.EqualTo("X can win next turn on timeline 0 (1/2)"));
+            Assert.That(Texts.Danger(state, 1), Is.EqualTo("X can win next turn over timelines +1 and +2, a stone on each (2/2)"));
             Assert.That(Texts.Danger(state, 2), Is.EqualTo(Texts.Danger(state)), "and again from the first one on");
         }
 

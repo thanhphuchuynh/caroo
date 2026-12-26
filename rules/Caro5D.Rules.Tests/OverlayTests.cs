@@ -79,11 +79,11 @@ namespace Caro5D.Rules.Tests
         public void WaitingRows_AreSaidToWait()
         {
             // X is one stone from a row over both, then jumps away, so that both boards wait.
-            var state = Play(ThreeTimelines + ", 0 0 3 3");
+            var state = TestGame.Play(GameState.Start(TestGame.TwoTimelines), ("0 0 -3 0, 1 0 -1 0, 0 1 3 3, 1 1 3 3, 0 2 -2 0, 1 2 0 0, 0 3 3 -3, 1 3 3 -3, 0 0 3 1").Split(','));
             var pair = Overlay.Of(state).Single(p => p.Lower == 0 && p.Upper == 1);
             Assert.That(pair.Rows, Is.Empty);
             Assert.That(pair.Waiting.Select(w => w.Missing.Count).Min(), Is.EqualTo(1));
-            Assert.That(Texts.Of(pair), Does.Contain("X needs 1 more stone on board 8, which is waiting"));
+            Assert.That(Texts.Of(pair), Does.Contain("X needs 1 more stone on board 4, which is waiting"));
         }
 
         [Test]

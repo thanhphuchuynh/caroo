@@ -21,6 +21,9 @@ namespace Caro5D.Rules
 
         /// <summary>This player has gone back in time as often as one game allows.</summary>
         NoJumpLeft,
+
+        /// <summary>The board is older than the last jump of this side. A time machine does not go back that far.</summary>
+        BeforeLastJump,
         NoCardLeft,
 
         /// <summary>The card Expand on a board of 11 by 11, which is as large as a board gets.</summary>
@@ -57,8 +60,25 @@ namespace Caro5D.Rules
 
         public GameSetup Setup { get; }
 
-        /// <summary>By id, lowest first. Neighbours in this list are adjacent timelines.</summary>
+        /// <summary>The number of stones when X and when O went back last, or -1 before that.</summary>
+        readonly int xJumped, oJumped;
+
+        /// <summary>
+        /// The timelines that belong to the game: those of the start, and the newest one of each side. By id, lowest first, and
+        /// neighbours in this list are adjacent, whatever their ids are. When a side makes another timeline, its one before
+        /// drifts away: nobody plays there any more, and its stones count for nothing.
+        /// </summary>
         public IReadOnlyList<Timeline> Timelines { get; }
+
+        /// <summary>How many timelines have drifted away.</summary>
+        public int DriftedAway
+        {
+            get
+            {
+                var (first, last) = (Timelines[0].Id, Timelines[Timelines.Count - 1].Id);
+                return Math.Max(0, -first - 1) + Math.Max(0, last - Setup.Timelines);
+            }
+        }
 
         /// <summary>The lowest latest-board number among open timelines, or null when none is open.</summary>
         public int? PresentNumber { get; }
@@ -72,8 +92,10 @@ namespace Caro5D.Rules
 
         public IReadOnlyList<Move> History { get; }
 
-        GameState(GameSetup setup, PlayerSetup x, PlayerSetup o, IReadOnlyList<Timeline> timelines, IReadOnlyList<Move> history, Line? winningLine)
+        GameState(GameSetup setup, PlayerSetup x, PlayerSetup o, IReadOnlyList<Timeline> timelines, IReadOnlyList<Move> history, Line? winningLine,
+            int xJumped, int oJumped)
         {
+            (this.xJumped, this.oJumped) = (xJumped, oJumped);
             Setup = setup;
             this.x = x;
             this.o = o;
@@ -93,10 +115,35 @@ namespace Caro5D.Rules
 
         public static GameState Start(GameSetup setup) =>
             new GameState(setup, setup.X, setup.O,
-                Enumerable.Range(0, setup.Timelines).Select(id => new Timeline(id, Board.Start(setup.Radius, id, setup.X.Stones, setup.O.Stones))).ToArray(), new Move[0], null);
+                Enumerable.Range(0, setup.Timelines).Select(id => new Timeline(id, Board.Start(setup.Radius, id, setup.X.Stones, setup.O.Stones))).ToArray(), new Move[0], null, -1, -1);
 
         /// <summary>How often this side can still go back in time.</summary>
         public int JumpsLeft(Side side) => HandOf(side).Jumps;
+
+        /// <summary>
+        /// Whether the time machine of this side goes back that far: not to before its last journey, so only to boards that
+        /// came to be after it. The first journey goes anywhere.
+        /// </summary>
+        public bool Reaches(Side side, Board board) => (side == Side.X ? Setup.X : Setup.O).GoesAnywhere || board.Born > (side == Side.X ? xJumped : oJumped);
+
+        /// <summary>True once this side has gone back in time.</summary>
+        public bool HasJumped(Side side) => (side == Side.X ? xJumped : oJumped) >= 0;
+
+        /// <summary>
+        /// The timeline of this side that drifts away when the side goes back in time, or null when it has none of its own yet.
+        /// </summary>
+        public Timeline? LeavesWithJump(Side side)
+        {
+            var end = Timelines[side == Side.X ? Timelines.Count - 1 : 0];
+            return (side == Side.X ? end.Id >= Setup.Timelines : end.Id < 0) ? end : null;
+        }
+
+        /// <summary>The timeline that a new one of this side will lie next to.</summary>
+        public Timeline NextToJump(Side side)
+        {
+            var back = LeavesWithJump(side) != null ? 1 : 0;
+            return Timelines[side == Side.X ? Timelines.Count - 1 - back : back];
+        }
 
         public int ExpandCards(Side side) => HandOf(side).ExpandCards;
         public int RotateCards(Side side) => HandOf(side).RotateCards;
@@ -132,13 +179,15 @@ namespace Caro5D.Rules
 
             var hand = HandOf(side);
             if (isJump && hand.Jumps == 0) return Fail(MoveError.NoJumpLeft);
+            if (isJump && !Reaches(side, board)) return Fail(MoveError.BeforeLastJump);
             var expands = move.Card == Card.Expand;
             var rotates = move.Card.IsRotation();
             if ((expands && hand.ExpandCards == 0) || (rotates && hand.RotateCards == 0)) return Fail(MoveError.NoCardLeft);
             if (expands && !board.CanGrow) return Fail(MoveError.BoardAtMax);
 
             var target = !isJump ? source.Id : side == Side.X ? Timelines[Timelines.Count - 1].Id + 1 : Timelines[0].Id - 1;
-            var placed = board.Place(move.Cell, new Stone(side, target), expands);
+            var born = History.Count + 1;
+            var placed = board.Place(move.Cell, new Stone(side, target), expands, born);
 
             var timelines = WithBoard(placed);
             var line = LineFinder.Find(timelines, side);
@@ -153,11 +202,19 @@ namespace Caro5D.Rules
             IReadOnlyList<Timeline> WithBoard(Board next)
             {
                 var count = Timelines.Count;
-                var shift = isJump && side == Side.O ? 1 : 0;
-                var result = new Timeline[isJump ? count + 1 : count];
-                for (var i = 0; i < count; i++) result[i + shift] = Timelines[i];
-                result[index + shift] = isJump ? source.WithPlayed(move.Board, move.Cell) : source.WithNext(move.Cell, next);
-                if (isJump) result[side == Side.X ? count : 0] = new Timeline(target, next);
+                if (!isJump)
+                {
+                    var longer = new Timeline[count];
+                    for (var i = 0; i < count; i++) longer[i] = i == index ? source.WithNext(move.Cell, next) : Timelines[i];
+                    return longer;
+                }
+
+                // The new timeline takes the place at the end of its side. The one that is there now drifts away.
+                var leaves = LeavesWithJump(side);
+                var result = new List<Timeline>(count + 1);
+                for (var i = 0; i < count; i++)
+                    if (Timelines[i] != leaves) result.Add(i == index ? source.WithPlayed(move.Board, move.Cell) : Timelines[i]);
+                result.Insert(side == Side.X ? result.Count : 0, new Timeline(target, next));
                 return result;
             }
 
@@ -165,7 +222,8 @@ namespace Caro5D.Rules
             {
                 var left = new PlayerSetup(hand.Jumps - (isJump ? 1 : 0), hand.ExpandCards - (expands ? 1 : 0), hand.RotateCards - (usedRotation ? 1 : 0));
                 return new MoveResult(MoveError.None, new GameState(Setup,
-                    side == Side.X ? left : x, side == Side.O ? left : o, next, HistoryWith(move), winningLine));
+                    side == Side.X ? left : x, side == Side.O ? left : o, next, HistoryWith(move), winningLine,
+                    isJump && side == Side.X ? born : xJumped, isJump && side == Side.O ? born : oJumped));
             }
         }
 

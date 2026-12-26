@@ -47,7 +47,7 @@ namespace Caro5D.Play
     public sealed class Overlay
     {
         public int Lower { get; }
-        public int Upper => Lower + 1;
+        public int Upper { get; }
 
         /// <summary>The rows over both boards that a side can finish in its next turn.</summary>
         public IReadOnlyList<NearWin> Rows { get; }
@@ -63,7 +63,7 @@ namespace Caro5D.Play
 
         Overlay(GameState state, int index, IEnumerable<NearWin> rows, IEnumerable<NearWin> waiting)
         {
-            Lower = state.Timelines[index].Id;
+            (Lower, Upper) = (state.Timelines[index].Id, state.Timelines[index + 1].Id);
             Rows = rows.Where(r => LiesOn(r.Cells.Select(c => c.Timeline))).ToList();
             Waiting = waiting.Where(r => LiesOn(r.Cells.Select(c => c.Timeline))).ToList();
             Win = state.WinningLine is Line win && LiesOn(win.Cells.Select(c => c.Timeline)) ? win : null;

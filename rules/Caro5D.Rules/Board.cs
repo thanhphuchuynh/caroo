@@ -33,6 +33,11 @@ namespace Caro5D.Rules
 
         public int Radius { get; }
 
+        /// <summary>
+        /// How many stones both sides had played in the whole game when this board came to be. 0 for the boards of the start.
+        /// </summary>
+        public int Born { get; private set; }
+
         /// <summary>How many stones were played to get here. X moves on even boards, O on odd ones.</summary>
         public int Number { get; }
 
@@ -94,13 +99,14 @@ namespace Caro5D.Rules
         /// <summary>The side's stones that were played on this board's own timeline, not inherited.</summary>
         internal Bits PlayedHere(Side side) => side == Side.X ? xPlayedHere : oPlayedHere;
 
-        public Board Place(Cell cell, Stone stone, bool expand)
+        /// <param name="born">See <see cref="Born"/>, for the new board.</param>
+        public Board Place(Cell cell, Stone stone, bool expand, int born = 0)
         {
             if (!Contains(cell)) throw new ArgumentException($"{cell} is outside the board.", nameof(cell));
             if ((Taken & Bits.Of(cell)).Any) throw new ArgumentException($"{cell} is already taken.", nameof(cell));
             if (expand && !CanGrow) throw new ArgumentException("The board cannot grow any more.", nameof(expand));
 
-            var next = new Board(expand ? Radius + 1 : Radius, Number + 1) { x = x, o = o, count = count, timeline = stone.Timeline };
+            var next = new Board(expand ? Radius + 1 : Radius, Number + 1) { x = x, o = o, count = count, timeline = stone.Timeline, Born = born };
             if (stone.Timeline == timeline)
             {
                 next.xPlayedHere = xPlayedHere;
@@ -113,7 +119,7 @@ namespace Caro5D.Rules
 
         public Board Rotate(Card card)
         {
-            var next = new Board(Radius, Number) { timeline = timeline };
+            var next = new Board(Radius, Number) { timeline = timeline, Born = Born };
             foreach (var placed in Stones) next.Add(card.Rotate(placed.Key), placed.Value);
             return next;
         }

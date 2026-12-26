@@ -32,7 +32,7 @@ namespace Caro5D.Rules.Tests
         {
             Assert.That((GameSetup.Default.Timelines, GameSetup.First.Timelines, Lesson.Setup.Timelines), Is.EqualTo((1, 1, 1)));
             string Hand(PlayerSetup hand) => $"{hand.Jumps},{hand.ExpandCards},{hand.RotateCards}";
-            Assert.That(new[] { GameSetup.Default, GameSetup.First }.SelectMany(s => new[] { Hand(s.X), Hand(s.O) }), Is.EqualTo(new[] { "1,1,1", "1,1,1", "1,0,0", "1,0,0" }));
+            Assert.That(new[] { GameSetup.Default, GameSetup.First }.SelectMany(s => new[] { Hand(s.X), Hand(s.O) }), Is.EqualTo(new[] { "99,1,1", "99,1,1", "99,0,0", "99,0,0" }));
         }
 
         [Test]

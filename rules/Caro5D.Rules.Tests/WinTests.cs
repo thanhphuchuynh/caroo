@@ -149,9 +149,10 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void TimelinesTwoApart_DoNotConnect()
         {
-            var state = After(Three, "0 5 3 3", "0 0 0 3", "1 1 -3 -3", "0 0 1 0", "2 1 -3 -3", "2 2 2 0");
-            Assert.That(TestGame.Ids(state), Is.EqualTo(new[] { 0, 1, 2 }));
-            Assert.That(state.Result, Is.EqualTo(GameResult.InProgress));
+            GameState Row(int two) => TestGame.Play(GameState.Start(new GameSetup(TestGame.OneTimeline.X, TestGame.OneTimeline.O, 3)),
+                "0 0 -2 0", "1 0 3 3", "2 0 3 3", "0 1 -3 -3", "1 1 -3 -3", "2 1 -3 -3", "0 2 -1 0", $"{two} 2 1 0", $"{3 - two} 2 -3 3",
+                "0 3 3 -3", "1 3 3 -3", "2 3 3 -3", "0 4 0 0", $"{two} 4 2 0");
+            Assert.That((Row(two: 1).Result, Row(two: 2).Result), Is.EqualTo((GameResult.XWins, GameResult.InProgress)));
         }
 
         [Test]

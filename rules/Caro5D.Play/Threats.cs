@@ -184,14 +184,17 @@ namespace Caro5D.Play
             return null;
         }
 
-        /// <summary>Old boards the side can go back to, the latest of each timeline first. None when it has no jump left.</summary>
+        /// <summary>
+        /// Old boards the side can go back to, the latest of each timeline first: those that came after its last jump. None when
+        /// it has no jump left.
+        /// </summary>
         public static List<(Timeline Timeline, Board Board)> Past(GameState state, Side side)
         {
             var past = new List<(Timeline, Board)>();
             if (state.JumpsLeft(side) == 0) return past;
             foreach (var timeline in state.Timelines)
                 for (var number = timeline.Latest.Number - 1; number >= timeline.FirstNumber; number--)
-                    if (GameState.MoverOf(number) == side) past.Add((timeline, timeline.BoardAt(number)!));
+                    if (GameState.MoverOf(number) == side && state.Reaches(side, timeline.BoardAt(number)!)) past.Add((timeline, timeline.BoardAt(number)!));
             return past;
         }
     }

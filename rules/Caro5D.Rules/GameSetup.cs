@@ -7,8 +7,17 @@ namespace Caro5D.Rules
     /// <summary>What one player starts with.</summary>
     public sealed class PlayerSetup
     {
-        /// <summary>How often this player can go back in time in one game, each time as far as wanted.</summary>
+        /// <summary>As many jumps as anybody can use in a game.</summary>
+        public const int NoLimit = 99;
+
+        /// <summary>
+        /// How often this player can go back in time in one game. The games that people play have <see cref="NoLimit"/>. A puzzle
+        /// may have few or none.
+        /// </summary>
         public int Jumps { get; }
+
+        /// <summary>True for a player whose time machine also goes back to before its last journey.</summary>
+        public bool GoesAnywhere { get; }
 
         public int ExpandCards { get; }
         public int RotateCards { get; }
@@ -16,16 +25,17 @@ namespace Caro5D.Rules
         /// <summary>Where stones of this player lie before the first move, on every board that the game starts with.</summary>
         public IReadOnlyList<Cell> Stones { get; }
 
-        public PlayerSetup(int jumps, int expandCards, int rotateCards, IReadOnlyList<Cell>? stones = null)
+        public PlayerSetup(int jumps, int expandCards, int rotateCards, IReadOnlyList<Cell>? stones = null, bool goesAnywhere = false)
         {
-            Jumps = InRange(jumps, 99, nameof(jumps));
+            GoesAnywhere = goesAnywhere;
+            Jumps = InRange(jumps, NoLimit, nameof(jumps));
             ExpandCards = InRange(expandCards, 3, nameof(expandCards));
             RotateCards = InRange(rotateCards, 3, nameof(rotateCards));
             Stones = stones ?? new Cell[0];
         }
 
         /// <summary>The same hand with these stones on the board.</summary>
-        public PlayerSetup With(IReadOnlyList<Cell> stones) => new PlayerSetup(Jumps, ExpandCards, RotateCards, stones);
+        public PlayerSetup With(IReadOnlyList<Cell> stones) => new PlayerSetup(Jumps, ExpandCards, RotateCards, stones, GoesAnywhere);
 
         static int InRange(int value, int max, string name) => Limits.InRange(value, 0, max, name);
     }
@@ -40,11 +50,11 @@ namespace Caro5D.Rules
 
     public sealed class GameSetup
     {
-        /// <summary>The full game: all cards, and one board. Each player can go back in time once, so there are never more than three.</summary>
-        public static GameSetup Default { get; } = new GameSetup(new PlayerSetup(1, 1, 1), new PlayerSetup(1, 1, 1));
+        /// <summary>The full game: all cards, and one board. Each player can go back in time as often as wanted.</summary>
+        public static GameSetup Default { get; } = new GameSetup(new PlayerSetup(PlayerSetup.NoLimit, 1, 1), new PlayerSetup(PlayerSetup.NoLimit, 1, 1));
 
         /// <summary>The first game of somebody new: no cards yet.</summary>
-        public static GameSetup First { get; } = new GameSetup(new PlayerSetup(1, 0, 0), new PlayerSetup(1, 0, 0));
+        public static GameSetup First { get; } = new GameSetup(new PlayerSetup(PlayerSetup.NoLimit, 0, 0), new PlayerSetup(PlayerSetup.NoLimit, 0, 0));
 
         public PlayerSetup X { get; }
         public PlayerSetup O { get; }

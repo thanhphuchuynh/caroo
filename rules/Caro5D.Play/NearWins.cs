@@ -76,7 +76,7 @@ namespace Caro5D.Play
             {
                 var timeline = state.Timelines[i];
                 foreach (var board in timeline.Boards)
-                    if (board == timeline.Latest ? board.Number <= last : canJump && CanJumpTo(timeline.Id, board.Number))
+                    if (board == timeline.Latest ? board.Number <= last : canJump && CanJumpTo(board))
                         AddOnOneBoard(timeline.Id, board);
 
                 if (i + 1 == state.Timelines.Count) break;
@@ -85,8 +85,7 @@ namespace Caro5D.Play
             }
             return found;
 
-            bool CanJumpTo(int timeline, int board) =>
-                GameState.MoverOf(board) == side && state.JumpsLeft(side) > 0;
+            bool CanJumpTo(Board board) => GameState.MoverOf(board.Number) == side && state.JumpsLeft(side) > 0 && state.Reaches(side, board);
 
             void AddOnOneBoard(int timeline, Board board)
             {

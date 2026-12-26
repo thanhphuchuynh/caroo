@@ -101,7 +101,7 @@ namespace Caro5D.Rules.Tests
             var setup = Opening.On(GameSetup.Default, seed);
             Assert.That(setup.X.Stones.Select(Ring), Is.EqualTo(new[] { 2, 2 }));
             Assert.That(setup.O.Stones.Select(Ring), Is.All.LessThanOrEqualTo(1).And.Exactly(2).Items);
-            Assert.That((setup.X.Jumps, setup.X.ExpandCards, setup.X.RotateCards), Is.EqualTo((1, 1, 1)), "and nothing else changes");
+            Assert.That((setup.X.Jumps, setup.X.ExpandCards, setup.X.RotateCards), Is.EqualTo((PlayerSetup.NoLimit, 1, 1)), "and nothing else changes");
             Assert.That(Opening.On(GameSetup.Default, seed).X.Stones, Is.EqualTo(setup.X.Stones), "the same seed, the same stones");
         }
 

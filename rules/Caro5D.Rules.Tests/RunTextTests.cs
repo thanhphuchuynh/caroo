@@ -126,7 +126,7 @@ namespace Caro5D.Rules.Tests
                 "The first item of every shop costs half",
                 "Once per game: take back your last turn, also after the computer has answered",
                 "Once per game: a hint for your turn",
-                "Go back in time twice in a game",
+                "Go back to any board, also before your last jump",
                 "Games start on boards of 9 by 9",
                 "Games start with two timelines",
             }));
@@ -228,7 +228,7 @@ namespace Caro5D.Rules.Tests
                 "Món đầu tiên của mỗi cửa hàng giảm nửa giá",
                 "Mỗi ván một lần: xóa lượt vừa đi, kể cả khi máy đã đáp lại",
                 "Mỗi ván một lần: gợi ý cho lượt của bạn",
-                "Được về quá khứ hai lần mỗi ván",
+                "Về được mọi bàn cũ, kể cả trước lần nhảy trước",
                 "Ván bắt đầu với bàn 9x9",
                 "Ván bắt đầu với hai timeline",
             }));

@@ -55,18 +55,18 @@ namespace Caro5D.Rules.Tests
             Assert.That(Missing(TestGame.PlayWith("0,1,1", "6,1,1", TestGame.Missed), Side.X), Is.Empty, "no jump");
         }
 
-        /// <summary>X jumped three times in one turn. O has five boards to play, and X threatens on the last two.</summary>
-        internal const string FiveTimelines = "0 0 -1 0, 1 0 -1 1, 0 1 -1 1, 1 1 0 0, 1 2 0 1, 0 2 -2 -1, 0 3 1 2, 1 3 1 1, " +
-            "1 4 -1 -1, 0 4 -3 -1 rot270, 0 5 1 0, 1 5 -1 0, 0 6 -1 0, 1 6 1 0, 0 7 1 -1, 1 7 2 0, 0 8 -3 -3, 0 8 1 -3, 0 8 -1 -1, 0 8 -1 1 expand, 1 8 -3 -3";
+        /// <summary>X went back in time between two stones of its turn. O has three boards to play, and X threatens at two places.</summary>
+        internal const string TwoPlaces = "0 0 -1 0, 1 0 -1 1, 0 1 -1 1, 1 1 0 0, 1 2 0 1, 0 2 -2 -1, 0 3 1 2, 1 3 1 1, " +
+            "1 4 -1 -1, 0 4 -3 -1 rot270, 0 5 1 0, 1 5 -1 0, 0 6 -1 0, 1 6 1 0, 0 7 1 -1, 1 7 2 0, 1 8 -1 -2, 1 8 -2 3 expand, 0 8 -1 -1";
 
         static string Place(NearWin line) => string.Join(" ", line.Cells.Select(c => $"{c.Timeline}:{c.Board}").Distinct().OrderBy(b => b, StringComparer.Ordinal));
 
         [Test]
         public void Closest_HasOneLineForEachPlace()
         {
-            var state = TestGame.Play(GameState.Start(TestGame.TwoTimelines), FiveTimelines.Split(','));
-            Assert.That(NearWins.Of(state, Side.X).Count, Is.EqualTo(3), "two of them on the last board");
-            Assert.That(NearWins.Closest(state, Side.X).Select(Place), Is.EqualTo(new[] { "3:9", "4:9" }));
+            var state = TestGame.Play(GameState.Start(TestGame.TwoTimelines), TwoPlaces.Split(','));
+            Assert.That(NearWins.Of(state, Side.X).Count, Is.EqualTo(3), "two of them at the same place");
+            Assert.That(NearWins.Closest(state, Side.X).Select(Place), Is.EqualTo(new[] { "0:9", "1:9 2:9" }));
             Assert.That(NearWins.Closest(state, Side.O), Is.Empty);
         }
 
@@ -194,7 +194,7 @@ namespace Caro5D.Rules.Tests
                     foreach (var timeline in state.Timelines)
                         foreach (var board in timeline.Boards.Where(b => b != timeline.Latest && GameState.MoverOf(b.Number) == side))
                         {
-                            if (state.JumpsLeft(side) == 0) continue;
+                            if (state.JumpsLeft(side) == 0 || !state.Reaches(side, board)) continue;
                             for (var x = -board.Radius; x <= board.Radius; x++)
                                 for (var y = -board.Radius; y <= board.Radius; y++)
                                 {

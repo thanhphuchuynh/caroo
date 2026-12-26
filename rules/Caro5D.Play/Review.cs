@@ -344,7 +344,7 @@ namespace Caro5D.Play
                     // After a jump from such a board the new timeline, at the winner's end of the list, carries the stone too.
                     strike.Stones[board] |= Bits.Of(move.Cell);
                     var made = next.Timelines[winner == Side.X ? next.Timelines.Count - 1 : 0];
-                    if (next.Timelines.Count > end.Timelines.Count) under[made.Id] = board;
+                    if (end.IsOld(move.Timeline, move.Board)) under[made.Id] = board;
                 }
                 turned |= move.Card.IsRotation();
                 end = next;

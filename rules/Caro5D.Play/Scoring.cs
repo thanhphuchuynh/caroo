@@ -37,6 +37,9 @@ namespace Caro5D.Play
         public const int DoubleThreat = 50;
 
         public const int BackInTime = 30;
+
+        /// <summary>Going back can be done as often as wanted, but it is not a way to earn.</summary>
+        public const int MostBackInTime = 2;
         public const int Card = 20;
         public const int Win = 100;
         public const int WinAcross = 250;
@@ -166,8 +169,9 @@ namespace Caro5D.Play
                 var blocks = Math.Min(stopped, Math.Min(Scoring.BlocksPerTurn, Left(PointKind.Block, Scoring.MostBlocks)));
                 for (var i = 0; i < blocks; i++) Add(PointKind.Block, Scoring.Block);
 
-                // Only the player moved, so every new timeline is one that it made, and every card that is gone is one that it played.
-                for (var i = start.Timelines.Count; i < end.Timelines.Count; i++)
+                // Only the player moved, so every card that is gone is one that it played.
+                var jumps = Math.Min(start.JumpsLeft(player) - end.JumpsLeft(player), Left(PointKind.BackInTime, Scoring.MostBackInTime));
+                for (var i = 0; i < jumps; i++)
                     Add(PointKind.BackInTime, Scoring.BackInTime + (Has(Item.TimeCard) ? Scoring.TimeCardMore : 0));
                 for (var i = Cards(end); i < Cards(start); i++) Add(PointKind.Card, Scoring.Card);
 

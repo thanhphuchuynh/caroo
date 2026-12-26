@@ -27,7 +27,7 @@ namespace Caro5D.Play
     public sealed class OnlineRoom
     {
         /// <summary>Only apps with the same number meet: with another one the same lines could give another game.</summary>
-        public const int RulesVersion = 1;
+        public const int RulesVersion = 2;
 
         readonly int seat;
         int turns;

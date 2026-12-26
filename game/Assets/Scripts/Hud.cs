@@ -83,7 +83,7 @@ namespace Caro5D.Game
                 Show(who, who.text != "");
                 // Most puzzles are not about going back, and say nothing of it.
                 Show(jumps, setup.Jumps > 0);
-                jumps.text = Texts.JumpsLeft(state.JumpsLeft(side));
+                jumps.text = Texts.BackInTime(state, side);
 
                 var card = isMoving ? session.Pending?.Move.Card ?? session.Wants : Card.None;
                 var mayTake = isMoving && !session.IsComputersTurn && !session.IsOver;

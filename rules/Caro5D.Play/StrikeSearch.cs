@@ -25,7 +25,10 @@ namespace Caro5D.Play
 
         readonly long budget;
         readonly Defence defence;
-        readonly int mostTimelines;
+        readonly int mostJumps;
+
+        /// <summary>The attacker does not jump when it has no more jumps left than this.</summary>
+        int keeps;
 
         /// <summary>The attacker's move that starts the win, after a Win.</summary>
         public Move? FirstMove { get; private set; }
@@ -34,23 +37,28 @@ namespace Caro5D.Play
         public long Used { get; private set; }
 
         /// <param name="budget">How many moves this object may try in its life. Counted instead of time, so results repeat.</param>
-        /// <param name="mostTimelines">The attacker does not jump when there are this many.</param>
-        public StrikeSearch(long budget, Defence defence = Defence.Ordinary, int mostTimelines = int.MaxValue)
+        /// <param name="mostJumps">How often the attacker may go back in time on the way.</param>
+        public StrikeSearch(long budget, Defence defence = Defence.Ordinary, int mostJumps = int.MaxValue)
         {
             this.budget = budget;
             this.defence = defence;
-            this.mostTimelines = mostTimelines;
+            this.mostJumps = mostJumps;
         }
 
         /// <summary>Does the side to move win within this many of its own turns?</summary>
         public Verdict Attack(GameState state, int turns) => WithinBudget(() =>
         {
+            keeps = state.JumpsLeft(state.ToMove!.Value) - mostJumps;
             FirstMove = FindAttack(state, state.ToMove!.Value, turns);
             return FirstMove != null;
         });
 
         /// <summary>The attacker's opponent is to move. Does every reply still lose within this many attacker turns?</summary>
-        public Verdict Hold(GameState state, Side attacker, int turns) => WithinBudget(() => Holds(state, attacker, turns, isTurnStart: true));
+        public Verdict Hold(GameState state, Side attacker, int turns) => WithinBudget(() =>
+        {
+            keeps = state.JumpsLeft(attacker) - mostJumps;
+            return Holds(state, attacker, turns, isTurnStart: true);
+        });
 
         sealed class OutOfBudgetException : Exception { }
 
@@ -80,11 +88,11 @@ namespace Caro5D.Play
                 if (Try(state, new Move(timeline.Id, board.Number, cells.FirstCell(), card)) is GameState next) yield return next;
         }
 
-        bool MayJump(GameState state) => state.Timelines.Count < mostTimelines;
+        bool MayJump(GameState state, Side attacker) => state.JumpsLeft(attacker) > keeps;
 
         Move? FindAttack(GameState state, Side attacker, int turns)
         {
-            if (Threats.WinningMove(state, MayJump(state)) is Move winning) return winning;
+            if (Threats.WinningMove(state, MayJump(state, attacker)) is Move winning) return winning;
             if (turns <= 1) return null;
             foreach (var next in Attacks(state, attacker, turns))
                 if (next.ToMove == attacker ? FindAttack(next, attacker, turns) != null : Holds(next, attacker, turns - 1, isTurnStart: true))
@@ -155,7 +163,7 @@ namespace Caro5D.Play
             // when a board can be rotated, which only the last stone of a turn may do.
             var playable = Playable(state);
             var isLast = playable.Count == 1;
-            var past = MayJump(state) ? Threats.Past(state, attacker) : new List<(Timeline, Board)>();
+            var past = MayJump(state, attacker) ? Threats.Past(state, attacker) : new List<(Timeline, Board)>();
             if (past.Count == 0 && !hasRotate) playable = playable.GetRange(0, 1);
 
             foreach (var (timeline, board) in playable.Concat(past))
@@ -238,12 +246,12 @@ namespace Caro5D.Play
             var timelines = state.Timelines;
             if (isJump)
             {
-                AddNeighbour(timelines[mover == Side.X ? timelines.Count - 1 : 0]);
+                AddNeighbour(state.NextToJump(mover));
             }
             else
             {
                 for (var i = 0; i < timelines.Count; i++)
-                    if (Math.Abs(timelines[i].Id - timeline.Id) == 1) AddNeighbour(timelines[i]);
+                    if ((i > 0 && timelines[i - 1] == timeline) || (i + 1 < timelines.Count && timelines[i + 1] == timeline)) AddNeighbour(timelines[i]);
             }
             return Rotate(cells, Inverse(card));
 
