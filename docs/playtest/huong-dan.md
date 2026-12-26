@@ -33,6 +33,18 @@ App có âm thanh, phím M để tắt. Chưa ai nghe thử các âm thanh này,
 
 Cách điều khiển: bấm để đánh, kéo để di chuyển, cuộn để phóng to thu nhỏ, bấm chuột phải để huỷ. Giữ chuột phải rồi kéo để xoay góc nhìn, phím T đổi giữa ba góc có sẵn. Chuột chỉ có một nút thì giữ Option hoặc Shift rồi kéo. Phím Z đi lại, tới khi đối thủ đánh quân đầu tiên. Đấu với máy thì đi lại bao nhiêu nước cũng được. Phím S soi đèn: áp hai bàn mới nhất của hai timeline kề nhau để thấy hàng xuyên bàn. Dòng chữ báo ai sắp thắng cũng bấm được, bấm vào thì tới đúng bàn đó. Các phím khác ghi sẵn trên nút.
 
+## Chơi qua mạng
+
+Hai người ngồi ở hai máy, Mac hay Android đều được. Cả hai phải cài cùng một bản app.
+
+**Hiện giờ chỉ chạy được trong mạng Tailscale của người làm:** server chạy trên máy Mac của người đó, và cả hai thiết bị phải bật Tailscale. Muốn chơi với người ngoài thì phải có server công cộng trước (mục 8 của `2026-12-26-online-design.md`).
+
+1. **Với bạn bè:** ở màn bắt đầu bấm "Play online" ("Chơi qua mạng"), rồi "Make a room" ("Tạo phòng"). Gửi mã sáu ký tự cho người kia. Người kia nhập hoặc dán mã rồi bấm "Join" ("Vào phòng"). Không giới hạn giờ. Tắt app giữa chừng vẫn chơi tiếp được: bấm "Continue online game" ("Chơi tiếp ván qua mạng").
+2. **Với người lạ:** bấm "Find an opponent" ("Tìm đối thủ"). Mỗi lượt có 2 phút, hết giờ là thua. Trong lúc tìm cứ chơi với máy hoặc vượt ải. Tìm được người thì app đếm 10 giây rồi mở ván.
+3. Khác với chơi chung một máy: quân cuối của lượt đánh xong là gửi đi, không đi lại được.
+
+Ghi lại: có ai đánh nhầm quân cuối mà muốn đi lại không, 2 phút có đủ không, và có lúc nào mất kết nối không.
+
 ## Hỏi sau mỗi ván
 
 | Câu hỏi | Trả lời |
@@ -57,7 +69,7 @@ App tự ghi mỗi ván vào một file chữ, sau từng nước đi:
 
 `~/Library/Application Support/Caro5D/Caro 5D/games/`
 
-Mở thư mục này bằng Finder: menu **Đi**, **Đi tới thư mục**, dán đường dẫn trên. Muốn xem lại ván thì xin người chơi gửi file. App chỉ ghi vào máy, không gửi gì đi. Bản này chưa mở lại được ván cũ, nên thoát app là bỏ ván đang chơi.
+Mở thư mục này bằng Finder: menu **Đi**, **Đi tới thư mục**, dán đường dẫn trên. Muốn xem lại ván thì xin người chơi gửi file. Các file này chỉ nằm trên máy. Khi chơi qua mạng thì server giữ các nước đi của phòng, không giữ tên hay địa chỉ, và xoá sau bảy ngày. Bản này chưa mở lại được ván cũ, nên thoát app là bỏ ván đang chơi.
 
 ## Kết quả chơi thử
 

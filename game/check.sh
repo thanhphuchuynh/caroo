@@ -98,6 +98,32 @@ check fingers-tablet -touch -size 1920x1200 -scale 1.6667 -fingers &
 check full-small -full -vietnamese -size 900x640 &
 wait
 
+# Over the internet, with the real server on this machine. Each check has one of its own, with five seconds for a turn.
+(cd ../server && mkdir -p out && go build -o out/caro5d-server .) || touch "$out/failed"
+port=8820
+online() {
+    name=$1
+    port=$((port + 1))
+    shift
+    (
+        mkdir -p "$out/$name-rooms"
+        ../server/out/caro5d-server -listen 127.0.0.1:$port -data "$out/$name-rooms" -turn 5s 2> "$out/$name-server.log" &
+        server=$!
+        check "$name" -server "http://127.0.0.1:$port/" "$@"
+        kill $server
+        wait $server 2> /dev/null
+    )
+}
+online online -online &
+port=8830 online online-small -online -vietnamese -size 900x640 &
+port=8840 online online-animated -online -animate &
+port=8850 online online-touch $phone -online &
+port=8860 online strangers -strangers &
+port=8870 online strangers-animated -strangers -animate &
+port=8880 online strangers-touch $phone -strangers -vietnamese &
+check no-server -no-server &
+wait
+
 # Nobody touches the camera, and still every move can be made.
 for game in cards cross long two-timelines; do check camera-$game -follow "$games/$game.txt" & done
 check camera-small -size 900x640 -follow "$games/cards.txt" &

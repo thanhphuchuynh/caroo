@@ -34,6 +34,9 @@ namespace Caro5D.Play
         public static string TellTheCode => Say("Send this code to your friend. The game begins when it is typed in.", "Gửi mã này cho bạn của bạn. Nhập mã xong là vào ván.");
         public static string Copy => Say("Copy the code", "Chép mã");
         public static string Copied => Say("Copied", "Đã chép");
+        public static string StopWaiting => Say("Stop waiting", "Thôi chờ");
+        public static string Paste => Say("Paste", "Dán");
+        public static string Delete => Say("Delete", "Xóa");
         public static string Connecting => Say("Connecting ...", "Đang kết nối ...");
         public static string NoConnection => Say("No connection. Trying again ...", "Mất kết nối. Đang thử lại ...");
 
@@ -60,7 +63,8 @@ namespace Caro5D.Play
         /// <summary>The online game opens in so many seconds.</summary>
         public static string Here(Rival rival, int seconds) => (rival == Rival.Friend ? Say("Your friend is here", "Bạn của bạn tới rồi") : Say("Opponent found", "Đã có đối thủ")) + $" · {seconds}";
 
-        public static string OtherIsAway(int seconds) => Say($"Nothing heard from the other app for {seconds} seconds", $"Không thấy tín hiệu của app bên kia {seconds} giây rồi");
+        /// <summary>With a friend there is no hurry, and it can be days.</summary>
+        public static string OtherIsAway(Rival rival, int seconds) => rival == Rival.Friend ? Say("Your friend is away. The game waits", "Bạn của bạn đang đi vắng. Ván vẫn chờ") : Say($"Nothing heard from the other app for {seconds} seconds", $"Không thấy tín hiệu của app bên kia {seconds} giây rồi");
 
         /// <summary>After a game: whether there will be another one.</summary>
         public static string WaitForAgain => Say("Waiting for your opponent ...", "Đang chờ đối thủ ...");

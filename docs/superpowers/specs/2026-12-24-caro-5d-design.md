@@ -21,7 +21,7 @@ Game caro có du hành thời gian và nhiều timeline, lấy cảm hứng từ
 
 **Chưa làm**
 - Chế độ qua ải, cửa hàng, bộ thẻ kiểu Balatro. Phần này có tài liệu thiết kế riêng.
-- Chơi online qua server riêng.
+- Chơi online qua server riêng: đã làm sau đó, ngày 2026-12-26, thiết kế ở `2026-12-26-online-design.md` (viết bằng tiếng Anh).
 - Bản điện thoại, bản web.
 
 **Phải tránh**
@@ -422,7 +422,7 @@ Mỗi giai đoạn có kế hoạch riêng. Chỉ sang giai đoạn sau khi giai
      - Đã làm thêm, ngày 2026-12-25: ba mức máy, tờ kết quả có thành tích và "Play again", xem lại ván thua, âm thanh, 12 câu đố.
      - Chưa làm: chơi thử với người thật. Chưa ai nghe các âm thanh.
    - Cho người khác chơi thử và hỏi: ván dài bao lâu, có hiểu vì sao mình thắng hoặc thua không, có học được đòn mới không, có muốn chơi lại ngay không. Đạt khi người mới chơi trọn một ván mà không cần hỏi luật giữa chừng, và phần lớn muốn chơi lại. Chưa đạt thì sửa luật, chưa sang giai đoạn 2.
-2. **Bản caro hoàn chỉnh cho Steam.** Hướng dẫn chơi, đồ họa riêng, âm thanh, cài đặt, tiếng Việt và tiếng Anh, bản Windows và macOS. Chơi từ xa qua Steam Remote Play Together, không cần server riêng. Xem lại ván theo cây timeline, chỉ ra nước bước ngoặt và cơ hội bị bỏ lỡ. **[Đề xuất]**
+2. **Bản caro hoàn chỉnh cho Steam.** Hướng dẫn chơi, đồ họa riêng, âm thanh, cài đặt, tiếng Việt và tiếng Anh, bản Windows và macOS. Chơi từ xa qua server riêng đã có từ 2026-12-26 (`2026-12-26-online-design.md`), nên không cần Steam Remote Play Together. Xem lại ván theo cây timeline, chỉ ra nước bước ngoặt và cơ hội bị bỏ lỡ. **[Đề xuất]**
 3. **Lớp Balatro.** Thiết kế riêng sau khi luật caro đã ổn.
    - Đã làm trước, ngày 2026-12-25, vì người đặt hàng thấy game thiếu chất gây nghiện: điểm trong mỗi ván đấu với máy, lượt "vượt ải" tám đối thủ, cửa hàng 16 món giữa các ván, kỷ lục và món mở khoá sau mỗi lượt. Thiết kế và số đo ở `2026-12-25-run-with-items-design.md` (viết bằng tiếng Anh). Luật thắng không đổi.
    - Chưa làm: chơi thử với người thật. Mọi con số cân bằng đều đo bằng máy đấu máy.

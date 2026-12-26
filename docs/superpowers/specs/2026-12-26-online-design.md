@@ -166,3 +166,17 @@ Each step ends with builds for Mac and Android behind the same link.
 | This Mac through Tailscale Funnel | no rent | only while this Mac is on; Funnel is not turned on in your Tailscale network now; the public address shows the name of this Mac |
 
 **An empty queue:** with few players, "Find an opponent" will often find nobody. That is why it lets you play on while it looks.
+
+## 9. Built on 2026-12-26
+
+Both steps of section 6. What turned out differently, or was decided on the way:
+
+- **The app chooses the secret of its seat,** not the server. Otherwise a lost answer to "Join" would take the seat, and nobody could sit on it.
+- **The code is typed on the page itself,** with the keyboard, with "Paste", and on a phone with a pad of letters. "Paste" also finds the code inside a sentence.
+- **A game with a stranger counts only after both have played.** Somebody may stop looking in the very moment when another one is found.
+- **Leaving a room tells the other side.** "Play again" is gone then.
+- A room takes no further game after 1,000 lines, which is about fifty games.
+
+What was checked, on this machine only: 175 whole games between computer players through the real server, with one request in ten cut before it arrived and one answer in ten lost, and the server killed twice in the middle; both sides had the same game every time. The app was driven by mouse and by fingers through a room of a friend, a search, running out of time on both sides, closing the app in the middle of a turn, and a run that waits meanwhile.
+
+**Not checked by anybody:** two people on two networks, a phone, a phone that sleeps in the middle of a game.

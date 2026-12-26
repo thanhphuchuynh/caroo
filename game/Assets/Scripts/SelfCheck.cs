@@ -17,7 +17,7 @@ namespace Caro5D.Game
     /// Only with -batchmode: draws into textures instead of a window, does what the arguments say and quits. The exit code
     /// is 1 when anything went wrong.
     /// </summary>
-    public sealed class SelfCheck : MonoBehaviour
+    public sealed partial class SelfCheck : MonoBehaviour
     {
         Camera lens = null!;
         RenderTexture picture = null!, panel = null!;
@@ -90,7 +90,7 @@ namespace Caro5D.Game
         void Update()
         {
             // Losing a whole game against the computer, and looking for where it slipped, takes longer than the rest.
-            var LongestSeconds = Has("-review") ? 150 : 60;
+            var LongestSeconds = Has("-review") || Has("-strangers") ? 150 : 60;
             if (Time.realtimeSinceStartup < LongestSeconds || failed) return;
             Debug.LogError("this check does not come to an end");
             Application.Quit(1);
@@ -138,6 +138,9 @@ namespace Caro5D.Game
             if (Has("-full")) yield return FullOfThings(app);
             if (Has("-rule-items")) yield return RuleItems(app);
             if (Has("-back-once")) yield return BackOnce(app);
+            if (Has("-online")) yield return WithAFriend(app);
+            if (Has("-strangers")) yield return WithStrangers(app);
+            if (Has("-no-server")) yield return WithoutAServer(app);
             if (Has("-fingers")) yield return Fingers(app);
             // For a picture: the first moment of the game against this opponent of a run.
             if (Argument("-against") is string number)
@@ -168,7 +171,7 @@ namespace Caro5D.Game
                 app.Session.ChooseCard(move.Card);
                 if (app.Session.Pending == null || app.Session.Message != "") Debug.LogError($"cannot preview {preview}: {app.Session.Message}");
             }
-            if (Argument("-puzzle") != null || Has("-puzzle-list") || Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds") || Has("-win-drawn") || Has("-puzzles") || Has("-points") || Has("-run") || Has("-help") || Has("-boss") || Has("-full") || Has("-rule-items") || Has("-back-once") || Has("-fingers") || Argument("-against") != null)
+            if (Argument("-puzzle") != null || Has("-puzzle-list") || Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds") || Has("-win-drawn") || Has("-puzzles") || Has("-points") || Has("-run") || Has("-help") || Has("-boss") || Has("-full") || Has("-rule-items") || Has("-back-once") || Has("-online") || Has("-strangers") || Has("-no-server") || Has("-fingers") || Argument("-against") != null)
             {
                 app.View.Finish();
                 if (Argument("-shot") is string picture) yield return Shoot(picture);

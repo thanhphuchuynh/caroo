@@ -11,3 +11,4 @@ game/*.csproj
 game/*.sln*
 server/rooms/
 server/out/
+server/live/

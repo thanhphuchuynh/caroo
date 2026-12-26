@@ -120,12 +120,12 @@ namespace Caro5D.Rules.Tests
         public void TheScreens() => Assert.That(new[]
         {
             Texts.Clock(0), Texts.Clock(9), Texts.Clock(135), Texts.Searching(75), Texts.InRoom("ABCDEF"), Texts.Here(Rival.Stranger, 7), Texts.Here(Rival.Friend, 1),
-            Texts.OtherIsAway(45), Texts.OfStrangers(new Tally(3, 2, 1, 2)), Texts.ContinueOnline(false), Texts.ContinueOnline(true),
+            Texts.OtherIsAway(Rival.Stranger, 45), Texts.OtherIsAway(Rival.Friend, 90000), Texts.OfStrangers(new Tally(3, 2, 1, 2)), Texts.ContinueOnline(false), Texts.ContinueOnline(true),
             Texts.Of(OnlineError.NoRoom), Texts.Of(OnlineError.Full), Texts.Of(OnlineError.Version), Texts.Of(OnlineError.Busy), Texts.Of(OnlineError.None),
         }, Is.EqualTo(new[]
         {
             "0:00", "0:09", "2:15", "Looking for an opponent · 1:15", "Room ABC DEF · waiting for your friend", "Opponent found · 7", "Your friend is here · 1",
-            "Nothing heard from the other app for 45 seconds", "Online · won 3, lost 2 · streak 1", "Continue online game", "Continue online game · your turn",
+            "Nothing heard from the other app for 45 seconds", "Your friend is away. The game waits", "Online · won 3, lost 2 · streak 1", "Continue online game", "Continue online game · your turn",
             "There is no room with this code.", "Somebody else is in this room already.", "One of you has an older version of the game.", "Too many tries. Wait a minute.", "",
         }));
     }
@@ -163,12 +163,12 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void TheScreens() => Assert.That(new[]
         {
-            Texts.Searching(75), Texts.InRoom("ABCDEF"), Texts.Here(Rival.Stranger, 7), Texts.Here(Rival.Friend, 1), Texts.OtherIsAway(45),
+            Texts.Searching(75), Texts.InRoom("ABCDEF"), Texts.Here(Rival.Stranger, 7), Texts.Here(Rival.Friend, 1), Texts.OtherIsAway(Rival.Stranger, 45), Texts.OtherIsAway(Rival.Friend, 90000),
             Texts.OfStrangers(new Tally(3, 2, 1, 2)), Texts.ContinueOnline(true),
             Texts.Of(OnlineError.NoRoom), Texts.Of(OnlineError.Full), Texts.Of(OnlineError.Version), Texts.Of(OnlineError.Busy),
         }, Is.EqualTo(new[]
         {
-            "Đang tìm đối thủ · 1:15", "Phòng ABC DEF · đang chờ bạn của bạn", "Đã có đối thủ · 7", "Bạn của bạn tới rồi · 1", "Không thấy tín hiệu của app bên kia 45 giây rồi",
+            "Đang tìm đối thủ · 1:15", "Phòng ABC DEF · đang chờ bạn của bạn", "Đã có đối thủ · 7", "Bạn của bạn tới rồi · 1", "Không thấy tín hiệu của app bên kia 45 giây rồi", "Bạn của bạn đang đi vắng. Ván vẫn chờ",
             "Qua mạng · thắng 3, thua 2 · chuỗi thắng 1", "Chơi tiếp ván qua mạng · tới lượt bạn",
             "Không có phòng nào có mã này.", "Phòng này đã có người khác.", "Một trong hai người đang dùng bản cũ.", "Thử quá nhiều lần. Chờ một phút.",
         }));

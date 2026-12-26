@@ -900,3 +900,77 @@ Button.offer.sold {
 .touch #run-end #card, .touch #shop #card {
     max-height: 98%;
 }
+
+/* Playing over the internet: the page, and what the table says about it. */
+#online-choose, #online-wait {
+    align-items: center;
+    flex-shrink: 0;
+}
+
+#online-page .group-name {
+    margin-top: 12px;
+}
+
+#rooms, #code-row, #wait-answers {
+    align-items: center;
+    justify-content: center;
+}
+
+.cover .code {
+    font-size: 30px;
+    -unity-font-definition: resource("Mali-Bold");
+    letter-spacing: 6px;
+    margin: 2px 14px;
+    color: rgb(26, 92, 196);
+}
+
+.cover #online-wait .code {
+    font-size: 34px;
+    margin: 16px 14px 8px 14px;
+    letter-spacing: 3px;
+}
+
+.cover .problem {
+    margin-top: 6px;
+    font-size: 15px;
+    -unity-font-definition: resource("Mali-Bold");
+    color: rgb(212, 54, 42);
+}
+
+#close-online {
+    margin-top: 12px;
+    align-self: center;
+}
+
+#pad {
+    width: 560px;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+Button.letter {
+    width: 44px;
+    margin: 2px;
+    padding: 5px 0;
+    justify-content: center;
+}
+
+Button#letter-back {
+    width: 90px;
+}
+
+#online-note {
+    align-self: center;
+    margin-top: 6px;
+    padding: 4px 16px;
+}
+
+.cover .clock {
+    font-size: 17px;
+    -unity-font-definition: resource("Mali-Bold");
+    color: rgb(90, 74, 60);
+}
+
+.cover .clock.hurry {
+    color: rgb(212, 54, 42);
+}

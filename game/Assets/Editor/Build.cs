@@ -42,6 +42,8 @@ public static class Build
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.caro5d.playtest");
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+        // Unity sees no request of its own, and would leave the permission out.
+        PlayerSettings.Android.forceInternetPermission = true;
         // Every build can be installed over the one before.
         PlayerSettings.Android.bundleVersionCode = (int)(System.DateTime.UtcNow - new System.DateTime(2026, 1, 1)).TotalMinutes;
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;

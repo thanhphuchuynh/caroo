@@ -12,7 +12,7 @@ using UnityEngine.UIElements;
 namespace Caro5D.Game
 {
     /// <summary>Builds the scene, connects the parts and handles the mouse. The scene file is empty.</summary>
-    public sealed class App : MonoBehaviour
+    public sealed partial class App : MonoBehaviour
     {
         /// <summary>The preview covers this much on the right.</summary>
         public const float PreviewInset = 330;
@@ -172,8 +172,11 @@ namespace Caro5D.Game
         /// <summary>As if the app had been closed and opened: everything that is kept is read again, and the start screen is there.</summary>
         public void Reopen()
         {
+            Online?.Dispose();
+            (Online, table) = (null, null);
             StartGame(GameSetup.Default);
             ReadRun();
+            ReadOnline();
             // Everything around the table is made again, so no page of before is still open.
             around.Clear();
             Hud = new Hud(around, this);
@@ -562,6 +565,9 @@ namespace Caro5D.Game
             ReadTallies();
             ReadSolved();
             ReadRun();
+            // A check never talks to the real server.
+            if (check != null) server = check.Server;
+            ReadOnline();
             Speaker = new Speaker(gameObject, check != null || PlayerPrefs.GetInt(SoundKey, 1) == 1);
             Hud.Pressed += () => Speaker.Play(Sound.Press);
             around = new VisualElement { name = "around", pickingMode = PickingMode.Ignore };
@@ -641,8 +647,9 @@ namespace Caro5D.Game
         void CountResult()
         {
             var state = Session.State;
-            if (hasEnded || state.Result == GameResult.InProgress) return;
+            if (hasEnded || !Session.IsOver) return;
             hasEnded = true;
+            if (Session.IsRemote) CountStranger();
             if (lesson != null || Puzzle != null || IsRunGame || !Session.Counts || !(state.WinningLine is Line win)) return;
 
             var tally = TallyOf(Level).After(win.Side != Session.Computer);
@@ -660,7 +667,7 @@ namespace Caro5D.Game
         {
             var state = Session.State;
             // Not in a run either: there no turn that was answered comes back.
-            if (lesson != null || Puzzle != null || IsRunGame || Session.Computer == null || state.WinningLine?.Side != Session.Computer) return;
+            if (lesson != null || Puzzle != null || IsRunGame || Session.IsRemote || Session.Computer == null || state.WinningLine?.Side != Session.Computer) return;
             reviewed = state;
             reviewing = Task.Run(() => Review.Find(state));
         }
@@ -729,6 +736,11 @@ namespace Caro5D.Game
         /// <summary>The same game once more. After the lesson: the first game, against the easy computer.</summary>
         public void PlayAgain()
         {
+            if (Session.IsRemote)
+            {
+                AskAgain();
+                return;
+            }
             // In a run only a game that nobody won is played again.
             if (IsRunGame)
             {
@@ -795,7 +807,7 @@ namespace Caro5D.Game
             LightOff();
             View.Finish();
             (planned, thinking, hasEnded, Puzzle, IsJudging) = (null, null, false, null, false);
-            (advising, advised) = (null, null);
+            (advising, advised, table) = (null, null, null);
             ForgetSlip();
             Level = level;
             lesson = null;
@@ -810,7 +822,7 @@ namespace Caro5D.Game
             Refresh(MotionStart.Skip);
             MeasureNotes();
             LookAt(DueBoards(), 0, true);
-            PlanNext();
+            if (!session.IsRemote) PlanNext();
         }
 
         /// <summary>Does something to the session, then draws what changed and saves the game.</summary>
@@ -840,6 +852,7 @@ namespace Caro5D.Game
                 hinted = left;
                 CountResult();
                 ReviewIfLost();
+                if (table != null) Online?.Play(Session.State);
             }
             MeasureNotes();
             if (isPlayed && saves?.Save(Session.State) == false) notice = Texts.NotSaved;
@@ -982,6 +995,11 @@ namespace Caro5D.Game
                 // The judge looks at the turn that is over, and gives the stone that O answers with, if there is one to play.
                 thinking = Task.Run(() => run.Reply);
             }
+            else if (Session.IsComputersTurn && Session.IsRemote)
+            {
+                // It comes when the other player has played.
+                thinking = table != null && Online != null ? Online.MoveAt(Session.State.History.Count) : new TaskCompletionSource<Move?>().Task;
+            }
             else if (Session.IsComputersTurn)
             {
                 // In a check the same game has to come out every time.
@@ -993,7 +1011,7 @@ namespace Caro5D.Game
             // Time to see what was played before, and the row that won.
             plannedAt = Time.unscaledTime + View.TimeLeft + View.WinTimeLeft + (isAnswer ? .7f : 1.1f);
             if (planned == null) LookAtTargets();
-            else if (IsStill) DoPlanned();
+            else if (IsStill && !Session.IsRemote) DoPlanned();
         }
 
         void DoPlanned()
@@ -1034,7 +1052,7 @@ namespace Caro5D.Game
         /// nobody is moving the camera.
         /// </summary>
         bool MayGoOn => Time.unscaledTime >= plannedAt && !Hud.IsCovering && !View.IsLit && pressedAt == null
-            && (!Session.IsComputersTurn || thinking!.IsCompleted);
+            && (!Session.IsComputersTurn || (thinking != null && thinking.IsCompleted));
 
         void LookAtTargets()
         {
@@ -1246,7 +1264,7 @@ namespace Caro5D.Game
         /// <summary>A sign at the edge of the window for every board to play that is outside, or behind something.</summary>
         public void ShowHiddenBoards()
         {
-            var hidden = View.IsLit || Session.Pending != null || Session.State.ToMove == null || !(Rig.PanelSize.x > 0) ? new List<(int Timeline, int Board)>()
+            var hidden = View.IsLit || Session.Pending != null || Session.State.ToMove == null || Session.IsOver || !(Rig.PanelSize.x > 0) ? new List<(int Timeline, int Board)>()
                 : DueBoards().Where(b => !Rig.Shows(new[] { View.InSpace(new Spot(b.Timeline, b.Board, new Cell(0, 0))) }, 0)).ToList();
             Hud.ShowHidden(hidden.Select(b => (b.Timeline, Rig.ToPanel(View.InSpace(new Spot(b.Timeline, b.Board, new Cell(0, 0)))))).ToList(), Rig.PanelSize);
         }
@@ -1263,13 +1281,13 @@ namespace Caro5D.Game
         void LookAt(IReadOnlyCollection<(int, int)> boards, float rightInset, bool mayZoomIn) => Rig.Glide(() => Frame(boards, rightInset, mayZoomIn));
 
         /// <summary>True while the strip says what the player could do, and what the opponent threatens.</summary>
-        public bool IsHelping => ShowNearWins && lesson == null && Puzzle == null && Session.Pending == null && !Session.IsComputersTurn;
+        public bool IsHelping => ShowNearWins && lesson == null && Puzzle == null && Session.Pending == null && !Session.IsComputersTurn && Session.Ended == OnlineEnd.None;
 
         /// <summary>Tells the camera how much of the top is covered now: by the strip with the turn, a note, and the names of two sheets.</summary>
         void MeasureNotes()
         {
             var state = Session.State;
-            var isWon = state.WinningLine != null;
+            var isWon = state.WinningLine != null || Session.Ended != OnlineEnd.None;
             var isHelping = IsHelping;
             var lines = new[] { Texts.Todo(state), isHelping ? Texts.Chance(state) : "", isHelping ? Texts.Danger(state) : "" }.Count(t => t != "");
             // In a run a note can be what the Magnifier found, or what a thing on the label does.
@@ -1280,7 +1298,8 @@ namespace Caro5D.Game
             // A puzzle that went wrong has two buttons on its strip. A note may also be there for a hint that names a card.
             var puzzleExtra = Verdict == PuzzleState.Refuted && !isWon ? 44 : 0;
             Rig.NoteInset = (isWon ? 168 + ResultExtra(state) : 74 + now + 17 * lines + puzzleExtra) + (hasNote || (Puzzle != null && notice != "") ? 84 : 0)
-                + (View.IsLit ? 42 : 0) + (CanHint ? 34 : 0);
+                + (View.IsLit ? 42 : 0) + (CanHint ? 34 : 0)
+                + (OnlineNote != "" ? 38 : 0) + (SecondsLeft != null ? 24 : 0);
         }
 
         /// <summary>True when the strip of the game that is over says a score: the player won a game that pays points.</summary>
@@ -1294,10 +1313,10 @@ namespace Caro5D.Game
         float ResultExtra(GameState state)
         {
             if (Puzzle != null) return 0;
-            var hasTally = lesson == null && !IsRunGame && Session.Computer != null && (Session.IsPractice || Session.Counts);
+            var hasTally = lesson == null && !IsRunGame && Session.Computer != null && (Session.IsPractice || Session.Counts || Session.Rival == Rival.Stranger);
             // After a game that the computer won, a third button comes a moment later, and the room for it is kept at once.
-            var buttons = 2 + (NextLevel != null || (Session.Computer != null && state.WinningLine!.Side == Session.Computer) ? 1 : 0);
-            return (hasTally ? 20 : 0) + (HasScore ? 20 : 0) + (!Hud.IsNarrow ? 0 : (hasTally ? 18 : 0) + (state.WinningLine!.IsCross ? 18 : 0) + (buttons > 2 ? 40 : 0));
+            var buttons = 2 + (NextLevel != null || (Session.Computer != null && !Session.IsRemote && Session.Winner == Session.Computer) ? 1 : 0);
+            return (hasTally ? 20 : 0) + (HasScore ? 20 : 0) + (!Hud.IsNarrow ? 0 : (hasTally ? 18 : 0) + (state.WinningLine?.IsCross == true ? 18 : 0) + (buttons > 2 ? 40 : 0));
         }
 
         void Frame(IReadOnlyCollection<(int Timeline, int Board)> boards, float rightInset, bool mayZoomIn) =>
@@ -1343,6 +1362,7 @@ namespace Caro5D.Game
         void Tap(Spot spot)
         {
             var state = Session.State;
+            if (Session.Ended != OnlineEnd.None) return;
             var isPlain = Session.Pending == null && Session.Wants == Card.None && !Session.IsComputersTurn && !state.IsOld(spot.Timeline, spot.Board)
                 && (lesson == null || lesson.Allows(spot)) && state.TryApply(new Move(spot.Timeline, spot.Board, spot.Cell)).Error == MoveError.None;
             if (!IsTouch || !isPlain || (aimed is (Spot Spot, GameState Game) first && first.Spot.Equals(spot) && first.Game == state))
@@ -1399,7 +1419,7 @@ namespace Caro5D.Game
                 }
                 if (!(pressedAt is Vector2 start))
                 {
-                    View.Hover(View.IsLit || Session.IsComputersTurn ? null : View.SpotAt(e.position));
+                    View.Hover(View.IsLit || Session.IsComputersTurn || Session.Ended != OnlineEnd.None ? null : View.SpotAt(e.position));
                     return;
                 }
                 isDragging |= ((Vector2)e.position - start).magnitude >= DragFrom;
@@ -1448,14 +1468,18 @@ namespace Caro5D.Game
             if (Hud == null) return;
             Speaker.Update();
             FollowTheWin();
+            FollowOnline();
             if (planned != null && MayGoOn) DoPlanned();
             if (reviewing != null && reviewing.IsCompleted) ShowSlip();
             if (advising != null && advising.IsCompleted) ShowAdvice();
             if (modifiers.Any(Input.GetKey))
             {
                 if (Input.GetKeyDown(KeyCode.Z)) Hud.Press(KeyCode.Z);
+                if (Input.GetKeyDown(KeyCode.V) && Hud.IsTyping) Hud.PasteCode(GUIUtility.systemCopyBuffer);
                 return;
             }
+            if (Hud.IsTyping)
+                foreach (var letter in Input.inputString) Hud.Type(letter);
             foreach (var key in Hud.Keys)
                 if (Input.GetKeyDown(key)) Hud.Press(key);
         }

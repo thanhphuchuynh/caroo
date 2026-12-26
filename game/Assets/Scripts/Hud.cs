@@ -9,7 +9,7 @@ using UnityEngine.UIElements;
 namespace Caro5D.Game
 {
     /// <summary>Everything around the table: the two players, the turn, the preview, the buttons, the rules and the start screen.</summary>
-    public sealed class Hud
+    public sealed partial class Hud
     {
         /// <summary>What one player has left: going back in time, and the two cards, which are buttons.</summary>
         sealed class Hand
@@ -79,14 +79,14 @@ namespace Caro5D.Game
                 var isMoving = state.ToMove == side;
                 box.EnableInClassList("moving", isMoving);
 
-                who.text = Texts.Who(side, session.Computer);
+                who.text = Texts.Who(side, session.Computer, session.Rival);
                 Show(who, who.text != "");
                 // Most puzzles are not about going back, and say nothing of it.
                 Show(jumps, setup.Jumps > 0);
                 jumps.text = Texts.JumpsLeft(state.JumpsLeft(side));
 
                 var card = isMoving ? session.Pending?.Move.Card ?? session.Wants : Card.None;
-                var mayTake = isMoving && !session.IsComputersTurn;
+                var mayTake = isMoving && !session.IsComputersTurn && !session.IsOver;
                 Refresh(expand, Texts.Expand, setup.ExpandCards, mayTake, state.ExpandCards(side), card == Card.Expand);
                 Refresh(rotate, Texts.Rotate, setup.RotateCards, mayTake, state.RotateCards(side), card.IsRotation());
             }
@@ -149,6 +149,7 @@ namespace Caro5D.Game
             turn = Box(middle, "turn", "column");
             Drawings.TapedStrip(turn);
             status = Text(turn, "", "big");
+            clock = Named(Text(turn, "", "clock"), "clock");
             todo = Text(turn, "", "small");
             chance = NearWin("chance", side => side);
             danger = NearWin("danger", side => side.Opponent());
@@ -174,8 +175,9 @@ namespace Caro5D.Game
             eraser = Button(results, "eraser", Texts.UseEraser, app.Erase);
             eraser.Insert(0, Drawings.Of(Item.Eraser, "chip-picture"));
             endRun = Button(results, "end-run", Texts.EndRun, app.EndRun, "main");
-            again = Button(results, "again", Texts.NewGame, () => ShowStart(true));
+            again = Button(results, "again", Texts.NewGame, LeaveTheTable);
             message = Text(middle, "", "message");
+            note = Button(middle, "online-note", " ", app.PressOnlineNote);
             var helps = Box(middle, "helps", "row");
             helps.pickingMode = PickingMode.Ignore;
             hint = Button(helps, "hint", Texts.Hint, app.ShowHint);
@@ -217,6 +219,7 @@ namespace Caro5D.Game
             var runs = Box(card, "runs", "row");
             run = Button(runs, "run", Texts.Run, app.StartRun, App.IsNew ? null : "main");
             giveUp = Button(runs, "give-up", Texts.GiveUp, AskGiveUp, "quiet");
+            online = Button(runs, "online", Texts.PlayOnline, PressOnline);
             runRecords = Text(card, "", "small");
             runRecords.name = "run-records";
             runGoal = Named(Text(card, "", "small"), "run-goal");
@@ -318,6 +321,8 @@ namespace Caro5D.Game
             Key(Button(after, "close-run-end", Texts.Close, CloseRunEnd), "Esc");
             Show(runEnd, false);
 
+            BuildOnline(root);
+
             rules = Overlay(root, "rules", false);
             Text(rules.Q("card"), Texts.RulesTitle, "big");
             var scroll = new ScrollView { focusable = false };
@@ -327,6 +332,7 @@ namespace Caro5D.Game
 
             Show(rules, false);
             Show(leave, false);
+            RefreshOnline();
 
             keys = new Dictionary<KeyCode, Action>
             {
@@ -455,7 +461,7 @@ namespace Caro5D.Game
             }
             if (app.Verdict == PuzzleState.Solved) app.NextPuzzle();
             else if (app.Verdict == PuzzleState.Refuted) app.RetryPuzzle();
-            else if (app.Puzzle == null && app.Session.State.Result != GameResult.InProgress) app.PlayAgain();
+            else if (app.Puzzle == null && app.Session.IsOver) app.PlayAgain();
             else app.Act(app.Session.Confirm);
         }
 
@@ -621,6 +627,13 @@ namespace Caro5D.Game
         void AskNewGame()
         {
             var state = app.Session.State;
+            if (app.Session.IsRemote)
+            {
+                waitsForYou.text = Texts.WaitsForYou(app.Session.Rival);
+                if (app.Session.IsOver) LeaveTheTable();
+                else Show(leaveOnline, true);
+                return;
+            }
             // A game of a run is not left for good: the run waits on the start screen, with the game as it is.
             if (state.Result == GameResult.InProgress && state.History.Count > 0 && !isLesson && app.Puzzle == null && !app.IsRunGame) Show(leave, true);
             else ShowStart(true);
@@ -645,6 +658,15 @@ namespace Caro5D.Game
             {
                 if (closes) Show(puzzleList, false);
             }
+            else if (IsShown(onlinePage))
+            {
+                if (key == KeyCode.Escape) Show(onlinePage, false);
+                else if ((key == KeyCode.Return || key == KeyCode.KeypadEnter) && IsTyping && join.enabledSelf) app.JoinRoom(code);
+            }
+            else if (IsShown(leaveOnline))
+            {
+                if (closes) Show(leaveOnline, false);
+            }
             else if (IsShown(leave))
             {
                 if (closes) Show(leave, false);
@@ -666,7 +688,7 @@ namespace Caro5D.Game
         }
 
         /// <summary>True while a page covers the table.</summary>
-        public bool IsCovering => IsShown(start) || IsShown(leave) || IsShown(rules) || IsShown(puzzleList) || IsShown(shop) || IsShown(runEnd);
+        public bool IsCovering => IsShown(start) || IsShown(leave) || IsShown(rules) || IsShown(puzzleList) || IsShown(shop) || IsShown(runEnd) || IsShown(onlinePage) || IsShown(leaveOnline);
 
         public IEnumerable<KeyCode> Keys => keys.Keys;
         public string Message => message.text;
@@ -744,10 +766,10 @@ namespace Caro5D.Game
 
             // A puzzle says how it stands, once the search has looked at the turn. Until then the strip keeps what it said.
             var (run, verdict) = (app.Puzzle, app.Verdict);
-            var side = state.ToMove ?? state.WinningLine?.Side;
-            if (run == null) status.text = Texts.Status(state, session.Computer);
+            var side = session.Ended != OnlineEnd.None ? session.Winner : state.ToMove ?? state.WinningLine?.Side;
+            if (run == null) status.text = Texts.Status(session);
             else if (verdict != null) status.text = run.Text;
-            todo.text = state.WinningLine != null ? Texts.How(state) : Texts.Todo(state);
+            todo.text = state.WinningLine != null ? Texts.How(state) : session.Ended != OnlineEnd.None ? "" : Texts.Todo(state);
             Show(todo, todo.text != "");
 
             // The preview has its own numbers, for the game after the move.
@@ -760,10 +782,11 @@ namespace Caro5D.Game
                 Show(button, text != "");
             }
             turn.EnableInClassList("won", state.WinningLine != null);
-            var isOver = state.Result != GameResult.InProgress;
+            var isOver = session.IsOver;
             Show(results, run == null ? isOver : verdict == PuzzleState.Solved || verdict == PuzzleState.Refuted);
             tally.text = !isOver || lesson != null || run != null || session.Computer == null ? "" : session.IsPractice ? Texts.Practice
-                : session.Counts ? Texts.Of(app.Level, app.TallyOf(app.Level)) : "";
+                : session.Counts ? Texts.Of(app.Level, app.TallyOf(app.Level))
+                : session.Rival == Rival.Stranger && app.Strangers.Wins + app.Strangers.Losses > 0 ? Texts.OfStrangers(app.Strangers) : "";
             Show(tally, tally.text != "");
             // A game that counts can set a best. A practice game and one with uneven hands only say what they were worth.
             // In a run the strip leads on: to the shop after a win, to the end of the run after a loss. Nothing of free play is there.
@@ -780,7 +803,7 @@ namespace Caro5D.Game
             Show(eraser, inRun && isOver && session.CanErase);
             Show(again, !inRun);
             playAgain.Q<Label>().text = lesson != null ? Texts.PlayFirstGame : Texts.PlayAgain;
-            Show(playAgain, run == null && (!inRun || state.Result == GameResult.Draw));
+            Show(playAgain, run == null && (!inRun || state.Result == GameResult.Draw) && (!session.IsRemote || app.CanAskAgain));
             Show(retry, verdict == PuzzleState.Refuted);
             Show(nextPuzzle, verdict == PuzzleState.Solved);
             Show(backToSlip, app.Slip != null);
