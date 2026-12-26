@@ -106,6 +106,7 @@ namespace Caro5D.Rules.Tests
         [TestCase("turn 2 0 1 2000000000 0")]
         [TestCase("turn 2 0 1 3 2 rot90x")]
         [TestCase("turn 2 0 1 3 2, 0 2 3 1")]
+        [TestCase("turn 2 0 1 3 2, 0 2 3 1, 0 3 3 0")]
         [TestCase("turn 2 0 1 3 2,")]
         [TestCase("turn x 0 1 3 2")]
         [TestCase("last 2 0 1 3 2")]

@@ -27,6 +27,9 @@ namespace Caro5D.Lab
             "                                            can: how far it gets, what a game pays, what the shops sell. Every item\n" +
             "                                            is unlocked, or with \"first\" the eight of a first run\n" +
             "run-with <item> <runs> <level>              the same, and every run holds that item from its first game on\n" +
+            "online <games> <address>                    fourteen computer players meet through the server at that address, some as\n" +
+            "                                            friends and some as strangers, over a connection that breaks all the time.\n" +
+            "                                            Each room plays that many games\n" +
             "A hand is jumps,expandCards,rotateCards, for example 1,1,1. A game begins with 1 timeline, or with 2. A level is easy, normal or hard.\n" +
             "An item is named as in the code, for example BigSheet.";
 
@@ -62,6 +65,12 @@ namespace Caro5D.Lab
                 var full = new GameSetup(GameSetup.Default.X, GameSetup.Default.O, timelines);
                 Console.WriteLine(Match.Duel(full, a, b, each, Threads).Summary);
                 return 0;
+            }
+            if (args.Length == 3 && args[0] == "online" && Number(args[1], 1) is int inEachRoom && Uri.TryCreate(args[2], UriKind.Absolute, out var server))
+            {
+                var (summary, isGood) = Online.Play(inEachRoom, server);
+                Console.WriteLine(summary);
+                return isGood ? 0 : 1;
             }
             if (args.Length == 3 && args[0] == "puzzles" && Number(args[1], 1) is int mined
                 && Enum.TryParse<PuzzleGroup>(args[2], true, out var group) && Enum.IsDefined(typeof(PuzzleGroup), group))

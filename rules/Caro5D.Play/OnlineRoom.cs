@@ -59,6 +59,12 @@ namespace Caro5D.Play
         /// <summary>How many lines were read.</summary>
         public int Lines { get; private set; }
 
+        /// <summary>True after a line that made no sense. Nothing that comes later can be trusted.</summary>
+        public bool IsBroken { get; private set; }
+
+        /// <summary>Ends the game because of a line that <see cref="Read"/> refused.</summary>
+        public void Break() => (IsBroken, IsOwnEnd, End, Winner) = (true, true, OnlineEnd.Stopped, null);
+
         public bool IsGoingOn => Number > 0 && End == OnlineEnd.None;
 
         /// <exception cref="FormatException">The line does not fit to what came before, or to the rules. Nothing has changed.</exception>
