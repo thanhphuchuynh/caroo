@@ -26,6 +26,9 @@ namespace Caro5D.Play
         internal static Move With(Move move, Card card) => new Move(move.Timeline, move.Board, move.Cell, card);
     }
 
+    /// <summary>Who plays the side that is not the player.</summary>
+    public enum Rival { Computer, Friend, Stranger }
+
     /// <summary>
     /// Turns clicks into moves. An ordinary stone is played at once; a jump or a card costs something that never comes
     /// back, so it is previewed first.
@@ -47,10 +50,33 @@ namespace Caro5D.Play
         /// <summary>Why the last action did nothing, or why the row it made does not count, or nothing.</summary>
         public string Message { get; private set; } = "";
 
-        /// <summary>The side that the computer plays, or null for two people.</summary>
+        /// <summary>The side that the computer plays, or somebody at another device. Null for two people at this one.</summary>
         public Side? Computer { get; }
 
-        public bool IsComputersTurn => Computer != null && State.ToMove == Computer;
+        public Rival Rival { get; }
+
+        /// <summary>True when the moves of the other side come over the internet.</summary>
+        public bool IsRemote => Rival != Rival.Computer;
+
+        public bool IsComputersTurn => Computer != null && !IsOver && State.ToMove == Computer;
+
+        /// <summary>How a game over the internet ended that the rules had not ended yet.</summary>
+        public OnlineEnd Ended { get; private set; }
+
+        /// <summary>True when that was because of the player at this device.</summary>
+        public bool IsOwnEnd { get; private set; }
+
+        public bool IsOver => Ended != OnlineEnd.None || State.Result != GameResult.InProgress;
+
+        /// <summary>Null while the game goes on, and when nobody won.</summary>
+        public Side? Winner => Ended == OnlineEnd.Resigned || Ended == OnlineEnd.TimedOut ? (IsOwnEnd ? Computer : Computer!.Value.Opponent()) : State.WinningLine?.Side;
+
+        /// <summary>Somebody gave up, or the time was over, or an app stopped the game. Nothing can be played any more.</summary>
+        public void End(OnlineEnd end, bool isOwn)
+        {
+            Cancel();
+            (Ended, IsOwnEnd) = (end, isOwn);
+        }
 
         /// <summary>
         /// The games before each stone that can be taken back, the latest on top. Between two people those are the stones that the
@@ -67,8 +93,9 @@ namespace Caro5D.Play
         bool erased, advised;
 
         /// <param name="items">What the player holds in a game of a run, or null outside a run.</param>
-        public Session(GameState start, Side? computer = null, IReadOnlyCollection<Item>? items = null) =>
-            (State, Computer, this.items) = (start, computer, items);
+        /// <param name="rival">Who plays the side of the computer.</param>
+        public Session(GameState start, Side? computer = null, IReadOnlyCollection<Item>? items = null, Rival rival = Rival.Computer) =>
+            (State, Computer, this.items, Rival) = (start, computer, items, rival);
 
         /// <summary>
         /// True for a game of a run. There a stone comes back only inside the turn that goes on, or no game could be lost.
@@ -78,9 +105,10 @@ namespace Caro5D.Play
         /// <summary>
         /// A side can take its stones back until the opponent plays. Often a turn is only one stone, so waiting for the end of
         /// the turn would not help against a wrong click. The computer does not mind: there the player can go back as far as
-        /// wanted, also after the end, to try something else. In a run it is as between two people.
+        /// wanted, also after the end, to try something else. In a run it is as between two people. Over the internet the last
+        /// stone of a turn stays too, because the other app may have shown it already.
         /// </summary>
-        public bool CanUndo => Pending == null && taken.Count > 0 && ((Computer != null && !IsRun) || State.Result == GameResult.InProgress);
+        public bool CanUndo => Pending == null && taken.Count > 0 && (IsRemote ? !IsOver && !IsComputersTurn : (Computer != null && !IsRun) || State.Result == GameResult.InProgress);
 
         public void Undo()
         {
@@ -196,7 +224,7 @@ namespace Caro5D.Play
         /// True when the result of this game goes into the tally: against the computer, with the same hand and as many
         /// stones for both, and not a practice game.
         /// </summary>
-        public bool Counts => Computer != null && !IsPractice && SameHand(State.Setup.X, State.Setup.O);
+        public bool Counts => Computer != null && !IsRemote && !IsPractice && SameHand(State.Setup.X, State.Setup.O);
 
         static bool SameHand(PlayerSetup x, PlayerSetup o) =>
             (x.Jumps, x.ExpandCards, x.RotateCards, x.Stones.Count) == (o.Jumps, o.ExpandCards, o.RotateCards, o.Stones.Count);
@@ -204,7 +232,7 @@ namespace Caro5D.Play
         /// <summary>Plays the stone, or previews it when it is a jump, when a card goes with it, or when a preview is open.</summary>
         public void Click(Spot spot)
         {
-            if (IsComputersTurn) return;
+            if (IsComputersTurn || Ended != OnlineEnd.None) return;
             var move = new Move(spot.Timeline, spot.Board, spot.Cell);
             var card = Pending?.Move.Card ?? Wants;
             if (!(TryKind(move, card) is Pending next)) return;
@@ -215,7 +243,7 @@ namespace Caro5D.Play
         /// <summary>Takes a card for the preview or for the next click. Taking the same kind again puts it back.</summary>
         public void Want(Card card)
         {
-            if (IsComputersTurn) return;
+            if (IsComputersTurn || Ended != OnlineEnd.None) return;
             var now = Pending?.Move.Card ?? Wants;
             if (now == card || (now.IsRotation() && card.IsRotation())) card = Card.None;
             if (Pending == null) Wants = card;
@@ -232,7 +260,7 @@ namespace Caro5D.Play
             if (Pending != null) Play(Pending.After);
         }
 
-        /// <summary>Plays the move that the computer chose. The player saw no preview of it, so the message says what it did.</summary>
+        /// <summary>Plays the move that the computer chose, or somebody at another device. The player saw no preview of it, so the message says what it did.</summary>
         public void PlayForComputer(Move move)
         {
             var before = State;
@@ -242,7 +270,7 @@ namespace Caro5D.Play
             var isFirst = before.History.Count == 0 || GameState.MoverOf(before.History[before.History.Count - 1].Board) != Computer;
             var earlier = isFirst ? "" : Message;
             Play(result.State);
-            Message = string.Join(" ", new[] { earlier, Texts.OfComputer(before, State), Message }.Where(t => t != ""));
+            Message = string.Join(" ", new[] { earlier, Texts.OfComputer(before, State, Rival), Message }.Where(t => t != ""));
         }
 
         public void Cancel()
@@ -279,6 +307,7 @@ namespace Caro5D.Play
         {
             Message = NotALine.At(after, new Step(State, after).Stone) is NotALine line ? Texts.Of(line) : "";
             if (Computer == null && taken.Count > 0 && taken.Peek().ToMove != State.ToMove) taken.Clear();
+            if (IsRemote && IsComputersTurn) taken.Clear();
             if (IsRun && IsComputersTurn && taken.Count > 0)
             {
                 // The answer closes the player's turn: its stones stay, and only the Eraser goes back before the first of them.

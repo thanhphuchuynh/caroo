@@ -155,23 +155,27 @@ namespace Caro5D.Play
             return count > 1 ? Say($"{count} boards to play", $"Còn {count} bàn phải đánh") : "";
         }
 
-        /// <param name="computer">The side that the computer plays, or null for two people.</param>
-        public static string Status(GameState state, Side? computer = null)
+        /// <param name="computer">The side that the computer plays, or somebody at another device, or null for two people.</param>
+        public static string Status(GameState state, Side? computer = null, Rival rival = Rival.Computer)
         {
             if (state.Result == GameResult.Draw) return Say("Draw", "Hoà");
             if (state.ToMove is Side mover)
                 return computer == null ? Say($"{mover} to move", $"{mover} tới lượt")
-                    : mover == computer ? Say("The computer is thinking", "Máy đang nghĩ") : Say("Your turn", "Tới lượt bạn");
+                    : mover == computer ? Name(rival) + Say(" is thinking", " đang nghĩ") : Say("Your turn", "Tới lượt bạn");
             var winner = state.Result == GameResult.XWins ? Side.X : Side.O;
             return computer == null ? Say($"{winner} wins", $"{winner} thắng")
-                : winner == computer ? Say("The computer wins", "Máy thắng") : Say("You win", "Bạn thắng");
+                : winner == computer ? Name(rival) + Say(" wins", " thắng") : Say("You win", "Bạn thắng");
         }
 
-        /// <summary>Who plays this side, or nothing when both are people.</summary>
-        public static string Who(Side side, Side? computer) => computer == null ? "" : side == computer ? Say("Computer", "Máy") : Say("You", "Bạn");
+        /// <summary>At the start of a sentence.</summary>
+        static string Name(Rival rival) => rival == Rival.Computer ? Say("The computer", "Máy") : Say("Your opponent", "Đối thủ");
 
-        /// <summary>What a move of the computer did besides putting a stone on a board to play, or nothing.</summary>
-        public static string OfComputer(GameState before, GameState after)
+        /// <summary>Who plays this side, or nothing when both sit at this device.</summary>
+        public static string Who(Side side, Side? computer, Rival rival = Rival.Computer) => computer == null ? "" : side != computer ? Say("You", "Bạn")
+            : rival == Rival.Computer ? Say("Computer", "Máy") : rival == Rival.Friend ? Say("Friend", "Bạn bè") : Say("Opponent", "Đối thủ");
+
+        /// <summary>What a move of the computer, or of somebody at another device, did besides putting a stone on a board to play, or nothing.</summary>
+        public static string OfComputer(GameState before, GameState after, Rival rival = Rival.Computer)
         {
             var (step, said) = (new Step(before, after), new List<string>());
             if (step.IsJump)
@@ -179,12 +183,12 @@ namespace Caro5D.Play
                 // Why it went back, when that can be seen: the player learns the trick from it.
                 var why = !Threats.MadeWith(after, step.Side) ? ""
                     : Say($", to threaten on timeline {Timeline(step.Stone.Timeline)}", $", để dọa thắng ở timeline {Timeline(step.Stone.Timeline)}");
-                said.Add(Say($"The computer went back to board {step.Move.Board} of timeline {Timeline(step.Move.Timeline)}{why}.",
-                    $"Máy về lại bàn {step.Move.Board} của timeline {Timeline(step.Move.Timeline)}{why}."));
+                said.Add(Name(rival) + Say($" went back to board {step.Move.Board} of timeline {Timeline(step.Move.Timeline)}{why}.",
+                    $" về lại bàn {step.Move.Board} của timeline {Timeline(step.Move.Timeline)}{why}."));
             }
             var card = after.ExpandCards(step.Side) < before.ExpandCards(step.Side) ? Card.Expand : step.Turn;
             if (card != Card.None)
-                said.Add(Say($"{(step.IsJump ? "It" : "The computer")} played the card {Of(card)}.", $"Máy dùng thẻ {Of(card)}."));
+                said.Add((step.IsJump && rival == Rival.Computer ? Say("It", "Máy") : Name(rival)) + Say($" played the card {Of(card)}.", $" dùng thẻ {Of(card)}."));
             return string.Join(" ", said);
         }
 
