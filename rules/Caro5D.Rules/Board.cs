@@ -33,10 +33,13 @@ namespace Caro5D.Rules
 
         public int Radius { get; }
 
-        /// <summary>How many stones are on the board. X moves on even boards, O on odd ones.</summary>
+        /// <summary>How many stones were played to get here. X moves on even boards, O on odd ones.</summary>
         public int Number { get; }
 
-        public bool IsFull => Number == (2 * Radius + 1) * (2 * Radius + 1);
+        /// <summary>How many stones are on the board: those that were played, and those that lay there from the start.</summary>
+        int count;
+
+        public bool IsFull => count == (2 * Radius + 1) * (2 * Radius + 1);
 
         /// <summary>False at 11 by 11, the largest board that the masks hold. The card Expand cannot be played there.</summary>
         public bool CanGrow => Radius < Bits.MaxRadius;
@@ -47,7 +50,14 @@ namespace Caro5D.Rules
             Number = number;
         }
 
-        public static Board Empty(int radius) => new Board(radius, 0);
+        /// <summary>The first board of a timeline that is there from the start, with the stones that lie on it before the first move.</summary>
+        public static Board Start(int radius, int timeline, IEnumerable<Cell> x, IEnumerable<Cell> o)
+        {
+            var board = new Board(radius, 0) { timeline = timeline };
+            foreach (var cell in x) board.Add(cell, new Stone(Side.X, timeline));
+            foreach (var cell in o) board.Add(cell, new Stone(Side.O, timeline));
+            return board;
+        }
 
         public bool Contains(Cell cell) =>
             cell.X >= -Radius && cell.X <= Radius && cell.Y >= -Radius && cell.Y <= Radius;
@@ -90,7 +100,7 @@ namespace Caro5D.Rules
             if ((Taken & Bits.Of(cell)).Any) throw new ArgumentException($"{cell} is already taken.", nameof(cell));
             if (expand && !CanGrow) throw new ArgumentException("The board cannot grow any more.", nameof(expand));
 
-            var next = new Board(expand ? Radius + 1 : Radius, Number + 1) { x = x, o = o, timeline = stone.Timeline };
+            var next = new Board(expand ? Radius + 1 : Radius, Number + 1) { x = x, o = o, count = count, timeline = stone.Timeline };
             if (stone.Timeline == timeline)
             {
                 next.xPlayedHere = xPlayedHere;
@@ -110,6 +120,7 @@ namespace Caro5D.Rules
 
         void Add(Cell cell, Stone stone)
         {
+            count++;
             var bit = Bits.Of(cell);
             var here = stone.Timeline == timeline ? bit : default;
             timelines[Bits.Index(cell)] = checked((sbyte)stone.Timeline);

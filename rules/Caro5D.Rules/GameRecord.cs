@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
@@ -19,6 +20,10 @@ namespace Caro5D.Rules
         /// <summary>Ends the line of a player whose jumps cost one energy, however far.</summary>
         const string FlatWord = "flat";
         const string JumpsWord = "jumps";
+
+        /// <summary>Then the cells of the stones that lie there before the first move, each as x and y.</summary>
+        const string StonesWord = "stones";
+        static readonly Cell[] NoStones = new Cell[0];
 
         // These lines come before the first move, in this order, and only when the number is not the usual one. So a
         // game without them is written as it was before they existed, and the games saved back then still read.
@@ -48,9 +53,18 @@ namespace Caro5D.Rules
 
             var (x, o) = (ReadPlayer(lines, 1, Side.X), ReadPlayer(lines, 2, Side.O));
             var first = FirstMoveLine;
-            var setup = new GameSetup(x, o, UsualTimelines, UsualRadius);
-            setup = ReadOption(lines, ref first, TimelinesWord, setup, timelines => new GameSetup(x, o, timelines, setup.Radius));
-            setup = ReadOption(lines, ref first, RadiusWord, setup, radius => new GameSetup(x, o, setup.Timelines, radius));
+            var setup = new GameSetup(x.With(NoStones), o.With(NoStones), UsualTimelines, UsualRadius);
+            setup = ReadOption(lines, ref first, TimelinesWord, setup, timelines => new GameSetup(setup.X, setup.O, timelines, setup.Radius));
+            setup = ReadOption(lines, ref first, RadiusWord, setup, radius => new GameSetup(setup.X, setup.O, setup.Timelines, radius));
+            // Where a stone can lie is only known with the size of the board.
+            try
+            {
+                setup = new GameSetup(x, o, setup.Timelines, setup.Radius);
+            }
+            catch (ArgumentException e)
+            {
+                throw Bad(1, e.Message, e);
+            }
             var state = GameState.Start(setup);
             for (var i = first; i < lines.Length; i++)
             {
@@ -63,28 +77,39 @@ namespace Caro5D.Rules
             throw Bad(lines.Length, $"the file is cut short, \"{Footer}\" is missing.");
         }
 
-        static string PlayerLine(Side side, PlayerSetup setup) => string.Format(CultureInfo.InvariantCulture,
-            "{0} {1} {2} {3}{4}{5}", side, setup.Energy, setup.ExpandCards, setup.RotateCards, setup.FlatJumps ? " " + FlatWord : "",
-            setup.Jumps == PlayerSetup.AnyNumber ? "" : $" {JumpsWord} {setup.Jumps.ToString(CultureInfo.InvariantCulture)}");
+        static string PlayerLine(Side side, PlayerSetup setup)
+        {
+            var line = string.Format(CultureInfo.InvariantCulture, "{0} {1} {2} {3}{4}", side, setup.Energy, setup.ExpandCards, setup.RotateCards, setup.FlatJumps ? " " + FlatWord : "");
+            if (setup.Jumps != PlayerSetup.AnyNumber) line += string.Format(CultureInfo.InvariantCulture, " {0} {1}", JumpsWord, setup.Jumps);
+            if (setup.Stones.Count > 0) line += $" {StonesWord}";
+            foreach (var cell in setup.Stones) line += string.Format(CultureInfo.InvariantCulture, " {0} {1}", cell.X, cell.Y);
+            return line;
+        }
 
         static PlayerSetup ReadPlayer(string[] lines, int index, Side side)
         {
             var parts = index < lines.Length ? lines[index].Split(' ') : new string[0];
-            var isFlat = parts.Length > 4 && parts[4] == FlatWord;
-            var rest = isFlat ? 5 : 4;
-            // Without the word there is no limit: so were the games that were saved before there was one.
-            var isLimited = parts.Length == rest + 2 && parts[rest] == JumpsWord;
-            if ((parts.Length != rest && !isLimited) || parts[0] != side.ToString())
-                throw Bad(index, $"expected \"{side} energy expandCards rotateCards [{FlatWord}] [{JumpsWord} number]\".");
+            var at = 4;
+            bool Next(string word) => at < parts.Length && parts[at] == word && ++at > 0;
             try
             {
-                return new PlayerSetup(Move.Number(parts[1]), Move.Number(parts[2]), Move.Number(parts[3]), isFlat,
-                    isLimited ? Move.Number(parts[rest + 1]) : PlayerSetup.AnyNumber);
+                if (parts.Length >= at && parts[0] == side.ToString())
+                {
+                    var isFlat = Next(FlatWord);
+                    // Without the word there is no limit: so were the games that were saved before there was one.
+                    var jumps = Next(JumpsWord) && at < parts.Length ? Move.Number(parts[at++]) : PlayerSetup.AnyNumber;
+                    var stones = new List<Cell>();
+                    if (Next(StonesWord) && at < parts.Length)
+                        for (; at + 1 < parts.Length; at += 2) stones.Add(new Cell(Move.Number(parts[at]), Move.Number(parts[at + 1])));
+                    if (at == parts.Length && parts[at - 1] != JumpsWord && parts[at - 1] != StonesWord)
+                        return new PlayerSetup(Move.Number(parts[1]), Move.Number(parts[2]), Move.Number(parts[3]), isFlat, jumps, stones);
+                }
             }
             catch (Exception e) when (e is FormatException || e is ArgumentOutOfRangeException)
             {
                 throw Bad(index, e.Message, e);
             }
+            throw Bad(index, $"expected \"{side} energy expandCards rotateCards [{FlatWord}] [{JumpsWord} number] [{StonesWord} x y ...]\".");
         }
 
         /// <summary>

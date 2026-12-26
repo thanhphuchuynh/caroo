@@ -11,7 +11,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void Place_ReturnsNewBoardAndKeepsOld()
         {
-            var empty = Board.Empty(3);
+            var empty = TestGame.Empty(3);
             var next = empty.Place(new Cell(1, 0), XOnRoot, expand: false);
 
             Assert.That(empty.Number, Is.EqualTo(0));
@@ -24,7 +24,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void Place_WithExpand_AddsOneRingAndKeepsCells()
         {
-            var board = Board.Empty(3)
+            var board = TestGame.Empty(3)
                 .Place(new Cell(-3, 2), new Stone(Side.O, 0), expand: false)
                 .Place(new Cell(1, 0), XOnRoot, expand: true);
 
@@ -38,7 +38,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void Place_RejectsOccupiedAndOutside()
         {
-            var board = Board.Empty(3).Place(new Cell(1, 0), XOnRoot, expand: false);
+            var board = TestGame.Empty(3).Place(new Cell(1, 0), XOnRoot, expand: false);
 
             Assert.Throws<ArgumentException>(() => board.Place(new Cell(1, 0), XOnRoot, expand: false));
             Assert.Throws<ArgumentException>(() => board.Place(new Cell(4, 0), XOnRoot, expand: false));
@@ -48,14 +48,14 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void Place_WithExpand_RejectsABoardOfElevenByEleven()
         {
-            Assert.That(new[] { 3, 4, 5 }.Select(radius => Board.Empty(radius).CanGrow), Is.EqualTo(new[] { true, true, false }));
-            Assert.Throws<ArgumentException>(() => Board.Empty(5).Place(new Cell(1, 0), XOnRoot, expand: true));
+            Assert.That(new[] { 3, 4, 5 }.Select(radius => TestGame.Empty(radius).CanGrow), Is.EqualTo(new[] { true, true, false }));
+            Assert.Throws<ArgumentException>(() => TestGame.Empty(5).Place(new Cell(1, 0), XOnRoot, expand: true));
         }
 
         [Test]
         public void IsFull_At49StonesOnRadius3()
         {
-            var board = Board.Empty(3);
+            var board = TestGame.Empty(3);
             for (var i = 0; i < 48; i++)
                 board = board.Place(new Cell(i % 7 - 3, i / 7 - 3), XOnRoot, expand: false);
             Assert.That(board.IsFull, Is.False);
@@ -67,7 +67,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void Rotate_MovesStonesAndKeepsOwnerAndTimeline()
         {
-            var board = Board.Empty(3).Place(new Cell(1, 0), new Stone(Side.X, 2), expand: false);
+            var board = TestGame.Empty(3).Place(new Cell(1, 0), new Stone(Side.X, 2), expand: false);
             var rotated = board.Rotate(Card.Rotate90);
 
             Assert.That(rotated[new Cell(0, 1)], Is.EqualTo(new Stone(Side.X, 2)));
@@ -80,7 +80,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void Stones_AreListedRowByRow()
         {
-            var board = Board.Empty(3)
+            var board = TestGame.Empty(3)
                 .Place(new Cell(2, 1), XOnRoot, expand: false)
                 .Place(new Cell(3, -3), XOnRoot, expand: false)
                 .Place(new Cell(-1, 1), XOnRoot, expand: false);

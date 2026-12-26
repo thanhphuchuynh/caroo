@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace Caro5D.Rules
 {
@@ -18,14 +20,21 @@ namespace Caro5D.Rules
         /// <summary>How often this player can go back in time in one game.</summary>
         public int Jumps { get; }
 
-        public PlayerSetup(int energy, int expandCards, int rotateCards, bool flatJumps = false, int jumps = AnyNumber)
+        /// <summary>Where stones of this player lie before the first move, on every board that the game starts with.</summary>
+        public IReadOnlyList<Cell> Stones { get; }
+
+        public PlayerSetup(int energy, int expandCards, int rotateCards, bool flatJumps = false, int jumps = AnyNumber, IReadOnlyList<Cell>? stones = null)
         {
             Energy = InRange(energy, 99, nameof(energy));
             ExpandCards = InRange(expandCards, 3, nameof(expandCards));
             RotateCards = InRange(rotateCards, 3, nameof(rotateCards));
             FlatJumps = flatJumps;
             Jumps = InRange(jumps, AnyNumber, nameof(jumps));
+            Stones = stones ?? new Cell[0];
         }
+
+        /// <summary>The same hand with these stones on the board.</summary>
+        public PlayerSetup With(IReadOnlyList<Cell> stones) => new PlayerSetup(Energy, ExpandCards, RotateCards, FlatJumps, Jumps, stones);
 
         static int InRange(int value, int max, string name) => Limits.InRange(value, 0, max, name);
     }
@@ -61,6 +70,15 @@ namespace Caro5D.Rules
             O = o;
             Timelines = Limits.InRange(timelines, 1, 3, nameof(timelines));
             Radius = Limits.InRange(radius, 3, 4, nameof(radius));
+
+            var stones = x.Stones.Concat(o.Stones).ToList();
+            if (stones.Distinct().Count() != stones.Count) throw new ArgumentException("Two stones lie on one cell.");
+            if (stones.Any(c => Math.Max(Math.Abs(c.X), Math.Abs(c.Y)) > radius)) throw new ArgumentException("A stone lies outside the board.");
+            // Nobody has to look for a win that is there before the first move.
+            if (x.Stones.Count > MostStones || o.Stones.Count > MostStones) throw new ArgumentException($"More than {MostStones} stones of one side.");
         }
+
+        /// <summary>One less than a row, so that no game is won before it begins.</summary>
+        const int MostStones = 4;
     }
 }
