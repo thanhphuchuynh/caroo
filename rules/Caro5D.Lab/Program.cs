@@ -18,6 +18,8 @@ namespace Caro5D.Lab
             "play <games> <X hand> <O hand> [timelines]  the bot plays itself\n" +
             "record <seed> <X hand> <O hand> [timelines] prints one game of the bot against itself, as a saved game\n" +
             "duel <games> <level A> <level B> [timelines] two levels play each other, <games> times with each colour\n" +
+            "attack <games> <level>                      how often a level loses against somebody who looks for forced wins and goes\n" +
+            "                                            back in time for them\n" +
             "sounds <folder>                             writes every sound of the game as a file to listen to\n" +
             "puzzles <games> <group>                     looks for puzzles of a group (join, force, past, cards) in games of the\n" +
             "                                            easy level against itself\n" +
@@ -64,6 +66,11 @@ namespace Caro5D.Lab
             {
                 var full = new GameSetup(GameSetup.Default.X, GameSetup.Default.O, timelines);
                 Console.WriteLine(Match.Duel(full, a, b, each, Threads).Summary);
+                return 0;
+            }
+            if (args.Length == 3 && args[0] == "attack" && Number(args[1], 1) is int attacks && LevelOf(args[2]) is Level attacked)
+            {
+                Console.WriteLine(Attacker.Beats(attacked, attacks, Threads));
                 return 0;
             }
             if (args.Length == 3 && args[0] == "online" && Number(args[1], 1) is int inEachRoom && Uri.TryCreate(args[2], UriKind.Absolute, out var server))

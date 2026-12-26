@@ -137,7 +137,7 @@ namespace Caro5D.Game
             if (Has("-boss")) yield return Boss(app);
             if (Has("-full")) yield return FullOfThings(app);
             if (Has("-rule-items")) yield return RuleItems(app);
-            if (Has("-back-once")) yield return BackOnce(app);
+            if (Has("-time-machine")) yield return TimeMachine(app);
             if (Has("-online")) yield return WithAFriend(app);
             if (Has("-strangers")) yield return WithStrangers(app);
             if (Has("-no-server")) yield return WithoutAServer(app);
@@ -171,7 +171,7 @@ namespace Caro5D.Game
                 app.Session.ChooseCard(move.Card);
                 if (app.Session.Pending == null || app.Session.Message != "") Debug.LogError($"cannot preview {preview}: {app.Session.Message}");
             }
-            if (Argument("-puzzle") != null || Has("-puzzle-list") || Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds") || Has("-win-drawn") || Has("-puzzles") || Has("-points") || Has("-run") || Has("-help") || Has("-boss") || Has("-full") || Has("-rule-items") || Has("-back-once") || Has("-online") || Has("-strangers") || Has("-no-server") || Has("-fingers") || Argument("-against") != null)
+            if (Argument("-puzzle") != null || Has("-puzzle-list") || Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds") || Has("-win-drawn") || Has("-puzzles") || Has("-points") || Has("-run") || Has("-help") || Has("-boss") || Has("-full") || Has("-rule-items") || Has("-time-machine") || Has("-online") || Has("-strangers") || Has("-no-server") || Has("-fingers") || Argument("-against") != null)
             {
                 app.View.Finish();
                 if (Argument("-shot") is string picture) yield return Shoot(picture);
@@ -1378,26 +1378,33 @@ namespace Caro5D.Game
         }
 
         /// <summary>
-        /// Each player can go back in time once. The label says so before and after, and a click on an old board then says why
-        /// nothing happens, instead of opening a preview.
+        /// Going back in time in the app: the label says how far, an older board says why not, its edge loses its colour, and with
+        /// the second jump the timeline of the first one is gone from the table.
         /// </summary>
-        IEnumerator BackOnce(App app)
+        IEnumerator TimeMachine(App app)
         {
             var root = app.Rig.Surface.panel.visualTree;
             string Says(Side side) => root.Q<Label>($"jumps-{side}") is Label label && IsShown(label) ? label.text : "(none)";
+            void Labels(string when)
+            {
+                foreach (var side in new[] { Side.X, Side.O })
+                    if (Says(side) != Texts.BackInTime(app.Session.State, side)) Debug.LogError($"{when} the label of {side} says \"{Says(side)}\"");
+            }
+            IEnumerator Turn(Func<GameState, Move> choose)
+            {
+                yield return Play(app, choose(app.Session.State));
+                yield return WaitUntil(() => !app.IsBusy && !app.Session.IsComputersTurn, "the computer");
+            }
             app.Think = (seed, level, state) => FarAway(state);
             app.WithoutStones = true;
             yield return Click(app, "full-game");
             yield return Click(app, "play");
-            foreach (var x in new[] { 0, 1, 2 })
-            {
-                yield return Play(app, new Move(0, 2 * x, new Cell(x, x)));
-                yield return WaitUntil(() => !app.IsBusy && !app.Session.IsComputersTurn, "the computer");
-            }
-            if (Says(Side.X) != Texts.JumpsLeft(1) || Says(Side.O) != Texts.JumpsLeft(1)) Debug.LogError($"before anybody goes back the labels say \"{Says(Side.X)}\" and \"{Says(Side.O)}\"");
-            yield return Play(app, new Move(0, 4, new Cell(0, 1)));
-            yield return WaitUntil(() => !app.IsBusy && !app.Session.IsComputersTurn, "the computer");
-            if (app.Session.State.Timelines.Count != 2 || Says(Side.X) != Texts.JumpsLeft(0) || Says(Side.O) != Texts.JumpsLeft(1))
+            foreach (var x in new[] { 0, 1, 2 }) yield return Turn(_ => new Move(0, 2 * x, new Cell(x, x)));
+            Labels("at first");
+            var any = Says(Side.X);
+            yield return Turn(_ => new Move(0, 4, new Cell(0, 1)));
+            Labels("after the jump");
+            if (app.Session.State.Timelines.Count != 2 || Says(Side.X) == any || Says(Side.O) != any)
                 Debug.LogError($"after X went back there are {app.Session.State.Timelines.Count} timelines, and the labels say \"{Says(Side.X)}\" and \"{Says(Side.O)}\"");
 
             var before = app.Session.State;
@@ -1405,13 +1412,32 @@ namespace Caro5D.Game
             app.Rig.Glide(() => app.Rig.Frame(app.View.CornersOf(old.Timeline, old.Board).ToList(), App.PreviewInset, app.Rig.WideCell));
             while (app.Rig.IsGliding) yield return null;
             yield return Click(app, app.Rig.ToPanel(app.View.InSpace(old)));
-            if (app.Session.State != before || app.Session.Pending != null || app.Hud.Message != Texts.Of(MoveError.NoJumpLeft, before, new Move(old.Timeline, old.Board, old.Cell)))
-                Debug.LogError($"going back a second time says \"{app.Hud.Message}\", with a preview: {app.Session.Pending != null}");
+            if (app.Session.State != before || app.Session.Pending != null || app.Hud.Message != Texts.Of(MoveError.BeforeLastJump, before, new Move(old.Timeline, old.Board, old.Cell)))
+                Debug.LogError($"a board from before the jump says \"{app.Hud.Message}\", with a preview: {app.Session.Pending != null}");
+            yield return Picture("one-jump");
 
-            // The lesson is a game like every other: one can go back once.
-            app.StartLesson();
+            // On until there is a board of X that came after its jump. From there it goes back again.
+            Move? next = null;
+            for (var turn = 0; turn < 8 && next == null; turn++)
+            {
+                yield return Turn(state => Ordinary(state).First());
+                next = app.Session.State.LegalMoves().FirstOrDefault(m => m.Card == Card.None && m.Timeline == 1 && app.Session.State.IsOld(m.Timeline, m.Board));
+            }
+            if (next == null) Debug.LogError("there is no board to go back to");
+            else yield return Turn(_ => next);
+            var ids = string.Join(" ", app.Session.State.Timelines.Select(t => t.Id));
+            if (ids != "0 2" || app.Session.State.DriftedAway != 1) Debug.LogError($"after the second jump there are the timelines {ids}, and {app.Session.State.DriftedAway} drifted away");
+            yield return Picture("two-jumps");
+            for (var turn = 0; turn < 3; turn++) yield return Turn(state => Ordinary(state).First());
+            app.LookAtEverything();
+            yield return Picture("everything");
+            app.NextLight();
             yield return null;
-            if (Says(Side.X) != Texts.JumpsLeft(1)) Debug.LogError($"in the lesson the label says \"{Says(Side.X)}\"");
+            if (!app.View.IsLit || (app.View.Lit?.Lower, app.View.Lit?.Upper) != (0, 2)) Debug.LogError($"the light table shows {app.View.Lit?.Lower} and {app.View.Lit?.Upper}");
+            yield return Picture("light-table");
+            app.LightOff();
+            yield return Click(app, "undo");
+            Labels("after taking a stone back");
         }
 
         /// <summary>Five things is the most. The shop says so, sells nothing more, and sells again when one is dropped.</summary>

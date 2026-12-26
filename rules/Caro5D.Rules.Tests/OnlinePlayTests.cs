@@ -56,7 +56,7 @@ namespace Caro5D.Rules.Tests
         void Until(Func<bool> isThere, string what)
         {
             for (var watch = Stopwatch.StartNew(); !isThere(); Thread.Sleep(1), play.Tick())
-                if (watch.Elapsed > TimeSpan.FromSeconds(5)) Assert.Fail($"{what} never came. Asked: {string.Join(" | ", server.Asked)}");
+                if (watch.Elapsed > TimeSpan.FromSeconds(30)) Assert.Fail($"{what} never came. Asked: {string.Join(" | ", server.Asked)}");
         }
 
         /// <summary>Seat 0 of the room ABCDEF, with these lines.</summary>

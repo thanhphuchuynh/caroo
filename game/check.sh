@@ -53,9 +53,9 @@ check computer-first -computer O -level Normal &
 check computer-full -computer X -full -level Normal -saves "$out/computer-full" &
 check computer-hard -computer X -full -level Hard &
 check lights -open "$games/before-jump.txt" -lights &
-check near-wins -open "$games/five-timelines.txt" -near-wins &
-check near-wins-small -open "$games/five-timelines.txt" -near-wins -size 900x640 &
-check signs -open "$games/five-timelines.txt" -signs &
+check near-wins -open "$games/two-places.txt" -near-wins &
+check near-wins-small -open "$games/two-places.txt" -near-wins -size 900x640 &
+check signs -open "$games/two-places.txt" -signs &
 check broken-computer -broken-computer &
 check tally -tally &
 check tally-animated -tally -animate &
@@ -88,8 +88,8 @@ check boss -boss &
 check boss-small -boss -vietnamese -size 900x640 &
 check full -full &
 check rule-items -rule-items &
-check back-once -back-once &
-check back-once-small -back-once -vietnamese -size 900x640 &
+check time-machine -time-machine &
+check time-machine-small -time-machine -vietnamese -size 900x640 &
 wait
 phone="-touch -size 2340x1080 -scale 1.8"
 check fingers $phone -fingers &

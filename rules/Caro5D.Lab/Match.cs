@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Caro5D.Play;
 using Caro5D.Rules;
@@ -63,6 +64,56 @@ namespace Caro5D.Lab
                 played[i] = new DuelGame(Opening.On(setup, i % games), new Bot(2 * i + 1, aIsX ? a : b), new Bot(2 * i + 2, aIsX ? b : a), aIsX ? Side.X : Side.O);
             });
             return new DuelResult(a, b, played);
+        }
+    }
+
+    /// <summary>
+    /// Somebody who is good at the trick of the game: looks for a win by force, also with stones that go back in time, five times
+    /// as hard as the levels do, and plays like the normal level otherwise. People who beat the computer do it this way.
+    /// </summary>
+    static class Attacker
+    {
+        const long Budget = 100_000;
+
+        static Move Choose(GameState state, Bot usual)
+        {
+            var search = new StrikeSearch(Budget);
+            return state.History.Count >= 3 && search.Attack(state, 2) == Verdict.Win ? search.FirstMove! : usual.Choose(state);
+        }
+
+        /// <summary>How often this level loses against it, with each colour half of the time.</summary>
+        public static string Beats(Level level, int games, int threads)
+        {
+            int lost = 0, drawn = 0, late = 0;
+            var turns = new int[games];
+            var slowest = new double[games];
+            Parallel.For(0, games, new ParallelOptions { MaxDegreeOfParallelism = threads }, i =>
+            {
+                var side = i % 2 == 0 ? Side.X : Side.O;
+                var (usual, bot) = (new Bot(2 * i + 1), new Bot(2 * i + 2, level));
+                var state = GameState.Start(Opening.On(GameSetup.Default, i / 2));
+                Side? last = null;
+                var jumped = -10;
+                while (state.Result == GameResult.InProgress)
+                {
+                    if (state.ToMove != last) turns[i]++;
+                    last = state.ToMove;
+                    var watch = System.Diagnostics.Stopwatch.StartNew();
+                    var move = last == side ? Choose(state, usual) : bot.Choose(state);
+                    if (last != side) slowest[i] = Math.Max(slowest[i], watch.Elapsed.TotalSeconds);
+                    else if (state.IsOld(move.Timeline, move.Board)) jumped = turns[i];
+                    state = state.TryApply(move).State;
+                }
+                if (state.WinningLine == null) Interlocked.Increment(ref drawn);
+                else if (state.WinningLine.Side == side)
+                {
+                    Interlocked.Increment(ref lost);
+                    if (jumped >= turns[i] - 2) Interlocked.Increment(ref late);
+                }
+            });
+            return FormattableString.Invariant($"{level} against an attacker | {games} games | lost {100.0 * lost / games:F0}%, drawn {100.0 * drawn / games:F0}% | ")
+                + FormattableString.Invariant($"the attacker went back in time at the end of {100.0 * late / Math.Max(1, lost):F0}% of its wins | ")
+                + FormattableString.Invariant($"turns: median {turns.OrderBy(t => t).ElementAt(games / 2)} | slowest move {slowest.Max():F1} s");
         }
     }
 

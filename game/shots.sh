@@ -47,8 +47,8 @@ shot lesson-back - -lesson -steps 2 &
 shot lesson-end - -lesson &
 shot waiting-threats before-jump -preview "0 0 1 1" &
 shot computer-jumped - -computer O -level Normal -steps 7 &
-shot five-timelines five-timelines -near-wins &
-shot five-timelines-small five-timelines -near-wins -size 900x640 &
+shot two-places two-places -near-wins &
+shot two-places-small two-places -near-wins -size 900x640 &
 shot full-game - -follow "$games/two-timelines.txt" -until 5 &
 shot two-timelines two-timelines -moves 8 -frame "0 2 1 4" &
 wait
@@ -82,7 +82,7 @@ wait
 shot boss - -boss &
 shot shop-full - -full &
 shot rule-items - -rule-items &
-shot back-once - -back-once &
+shot time-machine - -time-machine &
 shot last-boss - -against 8 -vietnamese -size 900x640 &
 shot advice - -help -stop advice &
 shot items cards -items &

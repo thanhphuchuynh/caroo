@@ -729,9 +729,9 @@ namespace Caro5D.Game
             if (hinted.Count > 0) LookAt(hinted.Select(h => (h.Timeline, h.Board)).Distinct().ToList(), 0, true);
         }
 
-        /// <summary>The level to try next: after three wins in a row that counted, when there is a harder one.</summary>
+        /// <summary>The level to try next: after a win that counted, when there is a harder one.</summary>
         public Level? NextLevel => lesson == null && Puzzle == null && !IsRunGame && Session.Counts && Session.State.WinningLine is Line win && win.Side != Session.Computer
-            && TallyOf(Level).Streak >= 3 && Level != Level.Hard ? Level + 1 : (Level?)null;
+            && TallyOf(Level).Streak >= 1 && Level != Level.Hard ? Level + 1 : (Level?)null;
 
         /// <summary>The same game once more. After the lesson: the first game, against the easy computer.</summary>
         public void PlayAgain()
@@ -1236,10 +1236,13 @@ namespace Caro5D.Game
         void LookAtStep(Step step, float rightInset)
         {
             var made = (step.Stone.Timeline, step.Stone.Board);
-            if (Rig.CellWidth >= SmallestCell && IsVisible(made, rightInset) && IsVisible((step.Move.Timeline, step.Move.Board), rightInset)) return;
+            // The board that it comes from, unless that has just drifted away.
+            var from = Session.Shown.Timelines.Any(t => t.Id == step.Move.Timeline) ? new[] { (step.Move.Timeline, step.Move.Board) } : new (int, int)[0];
+            var at = Session.Shown.Timelines.ToList().FindIndex(t => t.Id == made.Timeline);
+            if (Rig.CellWidth >= SmallestCell && IsVisible(made, rightInset) && from.All(b => IsVisible(b, rightInset))) return;
             var around = Session.Shown.Timelines
-                .Where(t => Math.Abs(t.Id - made.Timeline) <= 1 && t.BoardAt(made.Board) != null).Select(t => (t.Id, made.Board))
-                .Prepend((step.Move.Timeline, step.Move.Board)).ToList();
+                .Where((t, i) => Math.Abs(i - at) <= 1 && t.BoardAt(made.Board) != null).Select(t => (t.Id, made.Board))
+                .Concat(from).ToList();
             Rig.Frame(Corners(AsManyAsFit(around, made, rightInset)), rightInset, Mathf.Max(Rig.CellWidth, 1.25f * SmallestCell));
         }
 

@@ -7,8 +7,8 @@ namespace Caro5D.Play
 {
     /// <summary>
     /// Easy wins, blocks and builds rows, and goes back in time when that threatens something, but it plays each stone on its
-    /// own, does not look ahead and plays no cards. Hard thinks like Normal and then plays the most promising stones to the end of the game many times, to
-    /// see which of them wins. It also gets away into the past when every ordinary turn loses.
+    /// own, does not look ahead and plays no cards. Normal thinks of the best answer, and Hard of two answers. Hard also gets away
+    /// into the past when every ordinary turn loses.
     /// </summary>
     public enum Level { Easy, Normal, Hard }
 
@@ -28,26 +28,22 @@ namespace Caro5D.Play
         /// </summary>
         const int JumpFrom = 7, EasyJumpFrom = 14;
 
-        /// <summary>How many of the best moves are checked against a strike of the opponent.</summary>
-        const int StrikeOptions = 4;
-
         /// <summary>How many of the best jumps the hard level tries to get away with.</summary>
         const int EscapeOptions = 12;
 
-        /// <summary>
-        /// The hard level plays this many stones to the end, and up to this many jumps with them, each so many times. A game
-        /// that takes longer than this many stones more counts as half won.
-        /// </summary>
-        const int TrialOptions = 8, TrialJumps = 2, Trials = 20, TrialStones = 40;
+        /// <summary>How many turns the levels think ahead, with their own.</summary>
+        const int NormalTurns = 2, HardTurns = 4;
 
-        /// <summary>From these stones on there is something to try.</summary>
-        const int TrialsFrom = 2;
+        /// <summary>So many of the best stones are thought about, and so many ways into the past.</summary>
+        const int ThoughtAbout = 12, JumpsThoughtAbout = 2;
 
         /// <summary>
-        /// How many of the trials a stone has to win more than one with a better score, and a jump or a card more than a plain
-        /// stone. Without it the trials, which have chance in them, would spend what does not come back for nothing.
+        /// How many moves the opponent's way out of a forced win may take to find: back in time, or a win of its own on the way.
         /// </summary>
-        const double OrderMargin = 0.2, JumpMargin = 2, CardTrialMargin = 1;
+        const long WayOutBudget = 100_000;
+
+        /// <summary>How many moves the search for any whole turn that holds may try, when none of the best stones does.</summary>
+        const long HoldBudget = 300_000;
 
         /// <summary>How much of the chance in a score the hard level keeps.</summary>
         const double HardNoise = 0.3;
@@ -68,14 +64,7 @@ namespace Caro5D.Play
         readonly Random random;
         readonly Level level;
 
-        /// <summary>For the trials of the hard level, which need a quick player: one that never goes back in time.</summary>
-        readonly bool stays;
-
-        public Bot(int seed, Level level = Level.Normal) : this(seed, level, stays: false)
-        {
-        }
-
-        Bot(int seed, Level level, bool stays) => (random, this.level, this.stays) = (new Random(seed), level, stays);
+        public Bot(int seed, Level level = Level.Normal) => (random, this.level) = (new Random(seed), level);
 
         public Move Choose(GameState state)
         {
@@ -89,9 +78,8 @@ namespace Caro5D.Play
             foreach (var timeline in state.Timelines)
                 if (state.PlayableTimelines.Contains(timeline.Id)) AddAll(plain, timeline, timeline.Latest);
             plain = BestFirst(plain);
-            if (stays) return plain[0].Move;
 
-            if (level != Level.Easy && played >= 4 && Strike(state, plain) is Move strike) return strike;
+            if (level != Level.Easy && played >= 4 && Strike(state, plain) is Move strike && HasNoWayOut(strike)) return strike;
 
             // One can go back once in a game. It is worth it for a line on the new timeline that the next stone would
             // finish, so that the opponent has to answer there, and for nothing else: a jump without one looks like a whim,
@@ -124,14 +112,11 @@ namespace Caro5D.Play
                 options = BestFirst(options);
             }
 
-            if (level == Level.Hard && played >= TrialsFrom && Tried() is Move winner) return winner;
+            if (ThoughtOut() is Move best) return best;
 
-            var looked = 0;
-            foreach (var option in options)
-            {
-                if (option.Next.ToMove != side && looked++ == StrikeOptions) break;
-                if (IsSafe(option)) return option.Move;
-            }
+            // None of the best stones holds, but another turn may.
+            var holds = Review.Better(state, opponent, HoldBudget);
+            if (holds.Count > 0) return holds[0];
 
             // Every ordinary turn loses. In the past the opponent has to win all over again, and the lost boards wait.
             if (level == Level.Hard)
@@ -143,32 +128,25 @@ namespace Caro5D.Play
             }
             return options[0].Move;
 
-            // The stone that wins the most games when both sides go on like the easy level. That level wins, blocks and builds
-            // rows, and it is quick, so this says more about a position than any look at its lines. Null when nothing is safe.
-            Move? Tried()
+            // The stone after which the most is left when the opponent answers as well as it can. Null when nothing is safe.
+            Move? ThoughtOut()
             {
-                var candidates = options.Take(3 * TrialOptions).Where(IsSafe).Take(TrialOptions).ToList();
+                var candidates = options.Take(3 * ThoughtAbout).Where(IsSafe).Take(ThoughtAbout).ToList();
+                // Normal goes back only to threaten something. Hard also does when that is what leaves the most.
                 var past = new List<Option>();
-                foreach (var (timeline, board) in Threats.Past(state, side)) AddAll(past, timeline, board);
-                candidates.AddRange(BestFirst(past).Take(EscapeOptions).Where(jump => jump.Next.ToMove == opponent && IsSafe(jump)).Take(TrialJumps));
-
-                Move? best = null;
-                var most = double.NegativeInfinity;
-                for (var c = 0; c < candidates.Count; c++)
-                {
-                    var move = candidates[c].Move;
-                    var won = -OrderMargin * c - (state.IsOld(move.Timeline, move.Board) ? JumpMargin : 0) - (move.Card != Card.None ? CardTrialMargin : 0);
-                    for (var trial = 0; trial < Trials; trial++) won += Trial(candidates[c].Next);
-                    if (won > most) (best, most) = (move, won);
-                }
-                return best;
+                if (level == Level.Hard)
+                    foreach (var (timeline, board) in Threats.Past(state, side)) AddAll(past, timeline, board);
+                candidates.AddRange(BestFirst(past).Take(EscapeOptions).Where(jump => jump.Next.ToMove == opponent && IsSafe(jump)).Take(JumpsThoughtAbout));
+                if (candidates.Count == 0) return null;
+                return candidates[Lookahead.Best(candidates.Select(c => c.Next).ToList(), side, level == Level.Hard ? HardTurns : NormalTurns)].Move;
             }
 
-            double Trial(GameState at)
+            // The search for a strike lets the opponent stop rows and do nothing else. But it can also go back in time, and a win
+            // that it gets out of that way is none.
+            bool HasNoWayOut(Move move)
             {
-                var both = new Bot(random.Next(), Level.Easy, stays: true);
-                for (var stone = 0; stone < TrialStones && at.Result == GameResult.InProgress; stone++) at = at.TryApply(both.Choose(at)).State;
-                return at.WinningLine == null ? 0.5 : at.WinningLine.Side == side ? 1 : 0;
+                var next = state.TryApply(move).State;
+                return next.ToMove != opponent || (Threats.WinningMove(next) == null && new StrikeSearch(WayOutBudget).Attack(next, StrikeTurns) != Verdict.Win);
             }
 
             bool IsSafe(Option option)
@@ -307,7 +285,7 @@ namespace Caro5D.Play
             return score + (level == Level.Hard ? HardNoise : 1) * (Math.Abs(score) * 0.15 * (random.NextDouble() - 0.5) + 20 * random.NextDouble());
         }
 
-        static double Worth(GameState state, Side side)
+        internal static double Worth(GameState state, Side side)
         {
             var worth = 0.0;
             var timelines = state.Timelines;

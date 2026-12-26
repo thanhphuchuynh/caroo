@@ -52,7 +52,7 @@ They are worked out when a turn of the player ends, from the game before and aft
 | Stopped a row of the computer that it could have finished next turn | +5 | 3 per turn, 6 per game |
 | Made a row that can be finished next turn (what the app marks as a near win) | +10 | 2 per turn, 6 per game; each row once per game |
 | Made a double threat: ordinary stones cannot stop every row | +50 | once per turn |
-| Went back in time | +30 | once per game, by the rule of the game |
+| Went back in time | +30 | 2 per game |
 | Played a card | +20 | per card |
 | Won with a row on one board | +100 | |
 | Won with a row across two boards | +250 | |
@@ -104,7 +104,7 @@ SHOP · before opponent 4 (BOSS: you move second)          coins 240
 
  ┌ Stamp ──────────┐  ┌ Highlighter ────┐  ┌ Hourglass ──────┐
  │ You start with  │  │ Rows across two │  │ Go back in time │
- │ one more stone  │  │ boards pay x2   │  │ twice in a game │
+ │ one more stone  │  │ boards pay x2   │  │ to any board    │
  │        300 coins│  │        200 coins│  │        400 coins│
  └─────────────────┘  └─────────────────┘  └─────────────────┘
 
@@ -137,7 +137,7 @@ Sixteen to begin with, in the language of the desk: things from a pencil case. E
 | Sticker | the first item of every shop costs half | points |
 | Eraser | once per game, take back your last turn after the computer has answered, also when that answer won the game | help |
 | Magnifier | once per game, a hint: a stone that wins by force, or else one that holds | help |
-| Hourglass | go back in time twice in a game | rule |
+| Hourglass | go back to any board, also before the last jump | rule |
 | Big sheet | games start on boards of 9 by 9, for both sides | rule |
 | Second notebook | games start with two timelines, for both sides | rule |
 
@@ -214,7 +214,7 @@ With so few runs a share of 20% can be off by 4 to 5 points. The items that only
 - **Everything that decides is in `Caro5D.Play`**, pure C# with NUnit tests: the points of a game (worked out from the game itself, so taking back needs no special case), the run (opponents, coins, items, shop, what is unlocked, its saved text), and the advice for the Magnifier. Unity draws, plays sounds and stores text.
 - **Rules, small and exact** (`Caro5D.Rules`):
   - A player may hold up to 3 Expand and 3 Rotate cards (now 1 each).
-  - A player may go back in time twice.
+  - A player may go back to any board, also before the last jump.
   - Stones may lie on the board before the first move.
   - A game may start with boards of 9 by 9, and with 3 timelines.
   - A board cannot grow beyond 11 by 11. With more Expand cards and larger boards this can now be tried, so it becomes a move that is not allowed, with its own text.

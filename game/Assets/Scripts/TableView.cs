@@ -111,7 +111,7 @@ namespace Caro5D.Game
         readonly List<Pin> pins = new List<Pin>();
 
         /// <summary>A board that is not the latest one any more always looks the same, so it is drawn only once in a game. Only those on the table are kept.</summary>
-        Dictionary<Board, (Sketch.Part Board, Sketch.Part Shadow)> oldBoards = new Dictionary<Board, (Sketch.Part, Sketch.Part)>();
+        Dictionary<(Board Board, bool IsInReach), (Sketch.Part Board, Sketch.Part Shadow)> oldBoards = new Dictionary<(Board, bool), (Sketch.Part, Sketch.Part)>();
 
         /// <summary>How many of them are kept.</summary>
         public int KeptBoards => oldBoards.Count;
@@ -243,7 +243,7 @@ namespace Caro5D.Game
             DrawDesk();
             DrawRibbons();
 
-            var kept = new Dictionary<Board, (Sketch.Part, Sketch.Part)>();
+            var kept = new Dictionary<(Board, bool), (Sketch.Part, Sketch.Part)>();
             var (sketch, dark) = (new Sketch(), new Sketch());
             var played = Table.Arrows.ToDictionary(a => (a.Stone.Timeline, a.Stone.Board), a => a.Stone.Cell);
             foreach (var timeline in shown.Timelines)
@@ -256,14 +256,15 @@ namespace Caro5D.Game
                     var centre = Centre(timeline.Id, board.Number);
                     AddPin(centre, new Vector2(0, -Half(board) - TextGap), board.Number.ToString(), "number", NumbersFrom);
                     if (IsNewest(timeline, board)) continue;
-                    if (board == timeline.Latest || !oldBoards.TryGetValue(board, out var parts))
+                    var key = (board, IsInReach(board));
+                    if (board == timeline.Latest || !oldBoards.TryGetValue(key, out var parts))
                     {
                         var (one, itsShadow) = (new Sketch().OnBoard(Vector2.zero), new Sketch().OnBoard(Vector2.zero));
                         DrawBoard(one, Half(board), timeline, board, played.TryGetValue((timeline.Id, board.Number), out var cell) ? cell : (Cell?)null, 1);
                         DrawPaper(itsShadow, Half(board), Table.AxesOf(timeline.Id, board.Number), 0, .12f, Palette.Shadow);
                         parts = (one.ToPart(), itsShadow.ToPart());
                     }
-                    if (board != timeline.Latest) kept[board] = parts;
+                    if (board != timeline.Latest) kept[key] = parts;
                     sketch.Add(parts.Board, centre);
                     dark.Add(parts.Shadow, centre);
                 }
@@ -274,7 +275,7 @@ namespace Caro5D.Game
 
             foreach (var arrow in Table.Arrows.Where(a => a.Turn != Card.None)) AddTurn(arrow);
             returnNames.Clear();
-            foreach (var jump in Table.Arrows.Where(a => a.Jumper != null))
+            foreach (var jump in Table.Arrows.Where(a => a.Jumper != null && !a.IsFromAfar))
                 returnNames.Add((jump, AddPin(Vector2.zero, Vector2.zero, Texts.WentBack, "returned", 80, Palette.Light(jump.Jumper!.Value))));
             DrawReturns();
             if (shown.ToMove is Side mover)
@@ -510,6 +511,9 @@ namespace Caro5D.Game
 
         bool IsDue(Timeline timeline) => shown.ToMove != null && shown.PlayableTimelines.Contains(timeline.Id);
 
+        /// <summary>False for a board that came before the last jump of the side whose turn it was. Its time machine does not go back that far.</summary>
+        bool IsInReach(Board board) => shown.Reaches(GameState.MoverOf(board.Number), board);
+
         /// <param name="stoneDrawn">How much of the played stone is drawn, from 0 to 1.</param>
         void DrawBoard(Sketch sketch, float half, Timeline timeline, Board board, Cell? played, float stoneDrawn)
         {
@@ -519,10 +523,10 @@ namespace Caro5D.Game
             // The boards that wait for others are the darkest: a click there does nothing. Old ones can be jumped to.
             var paper = isBright ? Palette.Paper : isLatest && shown.ToMove != null ? Palette.OldPaper.Over(Palette.Desk, .7f) : Palette.OldPaper;
 
-            // A thin edge in the colour of the side whose turn it was, or is.
+            // A thin edge in the colour of the side whose turn it was, or is. An old board that nobody can go back to has none.
             var axes = Table.AxesOf(timeline.Id, board.Number);
             sketch.Sheet = Sheet.Edge;
-            DrawPaper(sketch, half, axes, .1f, .2f, Palette.Of(GameState.MoverOf(board.Number)).Over(paper, .6f));
+            DrawPaper(sketch, half, axes, .1f, .2f, isLatest || IsInReach(board) ? Palette.Of(GameState.MoverOf(board.Number)).Over(paper, .6f) : Palette.Grey.Over(paper, .35f));
             sketch.Sheet = Sheet.Paper;
             DrawPaper(sketch, half, axes, 0, .12f, paper);
             DrawHoles(sketch, half, axes, paper);

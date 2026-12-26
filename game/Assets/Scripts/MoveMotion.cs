@@ -44,7 +44,7 @@ namespace Caro5D.Game
             JumpedTo = arrow.Jumper != null ? Stone.Timeline : (int?)null;
             turn = arrow.Turn;
             newHalf = board.Radius + .5f;
-            oldHalf = after.Timelines.Single(t => t.Id == arrow.FromTimeline).BoardAt(arrow.FromBoard)!.Radius + .5f;
+            oldHalf = arrow.FromHalf;
             travel = JumpedTo != null ? Jump : Slide;
             card = turn != Card.None ? Turn : newHalf > oldHalf ? Grow : 0;
         }

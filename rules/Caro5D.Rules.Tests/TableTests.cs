@@ -11,7 +11,7 @@ namespace Caro5D.Rules.Tests
     {
         static readonly GameState Trick = TestGame.Play(TestGame.Trick.TrimEnd(',', ' ').Split(','));
 
-        /// <summary>The end and the middle of 40 random games, one with two expanded boards, and one with many jumps from one board.</summary>
+        /// <summary>The end and the middle of 40 random games, one with two expanded boards, and one where both sides go back all the time.</summary>
         static readonly Lazy<GameState[]> Games = new Lazy<GameState[]>(() => ParallelEnumerable.Range(0, 40).SelectMany(seed =>
         {
             var random = new Random(seed);
@@ -24,13 +24,13 @@ namespace Caro5D.Rules.Tests
             return new[] { states[states.Count / 2], states[states.Count - 1] };
         }).Append(TestGame.Play("0 0 0 0 expand", "0 1 4 4 expand", "0 2 5 5", "0 3 1 1")).Append(Fan()).ToArray());
 
-        /// <summary>Both sides go back to the first two boards as often as they can.</summary>
+        /// <summary>Both sides go back whenever they can. Most of what they make drifts away again.</summary>
         static GameState Fan()
         {
             var state = TestGame.Play("0 0 0 0", "0 1 1 1");
             while (state.JumpsLeft(Side.X) > 0 || state.JumpsLeft(Side.O) > 0)
-                state = state.TryApply(state.LegalMoves().FirstOrDefault(m => m.Timeline == 0 && m.Board < 2) ?? state.LegalMoves().First()).State;
-            Assert.That(state.Timelines, Has.Count.EqualTo(13));
+                state = state.TryApply(state.LegalMoves().FirstOrDefault(m => state.IsOld(m.Timeline, m.Board)) ?? state.LegalMoves().First()).State;
+            Assert.That((state.Timelines.Count, state.DriftedAway), Is.EqualTo((3, 10)));
             return state;
         }
 
@@ -103,7 +103,7 @@ namespace Caro5D.Rules.Tests
             var jump = new Table(Trick).Arrows.Single(a => a.Jumper != null);
             Assert.That((jump.FromBoard, jump.LatestThen), Is.EqualTo((2, 4)));
 
-            var jumps = 0;
+            var (jumps, fromAfar) = (0, 0);
             foreach (var state in Games.Value)
             {
                 var spent = new Dictionary<Side, int> { [Side.X] = 0, [Side.O] = 0 };
@@ -114,14 +114,15 @@ namespace Caro5D.Rules.Tests
                         spent[side]++;
                         jumps++;
                         Assert.That(arrow.LatestThen, Is.GreaterThan(arrow.FromBoard));
-                        Assert.That(TestGame.Timeline(state, arrow.FromTimeline).BoardAt(arrow.LatestThen), Is.Not.Null);
+                        if (!arrow.IsFromAfar) Assert.That(TestGame.Timeline(state, arrow.FromTimeline).BoardAt(arrow.LatestThen), Is.Not.Null);
+                        if (arrow.IsFromAfar) fromAfar++;
                     }
                     else Assert.That(arrow.LatestThen, Is.EqualTo(arrow.FromBoard));
                 }
-                Assert.That(spent[Side.X], Is.EqualTo(state.Setup.X.Jumps - state.JumpsLeft(Side.X)));
-                Assert.That(spent[Side.O], Is.EqualTo(state.Setup.O.Jumps - state.JumpsLeft(Side.O)));
+                foreach (var side in new[] { Side.X, Side.O })
+                    Assert.That(spent[side], Is.EqualTo(state.HasJumped(side) ? 1 : 0), "only the newest timeline of a side is there");
             }
-            Assert.That(jumps, Is.GreaterThan(100));
+            Assert.That((jumps > 100, fromAfar > 10), Is.EqualTo((true, true)), $"{jumps} jumps, {fromAfar} from afar");
         }
 
         [Test]
@@ -163,7 +164,7 @@ namespace Caro5D.Rules.Tests
             {
                 var table = new Table(state);
                 Assert.That(table.AxesOf(0, 0), Is.EqualTo(new Axes(new Cell(1, 0), new Cell(0, 1))));
-                foreach (var arrow in table.Arrows)
+                foreach (var arrow in table.Arrows.Where(a => !a.IsFromAfar))
                 {
                     var (from, to) = (table.AxesOf(arrow.FromTimeline, arrow.FromBoard), table.AxesOf(arrow.Stone.Timeline, arrow.Stone.Board));
                     var after = TestGame.Timeline(state, arrow.Stone.Timeline).BoardAt(arrow.Stone.Board)!;
@@ -191,7 +192,8 @@ namespace Caro5D.Rules.Tests
                 var boards = Boards(state).ToDictionary(b => (b.Timeline, b.Board.Number), b => (At: table.Centre(b.Timeline, b.Board.Number), Half: Half(b.Board)));
                 foreach (var arrow in table.Arrows)
                 {
-                    Assert.That(Gap(arrow.Points.First(), boards[(arrow.FromTimeline, arrow.FromBoard)]), Is.InRange(0f, .5f), "starts at its board");
+                    if (arrow.IsFromAfar) Assert.That(state.Timelines.All(t => t.Id != arrow.FromTimeline), "the board that it came from has drifted away");
+                    else Assert.That(Gap(arrow.Points.First(), boards[(arrow.FromTimeline, arrow.FromBoard)]), Is.InRange(0f, .5f), "starts at its board");
                     Assert.That(Gap(arrow.Points.Last(), boards[(arrow.ToTimeline, arrow.FromBoard + 1)]), Is.InRange(0f, .5f), "ends at its board");
                     foreach (var (from, to) in Segments(arrow))
                     {

@@ -45,7 +45,8 @@ Game caro có du hành thời gian và nhiều timeline, lấy cảm hứng từ
 - Một bàn 7x7 trống. Bàn thứ hai chỉ có khi có người nhảy về quá khứ. **[Bạn chọn, tối 2026-12-25]** Lý do: chính bạn hỏi "tại sao lại có luật đánh 2 bàn cùng lúc". Áp dụng cho mọi ván: đấu với máy, hai người, ván đầu, vượt ải.
 - Trước đó, từ 2026-12-24, ván mở bằng hai timeline (số liệu ở mục 3.10). Nút "Start with two timelines" ở màn bắt đầu vẫn còn, và tắt sẵn. Món "Third notebook" của lượt vượt ải vẫn mở ván bằng ba timeline.
 - Đo bằng máy với một bàn, đủ thẻ: Normal đấu Normal 120 ván, không ván nào hoà, mỗi bên nhảy khoảng 1,5 lần một ván, 28% số ván thắng có nước nhảy trong hai lượt cuối, ván dài 21 lượt ở giữa bảng xếp (hai timeline: 13). Easy đấu Easy hoà 16%, vì mức Dễ không bao giờ nhảy.
-- **Mỗi người chỉ được về quá khứ một lần mỗi ván**, nên một lượt không bao giờ quá 3 bàn. **[Bạn giao tôi chọn, ngày 2026-12-26]** Lý do: bạn chơi thử và thấy có n timeline thì phải đánh n lần là không hay. Đo bằng máy Normal và Hard, bốn cách:
+- **Cỗ máy thời gian (từ 27/12/2026). [Bạn chọn]** Về quá khứ bao nhiêu lần cũng được, nhưng chỉ về được bàn có sau lần nhảy trước của mình. Mỗi bên chỉ giữ một timeline của riêng mình: mở cái mới thì cái trước trôi đi. Một lượt vẫn không bao giờ quá 3 bàn. Lý do, lý thuyết và số đo ở `2026-12-27-co-may-thoi-gian-design.md`. Luật này thay cho luật ngay dưới.
+- **Trước đó, mỗi người chỉ được về quá khứ một lần mỗi ván**, nên một lượt không bao giờ quá 3 bàn. **[Bạn giao tôi chọn, ngày 2026-12-26]** Lý do: bạn chơi thử và thấy có n timeline thì phải đánh n lần là không hay. Đo bằng máy Normal và Hard, bốn cách:
 
   | Cách | Bàn trong một lượt, nhiều nhất | Vì sao chọn hoặc bỏ |
   |---|---|---|
@@ -77,11 +78,11 @@ Khi tới lượt, thay vì đánh quân, người chơi chọn một bàn cũ:
 
 - Bàn đó phải là lúc mình tới lượt, ở bất kỳ timeline nào.
 - Phải đánh vào ô chưa từng được đánh từ bàn đó. Nếu không, timeline mới sẽ trùng timeline đã có.
-- Mỗi người một lần mỗi ván, lùi xa bao nhiêu cũng được.
-- Quân vừa đánh tạo timeline mới. Timeline cũ giữ nguyên.
+- Lần đầu lùi xa bao nhiêu cũng được. Từ lần sau, chỉ về được bàn có sau lần nhảy trước của chính mình.
+- Quân vừa đánh tạo timeline mới. Timeline cũ giữ nguyên. Nếu bên đó đã có một timeline của riêng mình thì timeline ấy trôi đi: không ai đánh ở đó nữa, và quân trên đó không tính vào đâu nữa.
 - Timeline của X xếp lên trên cùng, timeline của O xếp xuống dưới cùng. **[Đề xuất]** Vị trí này quyết định timeline nào kề nhau.
   - Timeline mới luôn nằm ở mép ngoài, không chen vào giữa. Hai timeline đã kề nhau thì kề nhau tới hết ván.
-  - Timeline mới có thể không kề timeline mẹ. Thứ tự nhảy vì vậy là một phần của chiến thuật.
+  - Vì mỗi bên chỉ có một timeline của riêng mình, timeline mới nhất của mỗi bên luôn kề timeline gốc.
 - Sau khi nhảy, áp dụng lại mục 3.3. Thường là đối thủ đi tiếp ở timeline mới. Nếu bàn được nhảy về vẫn đi trước bàn đang phải đánh, người vừa nhảy còn phải đánh tiếp bàn đang chờ.
 
 Ví dụ X đang ở bàn 10, nhảy về bàn 4:

@@ -80,7 +80,7 @@ namespace Caro5D.Rules.Tests
         /// did not make the hard level stronger, playing promising stones to the end did. Hard wins three of four games against
         /// Normal: with stones on the board from the start some games are half decided before the first move.
         /// </summary>
-        [TestCase(Level.Normal, Level.Easy, 28)]
+        [TestCase(Level.Normal, Level.Easy, 30)]
         [TestCase(Level.Hard, Level.Normal, 24)]
         public void EveryLevel_IsHarderThanTheOneBefore(Level level, Level before, int wins)
         {

@@ -11,15 +11,17 @@ namespace Caro5D.Rules.Tests
     public class ReviewTests
     {
         /// <summary>
-        /// Easy plays X and loses: the full game against Normal, and the first game against Easy, where every turn has two
+        /// Easy plays X and loses: on one board against Normal, and the first game against Easy, where every turn has two
         /// boards to play. The games that O wins, with what the review says about them.
         /// </summary>
+        static readonly GameSetup OneBoard = new GameSetup(new PlayerSetup(1, 1, 1), new PlayerSetup(1, 1, 1));
+
         static readonly System.Lazy<List<(GameState End, Slip Slip)>> Lost = new System.Lazy<List<(GameState, Slip)>>(() =>
         {
             var games = new (GameState End, Slip? Slip)[24];
             Parallel.For(0, games.Length, game =>
             {
-                var (seed, setup, computer) = game < 12 ? (game, TestGame.TwoTimelinesOneJump, Level.Normal) : (game - 12, TestGame.TwoTimelinesNoCards, Level.Easy);
+                var (seed, setup, computer) = game < 12 ? (game, OneBoard, Level.Normal) : (game - 12, TestGame.TwoTimelinesNoCards, Level.Easy);
                 var (x, o) = (new Bot(seed, Level.Easy), new Bot(seed + 50, computer));
                 var state = GameState.Start(setup);
                 while (state.Result == GameResult.InProgress) state = state.TryApply((state.ToMove == Side.X ? x : o).Choose(state)).State;

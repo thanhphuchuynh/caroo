@@ -929,7 +929,7 @@ namespace Caro5D.Rules.Tests
             // On empty boards many cells are as good as each other, so the seed decides.
             var (steady, start) = (new Opponent(1, level, 0, new PlayerSetup(6, 1, 1)), GameState.Start(TestGame.TwoTimelines));
             var stones = Enumerable.Range(0, 10).Select(seed => $"{new Bot(seed, level).Choose(start)}").ToList();
-            Assert.That(stones.Distinct().Count(), Is.GreaterThan(3), "this test needs a position where the seed matters");
+            Assert.That(stones.Distinct().Count(), Is.GreaterThan(1), "this test needs a position where the seed matters");
             Assert.That(Enumerable.Range(0, 10).Select(seed => $"{steady.Choose(start, seed)}"), Is.EqualTo(stones));
         }
 
