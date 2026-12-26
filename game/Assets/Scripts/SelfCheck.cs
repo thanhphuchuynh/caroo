@@ -802,6 +802,8 @@ namespace Caro5D.Game
                 yield return Stone(0, first.Item1, first.Item2);
                 // A turn is paid when it is over, not stone by stone.
                 if (Fresh(before).Count != 0 || Coins(count) != 0) Debug.LogError("half a turn was paid");
+                // Nobody clicks as fast as a check: all at once, a tick would be one sound too many.
+                yield return new WaitForSecondsRealtime(.2f);
                 yield return Stone(1, second.Item1, second.Item2);
                 var fresh = Fresh(before);
                 paidInAll += fresh.Count;
@@ -818,7 +820,6 @@ namespace Caro5D.Game
             var half = Scoring.Total(Scoring.Of(app.Session.State, Side.X));
             if (app.Session.State == whole || app.Points != half || Label() != Texts.ScoreOf(half) || (half < worth && Pops().Count != 0))
                 Debug.LogError($"after taking a stone back the label says \"{Label()}\", with {Pops().Count} pops; the game is worth {half}");
-            // Nobody clicks as fast as a check: all at once, the tick would be one sound too many.
             yield return new WaitForSecondsRealtime(.2f);
             var (again, againCount) = (app.Session.State, heard.Count);
             yield return Stone(1, 3, 0);
