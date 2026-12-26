@@ -126,7 +126,7 @@ The seat number is 128 random bits and goes with every later request. Sending th
 ### Safety
 
 - The server listens on this machine only. The outside reaches it over HTTPS, through what stands in front of it.
-- Limits: 4 KB for a request, 500 lines for a room, 10,000 rooms, 10 new rooms and 30 wrong codes a minute from one address.
+- Limits: 4 KB for a request, 400 bytes for a line, 1,000 lines for a room before a new game is refused, 10,000 rooms, 10 new rooms and 30 wrong codes a minute from one address.
 - No names, no accounts, no addresses in files. A room holds moves and two seat numbers, and is deleted after seven days.
 - Everything an app reads from the server is checked like a file somebody else wrote.
 

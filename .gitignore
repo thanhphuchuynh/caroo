@@ -9,3 +9,5 @@ game/.utmp/
 game/build/
 game/*.csproj
 game/*.sln*
+server/rooms/
+server/out/
