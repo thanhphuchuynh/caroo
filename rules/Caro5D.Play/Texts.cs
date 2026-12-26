@@ -33,7 +33,6 @@ namespace Caro5D.Play
             MoveError.CellOccupied => Say("This cell is taken.", "Ô này đã có quân."),
             MoveError.CellAlreadyPlayed => Say("This cell was already played from this board. Choose another one.", "Từ bàn này đã đánh ô này rồi. Chọn ô khác."),
             MoveError.NoJumpLeft => OnlySoOften(GameState.MoverOf(move.Board) == Side.X ? state.Setup.X.Jumps : state.Setup.O.Jumps),
-            MoveError.NotEnoughEnergy => NotEnough(state.JumpCost(move.Timeline, move.Board), state.Energy(GameState.MoverOf(move.Board))),
             MoveError.NoCardLeft => Say("No card left.", "Hết thẻ này."),
             MoveError.BoardAtMax => Say("The board cannot grow any more.", "Bàn không to thêm được nữa."),
             MoveError.RotationMakesLine => Say("It would make 5 in a row.", "Xoay xong có ngay hàng 5."),
@@ -50,8 +49,6 @@ namespace Caro5D.Play
             return Say($"This board was {owner}'s turn. {side} can only go back to boards with a {(side == Side.X ? "red" : "blue")} edge.",
                 $"Bàn này là lượt của {owner}. {side} chỉ về lại được bàn có viền {(side == Side.X ? "đỏ" : "xanh")}.");
         }
-
-        static string NotEnough(int? cost, int energy) => Say($"Costs {cost} energy, you have {energy}.", $"Cần {cost} năng lượng, còn {energy}.");
 
         public static string Of(NotALine line)
         {
@@ -101,16 +98,15 @@ namespace Caro5D.Play
             var (timeline, neighbour) = (Timeline(step.Stone.Timeline), Timeline(step.Stone.Timeline + (step.Side == Side.X ? -1 : 1)));
             var board = Say($"New board: timeline {timeline}, board {step.Stone.Board}", $"Bàn mới: timeline {timeline}, bàn {step.Stone.Board}");
             if (step.IsJump) board += Say($", next to timeline {neighbour}", $", kề timeline {neighbour}");
-            var energy = Say($"Energy of {step.Side}: {before.Energy(step.Side)}, then {after.Energy(step.Side)}",
-                $"Năng lượng {step.Side}: {before.Energy(step.Side)} còn {after.Energy(step.Side)}");
-            if (after.Result == GameResult.Draw) return new[] { board, energy, Status(after) };
-            var lines = new List<string>
+            var lines = new List<string> { board };
+            if (step.IsJump) lines.Add(JumpsLeft(after.JumpsLeft(step.Side)));
+            if (after.Result == GameResult.Draw)
             {
-                board,
-                energy,
-                Say($"Next to move: {after.ToMove}", $"Đi tiếp: {after.ToMove}"),
-                Say("Near wins", "Hàng sắp thành") + $": X {NearWins.Of(after, Side.X).Count}, O {NearWins.Of(after, Side.O).Count}",
-            };
+                lines.Add(Status(after));
+                return lines;
+            }
+            lines.Add(Say($"Next to move: {after.ToMove}", $"Đi tiếp: {after.ToMove}"));
+            lines.Add(Say("Near wins", "Hàng sắp thành") + $": X {NearWins.Of(after, Side.X).Count}, O {NearWins.Of(after, Side.O).Count}");
             var (x, o) = (NearWins.Waiting(after, Side.X).Count, NearWins.Waiting(after, Side.O).Count);
             if (x + o > 0) lines.Add(Say("On waiting boards", "Ở bàn đang chờ") + $": X {x}, O {o}");
             return lines;
@@ -120,25 +116,19 @@ namespace Caro5D.Play
         public static string JumpsLeft(int left) => left > 0
             ? Say($"Back in time: {left} left", $"Về quá khứ: còn {left} lần") : Say("Back in time: used", "Về quá khứ: đã dùng");
 
-        static string OnlySoOften(int jumps) => jumps == 1 ? Say("You can go back in time once in a game.", "Mỗi ván chỉ được về quá khứ một lần.")
+        static string OnlySoOften(int jumps) => jumps == 0 ? Say("You cannot go back in time here.", "Ở đây không được về quá khứ.")
+            : jumps == 1 ? Say("You can go back in time once in a game.", "Mỗi ván chỉ được về quá khứ một lần.")
             : Say($"You can go back in time {jumps} times in a game.", $"Mỗi ván chỉ được về quá khứ {jumps} lần.");
-
-        /// <summary>What a jump to this board costs, or null when it is not an old board of the side to move.</summary>
-        public static string? Price(GameState state, int timeline, int board)
-        {
-            if (!(state.ToMove is Side side) || GameState.MoverOf(board) != side) return null;
-            if (!(state.JumpCost(timeline, board) is int cost) || cost == 0) return null;
-            if (state.JumpsLeft(side) == 0) return Say("already went back", "đã về quá khứ rồi");
-            var energy = state.Energy(side);
-            return cost <= energy ? Say($"{cost} energy", $"{cost} năng lượng") : Say($"costs {cost}, you have {energy}", $"cần {cost}, còn {energy}");
-        }
 
         /// <summary>What there is to know about a board before clicking on it, or null for a board to play.</summary>
         public static string? Tip(GameState state, int timeline, int board)
         {
-            if (!(state.ToMove is Side side) || state.JumpCost(timeline, board) == null) return null;
+            if (!(state.ToMove is Side side)) return null;
             if (IsWaiting(state, timeline, board)) return Say("waiting for NOW", "đang chờ");
-            return GameState.MoverOf(board) == side ? Price(state, timeline, board) : Say($"only {side.Opponent()} can go back here", $"chỉ {side.Opponent()} về lại được bàn này");
+            if (!state.IsOld(timeline, board)) return null;
+            if (GameState.MoverOf(board) != side) return Say($"only {side.Opponent()} can go back here", $"chỉ {side.Opponent()} về lại được bàn này");
+            return state.JumpsLeft(side) > 0 ? Say("go back in time to here", "về quá khứ tới đây")
+                : (side == Side.X ? state.Setup.X : state.Setup.O).Jumps > 0 ? Say("already went back", "đã về quá khứ rồi") : OnlySoOften(0);
         }
 
         /// <summary>The cards that cannot be played in this preview, one line for each reason.</summary>
@@ -155,7 +145,8 @@ namespace Caro5D.Play
             }
         }
 
-        public static string Spent(int energy) => Say($"back, {energy} energy", $"về lại, tốn {energy}");
+        /// <summary>On the arrow of a jump, back along the old timeline.</summary>
+        public static string WentBack => Say("back in time", "về quá khứ");
 
         /// <summary>How many boards the side to move still has to play, when it is more than one.</summary>
         public static string Todo(GameState state)
@@ -183,14 +174,13 @@ namespace Caro5D.Play
         public static string OfComputer(GameState before, GameState after)
         {
             var (step, said) = (new Step(before, after), new List<string>());
-            var energy = before.Energy(step.Side) - after.Energy(step.Side);
             if (step.IsJump)
             {
                 // Why it went back, when that can be seen: the player learns the trick from it.
                 var why = !Threats.MadeWith(after, step.Side) ? ""
                     : Say($", to threaten on timeline {Timeline(step.Stone.Timeline)}", $", để dọa thắng ở timeline {Timeline(step.Stone.Timeline)}");
-                said.Add(Say($"The computer went back to board {step.Move.Board} of timeline {Timeline(step.Move.Timeline)}, for {energy} energy{why}.",
-                    $"Máy về lại bàn {step.Move.Board} của timeline {Timeline(step.Move.Timeline)}, tốn {energy} năng lượng{why}."));
+                said.Add(Say($"The computer went back to board {step.Move.Board} of timeline {Timeline(step.Move.Timeline)}{why}.",
+                    $"Máy về lại bàn {step.Move.Board} của timeline {Timeline(step.Move.Timeline)}{why}."));
             }
             var card = after.ExpandCards(step.Side) < before.ExpandCards(step.Side) ? Card.Expand : step.Turn;
             if (card != Card.None)
@@ -272,8 +262,8 @@ namespace Caro5D.Play
             0 => Say("You are X, and 5 in a row wins. Put a stone on the marked cell.", "Bạn là X, 5 quân liền một hàng là thắng. Đánh vào ô được đánh dấu."),
             2 => Say("Every stone made a new board, and the old ones are all still there. Now the marked cell again.",
                 "Mỗi quân tạo ra một bàn mới, các bàn cũ vẫn còn đó. Đánh tiếp vào ô được đánh dấu."),
-            4 when isPreview => Say("Only a preview so far: your stone starts a new timeline, +1, for 1 energy. The thin stones are copies from the old one. Confirm it.",
-                "Đây mới là xem trước: quân này mở ra timeline mới, +1, tốn 1 năng lượng. Quân mảnh là bản chép từ timeline cũ. Bấm Xác nhận."),
+            4 when isPreview => Say("Only a preview so far: your stone starts a new timeline, +1. The thin stones are copies from the old one. Confirm it.",
+                "Đây mới là xem trước: quân này mở ra timeline mới, +1. Quân mảnh là bản chép từ timeline cũ. Bấm Xác nhận."),
             4 => Say("Now the trick: go back in time. Click the marked cell on the old board 2.", "Giờ tới chiêu chính: về quá khứ. Bấm vào ô được đánh dấu trên bàn cũ số 2."),
             6 => Say("Two boards are NOW, and you play both. 3 on one timeline and 2 more in the same row on the other make five. Fill both cells.",
                 "Có hai bàn ở cột Hiện tại, bạn đánh cả hai. 3 quân ở timeline này nối 2 quân cùng hàng ở timeline kia là đủ năm. Đánh vào cả hai ô."),
@@ -284,7 +274,6 @@ namespace Caro5D.Play
         };
 
         public static string Title => "Caro 5D";
-        public static string Energy => Say("Energy", "Năng lượng");
         public static string Subtitle => Say("Five in a row, across time and timelines", "Năm quân liền một hàng, xuyên thời gian và vũ trụ");
         public static string Learn => Say("Learn it (1 minute)", "Học chơi (1 phút)");
         public static string LessonHint => Say("Click the marked cell.", "Bấm vào ô được đánh dấu.");
@@ -294,7 +283,7 @@ namespace Caro5D.Play
         public static string TwoTimelines => Say("Start with two timelines", "Mở đầu bằng 2 timeline");
         public static string Play => Say("Play", "Chơi");
         public static string TwoPlayers => Say("Two players", "2 người");
-        public static string AgainstComputer(Side player) => Say($"Computer, I play {player}", $"Đấu máy, tôi cầm {player}");
+        public static string AgainstComputer(Side player) => Say($"You play {player}", $"Bạn cầm {player}");
 
         public static string Puzzles => Say("Puzzles", "Câu đố");
         public static string Puzzle(int number, int turns) => turns == 1
@@ -369,61 +358,38 @@ namespace Caro5D.Play
         public static string NotSaved => Say("This game could not be saved.", "Không lưu được ván này.");
 
         public static string Rules => Say(
-            "You win with 5 stones in a row on one board. Or with 3 side by side on one timeline and the next 2 of the same row on the timeline beside it: " +
+            "Win: 5 stones in a row on one board. Or 3 side by side on one timeline and the next 2 of the same row on the timeline beside it: " +
             "all 5 must be bold, and no enemy stone may be on those 5 cells of either board.\n\n" +
-            "Every move makes a new board on the right. The boards along one line are a timeline. " +
-            "A game begins with one board. Once somebody goes back in time there are more timelines, " +
-            "and when several boards are due you play all of them in that turn. Otherwise everybody would leave the board alone where they are losing.\n\n" +
-            "On your turn, play every board with a frame in your color, in the NOW column. Gray boards are waiting.\n\n" +
-            "Back in time: click an old board of your own turn. Each player can go back once in a game. Each turn back costs 1 energy. " +
-            "The stone starts a new timeline, and the old one stays as it is. Do it to start a row that ends on the other timeline. Threats do not go away, they only wait. " +
-            "Energy does not come back.\n\n" +
-            "Cards: take a card, click a cell, look at the preview, then confirm. At most one card per move.\n\n" +
-            "Expand: the new board gets one more ring of cells. Your opponent can play on the new ring first.\n\n" +
-            "Rotate: after your stone, the new board is rotated or flipped. Rows on that board stay the same, rows to other timelines change. " +
-            "The axes x, y and z at the corner turn with the board. A flip turns z to the back: its dot becomes a cross.\n\n" +
-            "Bold stones were played on their timeline. Thin ones were inherited from an older timeline: " +
-            "they count for a row on one board, but not for a row over two timelines.\n\n" +
+            "Your turn: play a stone on every board with a frame in your color. Each stone makes a new board to the right, and the old ones stay. " +
+            "When several boards are due you play them all, or everybody would walk away from the board they are losing.\n\n" +
+            "Back in time: click an old board of your own turn. Your stone starts a new timeline there, with thin copies of the older stones. " +
+            "The old timeline waits, and so do the threats on it. Each player can go back once in a game, as far as you like. " +
+            "Do it to start a row that ends on the other timeline.\n\n" +
+            "Cards, at most one with a stone. Expand: the new board gets one more ring of cells. " +
+            "Rotate: the new board is rotated or flipped, and its rows to other timelines change.\n\n" +
             (IsTouch
                 ? "Tap a cell to see your stone there, and tap it again to play it. Drag with one finger to move, with two to zoom. " +
-                  "Light table lays the latest boards of two timelines over each other, to see the rows between them. " +
-                  "Undo takes your stone back until your opponent plays, and against the computer as often as you like. View changes the angle."
-                : "S opens the light table: the latest boards of two timelines over each other, to see the rows between them. " +
-                  "Z takes your stone back until your opponent plays, and against the computer as often as you like. Drag to move, scroll to zoom, right-click to cancel. " +
-                  "Hold the right button and drag to turn the view. T goes back to the fixed views.") + "\n\n" +
-            $"Points: against the computer a good turn pays. Stopping a row +{Scoring.Block}, a row that the next stone finishes +{Scoring.Threat}, " +
-            $"two such rows that cannot both be stopped +{Scoring.DoubleThreat}, going back in time +{Scoring.BackInTime}, a card +{Scoring.Card}. " +
-            $"A win pays {Scoring.Win}, a row over two timelines {Scoring.WinAcross}, and a fast win more. Pass up a win, and from then on only the win pays.\n\n" +
-            "A run: eight opponents, each harder than the one before. A win turns the points into coins for the shop, " +
-            "where things from the pencil case change the games that follow. Lose once, and the run is over.",
+                  "Light table lays two boards over each other, to see the rows between them. Undo takes your stone back."
+                : "Drag to move, scroll to zoom, right-click to cancel. Hold the right button and drag to turn the view. " +
+                  "S opens the light table: two boards over each other, to see the rows between them. Z takes your stone back.") + "\n\n" +
+            "Against the computer, good turns pay points: stopping a row, threatening one, going back in time. Pass up a win, and from then on only the win pays. " +
+            "In a run you meet eight opponents, each harder than the one before, and your points buy things in the shop. Lose once, and the run is over.",
 
-            "Thắng khi có 5 quân liền một hàng trên một bàn. Hoặc 3 quân liền nhau ở một timeline nối 2 quân tiếp theo của hàng đó ở timeline kề: " +
+            "Thắng: 5 quân liền một hàng trên một bàn. Hoặc 3 quân liền nhau ở một timeline nối 2 quân tiếp theo của hàng đó ở timeline kề: " +
             "cả 5 phải là quân đậm, và không có quân địch nào nằm ở 5 ô đó trên cả hai bàn.\n\n" +
-            "Mỗi nước đi tạo ra một bàn mới ở bên phải. Các bàn trên cùng một dải là một timeline. " +
-            "Ván đấu mở đầu bằng một bàn. Khi có người nhảy về quá khứ thì có thêm timeline, " +
-            "và nhiều bàn cùng tới lượt thì phải đánh hết trong lượt đó. Nếu không, ai cũng sẽ bỏ mặc bàn mình đang thua.\n\n" +
-            "Tới lượt, đánh vào mọi bàn có viền màu của bạn, ở cột Hiện tại. Bàn xám đang chờ.\n\n" +
-            "Nhảy về quá khứ: bấm vào một bàn cũ của lượt mình. Mỗi người chỉ được về một lần mỗi ván. Lùi 1 lượt tốn 1 năng lượng. " +
-            "Quân đó mở ra một timeline mới, timeline cũ giữ nguyên. Làm vậy để mở một hàng nối sang timeline kia. Đòn của đối thủ không mất, chỉ phải chờ. " +
-            "Năng lượng không hồi.\n\n" +
-            "Dùng thẻ: bấm thẻ, bấm ô, xem trước rồi xác nhận. Mỗi nước tối đa một thẻ.\n\n" +
-            "Thẻ mở rộng: bàn mới rộng thêm một vòng ô. Đối thủ được đánh vào vòng mới trước.\n\n" +
-            "Thẻ xoay: đánh xong thì xoay hoặc lật bàn mới. Hàng trên bàn đó không đổi, hàng nối sang timeline khác thì đổi. " +
-            "Trục x, y, z ở góc bàn xoay theo bàn. Lật bàn thì z quay ra sau: dấu chấm thành dấu chéo.\n\n" +
-            "Quân đậm được đánh ngay trên timeline đó. Quân mảnh là quân có sẵn từ timeline cũ: " +
-            "tính cho hàng trên một bàn, không tính cho hàng nối hai timeline.\n\n" +
+            "Tới lượt: đánh một quân vào mỗi bàn có viền màu của bạn. Mỗi quân tạo ra một bàn mới ở bên phải, bàn cũ vẫn còn đó. " +
+            "Nhiều bàn cùng tới lượt thì đánh hết, không thì ai cũng bỏ mặc bàn mình đang thua.\n\n" +
+            "Về quá khứ: bấm vào một bàn cũ của lượt mình. Quân đó mở ra một timeline mới, các quân có trước là bản chép, vẽ mảnh. " +
+            "Timeline cũ đứng chờ, đòn dọa ở đó cũng vậy. Mỗi người chỉ được về một lần mỗi ván, xa bao nhiêu cũng được. " +
+            "Làm vậy để mở một hàng nối sang timeline kia.\n\n" +
+            "Thẻ, mỗi quân tối đa một thẻ. Mở rộng: bàn mới rộng thêm một vòng ô. " +
+            "Xoay: bàn mới bị xoay hoặc lật, hàng nối sang timeline khác thay đổi theo.\n\n" +
             (IsTouch
                 ? "Chạm một ô để thấy quân của bạn ở đó, chạm lần nữa để đánh. Kéo một ngón để di chuyển, hai ngón để phóng to thu nhỏ. " +
-                  "Soi đèn áp bàn mới nhất của hai timeline kề nhau để thấy hàng nối. " +
-                  "Đi lại lấy quân về, tới khi đối thủ đánh. Đấu với máy thì đi lại bao nhiêu nước cũng được. Góc nhìn để đổi góc."
-                : "Phím S soi đèn: áp bàn mới nhất của hai timeline kề nhau để thấy hàng nối. " +
-                  "Phím Z đi lại, tới khi đối thủ đánh. Đấu với máy thì đi lại bao nhiêu nước cũng được. Kéo để di chuyển, cuộn để phóng to thu nhỏ, bấm chuột phải để huỷ. " +
-                  "Giữ chuột phải rồi kéo để xoay góc nhìn, phím T về góc có sẵn.") + "\n\n" +
-            $"Điểm: khi đấu với máy, lượt đi hay thì được điểm. Chặn một hàng +{Scoring.Block}, tạo hàng chỉ thiếu một quân +{Scoring.Threat}, " +
-            $"hai hàng như vậy mà đối thủ không chặn được cả hai +{Scoring.DoubleThreat}, nhảy về quá khứ +{Scoring.BackInTime}, dùng thẻ +{Scoring.Card}. " +
-            $"Thắng được {Scoring.Win}, thắng bằng hàng nối hai timeline được {Scoring.WinAcross}, thắng nhanh được thêm. " +
-            "Bỏ lỡ nước thắng thì từ đó chỉ còn nước thắng là được điểm.\n\n" +
-            "Vượt ải: tám đối thủ, người sau mạnh hơn người trước. Thắng thì điểm thành xu để tiêu trong cửa hàng, " +
-            "nơi những món trong hộp bút làm các ván sau khác đi. Thua một ván là dừng.");
+                  "Soi đèn áp hai bàn lên nhau để thấy hàng nối. Đi lại lấy quân về."
+                : "Kéo để di chuyển, cuộn để phóng to thu nhỏ, bấm chuột phải để huỷ. Giữ chuột phải rồi kéo để xoay góc nhìn. " +
+                  "Phím S soi đèn: áp hai bàn lên nhau để thấy hàng nối. Phím Z lấy quân về.") + "\n\n" +
+            "Đấu với máy, lượt đi hay thì được điểm: chặn một hàng, dọa thắng, về quá khứ. Bỏ lỡ nước thắng thì từ đó chỉ còn nước thắng là được điểm. " +
+            "Vượt ải là gặp tám đối thủ, người sau mạnh hơn người trước, và điểm mua được đồ trong cửa hàng. Thua một ván là dừng.");
     }
 }

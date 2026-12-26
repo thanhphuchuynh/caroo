@@ -15,7 +15,7 @@ namespace Caro5D.Rules.Tests
         static GameState PlayGame(int seed, Level level = Level.Normal)
         {
             var bot = new Bot(seed, level);
-            var state = GameState.Start(TestGame.OneTimeline);
+            var state = GameState.Start(GameSetup.Default);
             while (state.Result == GameResult.InProgress) state = TestGame.Play(state, bot.Choose(state).ToString());
             return state;
         }
@@ -59,7 +59,7 @@ namespace Caro5D.Rules.Tests
             {
                 var move = new Bot(seed).Choose(state);
                 var board = TestGame.Timeline(state, move.Timeline).BoardAt(move.Board)!;
-                Assert.That(state.JumpCost(move.Timeline, move.Board), Is.EqualTo(0), $"{move} goes back in time");
+                Assert.That(state.IsOld(move.Timeline, move.Board), Is.False, $"{move} goes back in time");
                 Assert.That(board.Stones.Any(s => Math.Abs(s.Key.X - move.Cell.X) <= 1 && Math.Abs(s.Key.Y - move.Cell.Y) <= 1), $"{move} is far from every stone");
                 state = state.TryApply(move).State;
             }
@@ -70,9 +70,9 @@ namespace Caro5D.Rules.Tests
         const string FourOnOneOfTwoBoards = "1 0 0 1, 0 0 0 -1, 1 1 0 -1, 0 1 -1 0, 1 2 1 1, 0 2 -2 1, 0 3 -1 1, 1 3 -1 -2, " +
             "1 4 -1 1, 0 4 -2 -1 flipv, 0 5 -1 1, 1 5 2 1, 1 6 -3 1, 0 6 -1 -2";
 
-        static GameState AfterTheTurnOf(Bot bot, string moves)
+        static GameState AfterTheTurnOf(Bot bot, string moves, int jumps = 6)
         {
-            var state = TestGame.Play(GameState.Start(TestGame.TwoTimelines), moves.Split(','));
+            var state = TestGame.Play(GameState.Start(new GameSetup(new PlayerSetup(jumps, 1, 1), new PlayerSetup(jumps, 1, 1), 2)), moves.Split(','));
             var side = state.ToMove;
             while (state.ToMove == side) state = state.TryApply(bot.Choose(state)).State;
             return state;
@@ -86,7 +86,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void EasyBot_CanBeBeatenWithAThreatOnTheOtherBoard() =>
             Assert.That(Enumerable.Range(0, 8).Count(seed =>
-                Threats.WinningMove(AfterTheTurnOf(new Bot(seed, Level.Easy), FourOnOneOfTwoBoards), allowJumps: false) != null), Is.GreaterThan(0));
+                Threats.WinningMove(AfterTheTurnOf(new Bot(seed, Level.Easy), FourOnOneOfTwoBoards, jumps: 0), allowJumps: false) != null), Is.GreaterThan(0));
 
         /// <summary>Twenty games of Normal against itself: the game before every jump, and the jump.</summary>
         static readonly Lazy<List<(GameState Before, Move Move)>> JumpsOfNormal = new Lazy<List<(GameState, Move)>>(() =>
@@ -95,11 +95,11 @@ namespace Caro5D.Rules.Tests
             Parallel.For(0, 20, seed =>
             {
                 var (x, o) = (new Bot(2 * seed + 1), new Bot(2 * seed + 2));
-                var state = GameState.Start(TestGame.TwoTimelines);
+                var state = GameState.Start(TestGame.TwoTimelinesOneJump);
                 while (state.Result == GameResult.InProgress)
                 {
                     var move = (state.ToMove == Side.X ? x : o).Choose(state);
-                    if (state.JumpCost(move.Timeline, move.Board) > 0) jumps.Add((state, move));
+                    if (state.IsOld(move.Timeline, move.Board)) jumps.Add((state, move));
                     state = state.TryApply(move).State;
                 }
             });
@@ -114,14 +114,14 @@ namespace Caro5D.Rules.Tests
             {
                 var after = before.TryApply(move).State;
                 var side = before.ToMove!.Value;
-                // One stone short: a row that still needs two is no reason to spend energy.
+                // One stone short: a row that still needs two is no reason to go back.
                 Assert.That(after.Result != GameResult.InProgress || Threats.MadeWith(after, side, mostMissing: 1)
                     || new StrikeSearch(1_000_000).Attack(before, 2) == Verdict.Win, $"{move} after {string.Join(", ", before.History)}");
             }
         }
 
         [Test]
-        public void Bot_StillGoesBackOften() => Assert.That(JumpsOfNormal.Value.Count, Is.GreaterThanOrEqualTo(40));
+        public void Bot_StillGoesBackOften() => Assert.That(JumpsOfNormal.Value.Count, Is.GreaterThanOrEqualTo(20));
 
         /// <summary>Without cards, because with one X has a forced win here, and the bot plays that first.</summary>
         [Test]
@@ -129,7 +129,7 @@ namespace Caro5D.Rules.Tests
         {
             var state = TestGame.PlayWith("6,0,0", "6,0,0", string.Join(",", TestGame.Ten));
             var move = new Bot(seed).Choose(state);
-            Assert.That(state.JumpCost(move.Timeline, move.Board), Is.EqualTo(0));
+            Assert.That(state.IsOld(move.Timeline, move.Board), Is.False);
         }
 
         [Test]
@@ -140,22 +140,34 @@ namespace Caro5D.Rules.Tests
             Assert.That(new Bot(seed, Level.Easy).Choose(TestGame.PlayWith("6,1,1", "6,1,1", TestGame.FourToBlock)).ToString(), Is.EqualTo("0 7 3 0"));
         }
 
-        /// <summary>It has the same energy and cards as everybody, but does not touch them, so that a new player can follow it.</summary>
+        /// <summary>
+        /// It is the first opponent of everybody, so it shows what the game is about: it goes back in time now and then, and
+        /// always to threaten something, so that one can see why. Its cards it leaves alone, or there would be too much to follow.
+        /// </summary>
         [Test]
-        public void EasyBot_NeverJumpsOrPlaysCards()
+        public void EasyBot_GoesBackToThreaten_AndPlaysNoCards()
         {
-            Parallel.For(0, 20, seed =>
+            var jumps = 0;
+            Parallel.For(0, 40, seed =>
             {
                 var easy = seed % 2 == 0 ? Side.X : Side.O;
-                var (bot, other) = (new Bot(seed, Level.Easy), new Bot(seed + 100));
-                var state = GameState.Start(TestGame.TwoTimelines);
+                var (bot, other) = (new Bot(seed, Level.Easy), new Bot(seed + 100, Level.Easy));
+                var state = GameState.Start(Opening.On(GameSetup.Default, seed));
                 while (state.Result == GameResult.InProgress)
                 {
                     var move = state.ToMove == easy ? bot.Choose(state) : other.Choose(state);
-                    if (state.ToMove == easy && (move.Card != Card.None || state.JumpCost(move.Timeline, move.Board) > 0)) Assert.Fail($"the easy bot played {move}");
-                    state = state.TryApply(move).State;
+                    var next = state.TryApply(move).State;
+                    if (move.Card != Card.None) Assert.Fail($"the easy bot played {move}");
+                    if (state.ToMove == easy && state.IsOld(move.Timeline, move.Board))
+                    {
+                        Interlocked.Increment(ref jumps);
+                        if (!Threats.MadeWith(next, easy, mostMissing: 1)) Assert.Fail($"{move} threatens nothing\n{GameRecord.Write(state)}");
+                    }
+                    state = next;
                 }
             });
+            TestContext.Out.WriteLine($"{jumps} jumps in 40 games");
+            Assert.That(jumps, Is.InRange(12, 36));
         }
 
         [Test]
@@ -163,28 +175,20 @@ namespace Caro5D.Rules.Tests
             Assert.That(TestGame.Dump(PlayGame(3, Level.Hard)), Is.EqualTo(TestGame.Dump(PlayGame(3, Level.Hard))));
 
         /// <summary>
-        /// When every ordinary turn loses at once, going back in time is the only move that does not. Normal does that too
-        /// when the jump threatens something. Hard also does it with nothing to threaten.
+        /// X has four in a row with both ends free. Every ordinary stone loses at once, and going back in time is the only move
+        /// that does not. Normal goes back only to threaten something, and here there is nothing to threaten with.
         /// </summary>
         [Test]
-        public void HardBot_GoesBackWhenEveryOrdinaryTurnLoses()
+        public void HardBot_GoesBackWhenEveryOrdinaryTurnLoses([Range(0, 7)] int seed)
         {
-            var escapes = 0;
-            Parallel.For(0, 16, seed =>
-            {
-                var (hard, other) = (new Bot(seed, Level.Hard), new Bot(seed + 100));
-                var state = GameState.Start(TestGame.TwoTimelines);
-                while (state.Result == GameResult.InProgress)
-                {
-                    var isHard = state.ToMove == Side.O;
-                    var move = (isHard ? hard : other).Choose(state);
-                    var next = state.TryApply(move).State;
-                    if (isHard && state.JumpCost(move.Timeline, move.Board) > 0 && !Threats.MadeWith(next, Side.O)
-                        && new StrikeSearch(400_000).Hold(state, Side.X, 1) == Verdict.Win) Interlocked.Increment(ref escapes);
-                    state = next;
-                }
-            });
-            Assert.That(escapes, Is.GreaterThan(0));
+            var state = TestGame.PlayWith("0,0,0", "1,0,0", TestGame.OpenThree + ", 0 6 2 0");
+            Assert.That(new StrikeSearch(1_000_000).Hold(state, Side.X, 1), Is.EqualTo(Verdict.Win), "whatever O plays on the board of now");
+
+            var move = new Bot(seed, Level.Hard).Choose(state);
+            Assert.That(state.IsOld(move.Timeline, move.Board), $"{move}");
+            Assert.That(new StrikeSearch(1_000_000).Attack(state.TryApply(move).State, 1), Is.Not.EqualTo(Verdict.Win), $"{move}");
+            var usual = new Bot(seed).Choose(state);
+            Assert.That(state.IsOld(usual.Timeline, usual.Board), Is.False, $"{usual}");
         }
 
         [Test]

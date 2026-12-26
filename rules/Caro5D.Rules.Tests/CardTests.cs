@@ -70,7 +70,7 @@ namespace Caro5D.Rules.Tests
         }
 
         [TestCase("6,2,1", "0 6 5 5 expand", MoveError.NoCardLeft)]
-        [TestCase("0,3,1", "0 4 3 3 expand", MoveError.NotEnoughEnergy)]
+        [TestCase("0,3,1", "0 4 3 3 expand", MoveError.NoJumpLeft)]
         public void BoardAtMax_ComesAfterWhatTheHandLacks(string x, string move, MoveError expected) =>
             Assert.That(TestGame.Try(AtElevenByEleven(x), move), Is.EqualTo(expected));
 
@@ -113,7 +113,7 @@ namespace Caro5D.Rules.Tests
 
             state = TestGame.Play(state, "1 49 4 -4", "0 44 0 3");
             Assert.That(TestGame.Ids(state), Is.EqualTo(new[] { 0, 1, 2 }));
-            Assert.That(state.Energy(Side.X), Is.EqualTo(2));
+            Assert.That(state.JumpsLeft(Side.X), Is.EqualTo(4));
         }
 
         [Test]

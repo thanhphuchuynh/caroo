@@ -243,7 +243,7 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test]
-        public void Undo_GoesThroughAllStonesOfATurn_AndGivesEnergyAndCardsBack()
+        public void Undo_GoesThroughAllStonesOfATurn_AndGivesJumpsAndCardsBack()
         {
             var session = After("0 0 0 0, 0 1 0 1, 0 2 1 0, 0 3 1 1, 0 2 -2 0, 1 3 3 3");
             var before = session.State;
@@ -251,7 +251,7 @@ namespace Caro5D.Rules.Tests
             session.Want(Card.Expand);
             session.Click(At(0, 2, -1, -1));
             session.Confirm();
-            Assert.That((session.State.Energy(Side.X), session.State.ExpandCards(Side.X)), Is.Not.EqualTo((before.Energy(Side.X), before.ExpandCards(Side.X))));
+            Assert.That((session.State.JumpsLeft(Side.X), session.State.ExpandCards(Side.X)), Is.Not.EqualTo((before.JumpsLeft(Side.X), before.ExpandCards(Side.X))));
             session.Undo();
             Assert.That(Last(session), Is.EqualTo("0 4 3 -3"));
             session.Undo();

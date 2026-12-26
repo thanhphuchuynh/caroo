@@ -21,23 +21,23 @@ namespace Caro5D.Rules.Tests
 
             Assert.That(TestGame.Timeline(state, 0).Latest.Number, Is.EqualTo(10));
             Assert.That(TestGame.Timeline(state, 0).BoardAt(5)![new Cell(3, 0)], Is.Null);
-            Assert.That(state.Energy(Side.X), Is.EqualTo(3));
-            Assert.That(state.Energy(Side.O), Is.EqualTo(6));
+            Assert.That(state.JumpsLeft(Side.X), Is.EqualTo(5));
+            Assert.That(state.JumpsLeft(Side.O), Is.EqualTo(6));
             Assert.That(state.ToMove, Is.EqualTo(Side.O));
             Assert.That(state.PlayableTimelines, Is.EqualTo(new[] { 1 }));
         }
 
         [Test]
-        public void OJump_GoesBelow_AndOddDistanceRoundsUp()
+        public void OJump_GoesBelow()
         {
             var state = TestGame.Play(TestGame.Play(TestGame.Ten.Take(9).ToArray()), "0 5 3 3");
             Assert.That(TestGame.Ids(state), Is.EqualTo(new[] { -1, 0 }));
-            Assert.That(state.Energy(Side.O), Is.EqualTo(4));
+            Assert.That(state.JumpsLeft(Side.O), Is.EqualTo(5));
             Assert.That(state.ToMove, Is.EqualTo(Side.X));
 
             state = TestGame.Play(state, "0 6 3 0");
             Assert.That(TestGame.Ids(state), Is.EqualTo(new[] { -1, 0, 1 }));
-            Assert.That(state.Energy(Side.X), Is.EqualTo(4), "board 9 back to 6 is two of X's own turns");
+            Assert.That(state.JumpsLeft(Side.X), Is.EqualTo(5));
             Assert.That(state.ToMove, Is.EqualTo(Side.X), "X still has to play the board that is waiting at 6");
             Assert.That(state.PlayableTimelines, Is.EqualTo(new[] { -1 }));
         }
@@ -52,39 +52,29 @@ namespace Caro5D.Rules.Tests
             Assert.That(TestGame.Try(state, "1 4 3 3"), Is.EqualTo(MoveError.NoSuchBoard));
         }
 
+        /// <summary>However far back it goes, one jump is one jump.</summary>
         [Test]
-        public void Jump_NeedsEnoughEnergy()
+        public void OneJump_ReachesEveryOldBoard([Values(0, 2, 4, 6, 8)] int board)
         {
-            var setup = new GameSetup(new PlayerSetup(2, 1, 1), new PlayerSetup(6, 1, 1));
-            var state = TestGame.Play(GameState.Start(setup), TestGame.Ten);
-
-            Assert.That(TestGame.Try(state, "0 4 3 0"), Is.EqualTo(MoveError.NotEnoughEnergy));
-            Assert.That(TestGame.Play(state, "0 6 3 0").Energy(Side.X), Is.EqualTo(0));
+            var state = TestGame.Play(GameState.Start(new GameSetup(new PlayerSetup(1, 1, 1), new PlayerSetup(1, 1, 1))), TestGame.Ten);
+            state = TestGame.Play(state, $"0 {board} 3 0");
+            Assert.That((state.JumpsLeft(Side.X), state.JumpsLeft(Side.O)), Is.EqualTo((0, 1)));
         }
 
-        static GameState TenWithFlatJumpsForX(int energy) =>
-            TestGame.Play(GameState.Start(new GameSetup(new PlayerSetup(energy, 1, 1, flatJumps: true), new PlayerSetup(6, 1, 1))), TestGame.Ten);
-
         [Test]
-        public void WithFlatJumps_GoingBackCostsOne_HoweverFar()
+        public void WithoutAJump_NoOldBoardCanBePlayed([Values(0, 8)] int board)
         {
-            var state = TenWithFlatJumpsForX(6);
-            Assert.That(new[] { 0, 2, 4, 6, 8, 10, 11 }.Select(board => state.JumpCost(0, board)), Is.EqualTo(new int?[] { 1, 1, 1, 1, 1, 0, null }));
-            Assert.That(new[] { 1, 5, 9 }.Select(board => state.JumpCost(0, board)), Is.EqualTo(new int?[] { 5, 3, 1 }), "O pays for every turn");
-
-            state = TestGame.Play(state, "0 0 3 0", "1 1 3 1", "1 2 -3 0", "1 3 3 3");
-            Assert.That(state.Energy(Side.X), Is.EqualTo(5));
-            Assert.That(state.JumpCost(0, 2), Is.EqualTo(1), "also after the hand has changed");
-
-            state = TestGame.Play(state, "0 2 3 3", "0 1 3 3");
-            Assert.That(TestGame.Ids(state), Is.EqualTo(new[] { -1, 0, 1, 2 }));
-            Assert.That((state.Energy(Side.X), state.Energy(Side.O)), Is.EqualTo((4, 1)));
+            var state = TestGame.Play(GameState.Start(new GameSetup(new PlayerSetup(0, 1, 1), new PlayerSetup(1, 1, 1))), TestGame.Ten);
+            Assert.That(TestGame.Try(state, $"0 {board} 3 0"), Is.EqualTo(MoveError.NoJumpLeft));
         }
 
-        [TestCase(1, MoveError.None)]
-        [TestCase(0, MoveError.NotEnoughEnergy)]
-        public void WithFlatJumps_OneEnergyReachesTheFirstBoard(int energy, MoveError expected) =>
-            Assert.That(TestGame.Try(TenWithFlatJumpsForX(energy), "0 0 3 0"), Is.EqualTo(expected));
+        [Test]
+        public void IsOld_IsTrueForEveryBoardButTheLatest()
+        {
+            var state = TestGame.Play(TestGame.Ten);
+            Assert.That(new[] { 0, 1, 9, 10, 11, -1 }.Select(board => state.IsOld(0, board)), Is.EqualTo(new[] { true, true, true, false, false, false }));
+            Assert.That(state.IsOld(1, 0), Is.False, "no such timeline");
+        }
 
         [Test]
         public void TryApply_LeavesOldStateUntouched()

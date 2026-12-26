@@ -52,7 +52,7 @@ namespace Caro5D.Rules.Tests
         public void MissedWin_IsNear_WhenTheJumpCanBePaid()
         {
             Assert.That(Missing(TestGame.PlayWith("6,1,1", "6,1,1", TestGame.Missed), Side.X), Is.EqualTo(new[] { "0:8(3, 0)" }));
-            Assert.That(Missing(TestGame.PlayWith("0,1,1", "6,1,1", TestGame.Missed), Side.X), Is.Empty, "no energy");
+            Assert.That(Missing(TestGame.PlayWith("0,1,1", "6,1,1", TestGame.Missed), Side.X), Is.Empty, "no jump");
         }
 
         /// <summary>X jumped three times in one turn. O has five boards to play, and X threatens on the last two.</summary>
@@ -90,7 +90,7 @@ namespace Caro5D.Rules.Tests
                     if (near.Count == 0 && all.Count > 0) waiting++;
                     if (closest.Count > 1) several++;
 
-                    bool IsJump(NearWin line) => state.JumpCost(line.Missing[0].Timeline, line.Missing[0].Board) > 0;
+                    bool IsJump(NearWin line) => state.IsOld(line.Missing[0].Timeline, line.Missing[0].Board);
                 }
             Assert.That(new[] { jumps, waiting, several }, Is.All.GreaterThan(10));
         }
@@ -173,7 +173,7 @@ namespace Caro5D.Rules.Tests
                 {
                     var next = state.TryApply(new Move(spot.Timeline, spot.Board, spot.Cell));
                     if (next.State.WinningLine?.Side != side) Assert.Fail($"{Name(spot)} gives {next.Error}, no win\n{GameRecord.Write(state)}");
-                    if (state.JumpCost(spot.Timeline, spot.Board) > 0) Interlocked.Increment(ref byJumping);
+                    if (state.IsOld(spot.Timeline, spot.Board)) Interlocked.Increment(ref byJumping);
                     else Interlocked.Increment(ref now);
                 }
             });
@@ -185,7 +185,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void NearWins_OnOldBoards_AreAllThereForBothSides()
         {
-            int ofTheOther = 0, withTheLastEnergy = 0;
+            int ofTheOther = 0, withTheLastJump = 0;
             Parallel.ForEach(Positions.Value, state =>
             {
                 foreach (var side in new[] { Side.X, Side.O })
@@ -194,15 +194,14 @@ namespace Caro5D.Rules.Tests
                     foreach (var timeline in state.Timelines)
                         foreach (var board in timeline.Boards.Where(b => b != timeline.Latest && GameState.MoverOf(b.Number) == side))
                         {
-                            var cost = state.JumpCost(timeline.Id, board.Number);
-                            if (cost > state.Energy(side)) continue;
+                            if (state.JumpsLeft(side) == 0) continue;
                             for (var x = -board.Radius; x <= board.Radius; x++)
                                 for (var y = -board.Radius; y <= board.Radius; y++)
                                 {
                                     if (board[new Cell(x, y)] != null || !MakesFive(board, x, y, side)) continue;
                                     expected.Add(Name(new Spot(timeline.Id, board.Number, new Cell(x, y))));
                                     if (side != state.ToMove) Interlocked.Increment(ref ofTheOther);
-                                    if (cost == state.Energy(side)) Interlocked.Increment(ref withTheLastEnergy);
+                                    if (state.JumpsLeft(side) == 1) Interlocked.Increment(ref withTheLastJump);
                                 }
                         }
                     var actual = NearWins.Of(state, side).Select(n => n.Missing[0])
@@ -212,7 +211,7 @@ namespace Caro5D.Rules.Tests
                 }
             });
             Assert.That(ofTheOther, Is.GreaterThan(20));
-            Assert.That(withTheLastEnergy, Is.GreaterThan(3));
+            Assert.That(withTheLastJump, Is.GreaterThan(3));
 
             static bool MakesFive(Board board, int x, int y, Side side) => new[] { (1, 0), (0, 1), (1, 1), (1, -1) }.Any(d =>
             {
@@ -257,14 +256,6 @@ namespace Caro5D.Rules.Tests
                 }
             });
             Assert.That(fours, Is.GreaterThan(20));
-        }
-
-        [Test]
-        public void JumpCost_IsWhatAJumpCosts()
-        {
-            var state = TestGame.Play(TestGame.Ten);
-            Assert.That(new[] { 0, 2, 8, 10, 11 }.Select(board => state.JumpCost(0, board)), Is.EqualTo(new int?[] { 5, 4, 1, 0, null }));
-            Assert.That(state.JumpCost(1, 0), Is.Null);
         }
     }
 }

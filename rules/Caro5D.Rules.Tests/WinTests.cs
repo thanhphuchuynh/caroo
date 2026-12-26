@@ -66,7 +66,7 @@ namespace Caro5D.Rules.Tests
             Assert.That(state.Result, Is.EqualTo(GameResult.XWins));
             Assert.That(state.WinningLine!.IsCross, Is.False);
             Assert.That(Cells(state), Is.EqualTo("1:-2,0 1:-1,0 1:0,0 1:1,0 1:2,0"));
-            Assert.That(state.Energy(Side.X), Is.EqualTo(5));
+            Assert.That(state.JumpsLeft(Side.X), Is.EqualTo(5));
         }
 
         [Test]
@@ -195,7 +195,7 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test]
-        public void FullBoard_IsDrawEvenWithEnergyLeft()
+        public void FullBoard_IsDrawEvenWithJumpsLeft()
         {
             var state = TestGame.Play(FullBoardMoves());
             Assert.That(state.Result, Is.EqualTo(GameResult.Draw));
@@ -203,8 +203,8 @@ namespace Caro5D.Rules.Tests
             Assert.That(state.ToMove, Is.Null);
             Assert.That(state.PresentNumber, Is.Null);
             Assert.That(state.PlayableTimelines, Is.Empty);
-            Assert.That(state.Energy(Side.X), Is.EqualTo(6));
-            Assert.That(state.Energy(Side.O), Is.EqualTo(6));
+            Assert.That(state.JumpsLeft(Side.X), Is.EqualTo(6));
+            Assert.That(state.JumpsLeft(Side.O), Is.EqualTo(6));
             Assert.That(TestGame.Try(state, "0 44 0 3"), Is.EqualTo(MoveError.GameOver));
         }
     }

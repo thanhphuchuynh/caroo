@@ -19,7 +19,7 @@ namespace Caro5D.Play
         /// </summary>
         static readonly (int Stage, Item First, Item Second)[] Milestones =
         {
-            (3, Item.OldPhoto, Item.CleanSheet),
+            (3, Item.CorrectionPen, Item.CleanSheet),
             (4, Item.PiggyBank, Item.Sticker),
             (7, Item.Magnifier, Item.Hourglass),
             (8, Item.BigSheet, Item.SecondNotebook),
@@ -28,7 +28,7 @@ namespace Caro5D.Play
         /// <summary>The eight items of the start, and no records.</summary>
         public static RunBook New { get; } = new RunBook(new[]
         {
-            Item.Battery, Item.Tape, Item.Compass, Item.Highlighter, Item.TimeCard, Item.RedPen, Item.Stopwatch, Item.Eraser,
+            Item.Stamp, Item.Tape, Item.Compass, Item.Highlighter, Item.TimeCard, Item.RedPen, Item.Stopwatch, Item.Eraser,
         }, 0, 0, 0);
 
         /// <summary>In the order they were unlocked.</summary>

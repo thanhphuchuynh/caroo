@@ -23,7 +23,7 @@ Người chơi mô phỏng chỉ biết caro thường thua cả mức Easy ở 
 | Về quá khứ | 7–9 | thắng trong 2 lượt | không nhảy thì không thắng kịp |
 | Dùng thẻ | 10–12 | thắng trong 2 lượt | không có thẻ thì không thắng kịp. Có câu mở rộng, có câu xoay |
 
-- O không có năng lượng và không có thẻ, nên không phá lời giải bằng cách nhảy trốn. X chỉ có đúng thứ câu đó cần.
+- O không được về quá khứ và không có thẻ, nên không phá lời giải bằng cách nhảy trốn. X chỉ có đúng thứ câu đó cần.
 - Mỗi câu có tối đa khoảng 16 quân, để nhìn được hết.
 
 ## 3. Người chơi thấy gì
@@ -82,4 +82,4 @@ Lệnh `puzzles 2500 <nhóm>` của Lab tìm được 210 thế "nối hai bàn"
 - **Khi người chơi đi đúng, O vẫn chặn chỗ chặn được.** Thiết kế ghi "nước cầm cự lâu nhất"; O chọn quân để X còn ít hàng nhất.
 - **Gợi ý nói tên thẻ** khi nước gợi ý cần thẻ. Sau khi đi sai, bấm "Hint" thì câu đố bắt đầu lại rồi mới đánh dấu.
 - **O thắng trước thì câu đố nói vậy** ("O finishes a row first."), không nói "O thoát được".
-- Câu đố mở ra ở các bàn phải đánh, và các bàn X đủ năng lượng để quay về. Không hiện cả lịch sử, vì bàn sẽ quá nhỏ.
+- Câu đố mở ra ở các bàn phải đánh, và vài bàn gần nhất nếu X được về quá khứ. Không hiện cả lịch sử, vì bàn sẽ quá nhỏ.

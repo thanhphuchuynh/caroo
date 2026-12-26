@@ -34,13 +34,14 @@ namespace Caro5D.Rules.Tests
             Assert.That(Attack(state, 2, Defence.Full), Is.EqualTo(Verdict.Win));
         }
 
+        /// <summary>One can go back as far as one likes, and the lost board waits until the new one has caught up with it.</summary>
         [Test]
-        public void FullDefence_AJumpBuysOneTurn()
+        public void FullDefence_AJumpBuysTurns()
         {
             var state = TestGame.PlayWith("0,0,0", "1,0,0", TestGame.OpenThree);
             Assert.That(Attack(state, 2), Is.EqualTo(Verdict.Win), "without jumps");
             Assert.That(Attack(state, 2, Defence.Full), Is.EqualTo(Verdict.No));
-            Assert.That(Attack(state, 3, Defence.Full), Is.EqualTo(Verdict.Win));
+            Assert.That(Attack(state, 3, Defence.Full), Is.EqualTo(Verdict.No), "back on board 1 there is one stone of X");
         }
 
         [Test]
@@ -61,7 +62,7 @@ namespace Caro5D.Rules.Tests
             Assert.That(small.Attack(state, 3), Is.EqualTo(Verdict.OutOfBudget), "the budget is for the object's whole life");
         }
 
-        /// <summary>With no room for another timeline the attacker finds just what it would find without energy.</summary>
+        /// <summary>With no room for another timeline the attacker finds just what it would find without a jump.</summary>
         [Test]
         public void WithoutRoomForATimeline_TheAttackerDoesNotJump()
         {
@@ -113,7 +114,7 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test]
-        public void TwoTurnStrike_MatchesBruteForce([Values("0,0,0", "1,0,0", "0,1,0", "1,0,1", "0,2,0", "1,0,0,flat")] string hand)
+        public void TwoTurnStrike_MatchesBruteForce([Values("0,0,0", "1,0,0", "0,1,0", "1,0,1", "0,2,0")] string hand)
         {
             int wins = 0, others = 0;
             // Brute force is slow with a rotate card: it tries every cell with every card.

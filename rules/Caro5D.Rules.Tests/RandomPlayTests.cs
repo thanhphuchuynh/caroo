@@ -41,16 +41,15 @@ namespace Caro5D.Rules.Tests
         public void RandomGames_KeepTheRulesSound([Range(0, 7)] int seed, [Values(1, 2)] int timelines) =>
             PlayRandomGames(seed, new GameSetup(TestGame.OneTimeline.X, TestGame.OneTimeline.O, timelines));
 
-        /// <summary>The most that a run can make of a game: three cards of each kind, flat jumps for one side, three boards of 9 by 9.</summary>
+        /// <summary>The most that a run can make of a game: three cards of each kind, three boards of 9 by 9.</summary>
         [Test, Parallelizable(ParallelScope.All)]
         public void RandomGames_WithWhatARunBrings_KeepTheRulesSound([Range(0, 3)] int seed) =>
-            PlayRandomGames(seed, new GameSetup(new PlayerSetup(6, 3, 3, flatJumps: true), new PlayerSetup(6, 3, 3), 3, radius: 4));
+            PlayRandomGames(seed, new GameSetup(new PlayerSetup(6, 3, 3), new PlayerSetup(6, 3, 3), 3, radius: 4));
 
         static void PlayRandomGames(int seed, GameSetup setup)
         {
             var random = new Random(seed);
-            // Every jump costs at least one energy.
-            var most = setup.Timelines + setup.X.Energy + setup.O.Energy;
+            var most = setup.Timelines + setup.X.Jumps + setup.O.Jumps;
             int jumps = 0, expansions = 0, rotations = 0, crossWins = 0, singleWins = 0;
 
             for (var game = 0; game < 40; game++)
@@ -65,10 +64,11 @@ namespace Caro5D.Rules.Tests
                     var before = step % 10 == 0 ? TestGame.Dump(state) : null;
                     var move = Pick(state, random);
                     var isJump = move.Board < TestGame.Timeline(state, move.Timeline).Latest.Number;
+                    Check(state, state.IsOld(move.Timeline, move.Board) == isJump, "IsOld says something else");
                     var mover = state.ToMove!.Value;
                     var next = state.TryApply(move).State;
                     if (before != null) Check(state, TestGame.Dump(state) == before, "an old state changed");
-                    Check(next, state.Energy(mover) - next.Energy(mover) == state.JumpCost(move.Timeline, move.Board), "the move cost something else than JumpCost says");
+                    Check(next, state.JumpsLeft(mover) - next.JumpsLeft(mover) == (isJump ? 1 : 0), "going back is counted once, and nothing else is");
 
                     var ids = TestGame.Ids(next).ToList();
                     Check(next, ids.Count <= most, "too many timelines");

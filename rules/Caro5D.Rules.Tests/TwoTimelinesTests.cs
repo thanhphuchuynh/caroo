@@ -31,8 +31,8 @@ namespace Caro5D.Rules.Tests
         public void EveryUsualGame_BeginsWithOneBoard()
         {
             Assert.That((GameSetup.Default.Timelines, GameSetup.First.Timelines, Lesson.Setup.Timelines), Is.EqualTo((1, 1, 1)));
-            string Hand(PlayerSetup hand) => $"{hand.Energy},{hand.ExpandCards},{hand.RotateCards}";
-            Assert.That(new[] { GameSetup.Default, GameSetup.First }.SelectMany(s => new[] { Hand(s.X), Hand(s.O) }), Is.EqualTo(new[] { "6,1,1", "6,1,1", "6,0,0", "6,0,0" }));
+            string Hand(PlayerSetup hand) => $"{hand.Jumps},{hand.ExpandCards},{hand.RotateCards}";
+            Assert.That(new[] { GameSetup.Default, GameSetup.First }.SelectMany(s => new[] { Hand(s.X), Hand(s.O) }), Is.EqualTo(new[] { "1,1,1", "1,1,1", "1,0,0", "1,0,0" }));
         }
 
         [Test]

@@ -8,7 +8,7 @@ namespace Caro5D.Rules.Tests
     /// <summary>A game begins with a few stones on the board, so that something is at stake from the first turns on.</summary>
     public class PlacedStonesTests
     {
-        static PlayerSetup Hand(params Cell[] stones) => new PlayerSetup(6, 1, 1, jumps: 1, stones: stones);
+        static PlayerSetup Hand(params Cell[] stones) => new PlayerSetup(1, 1, 1, stones);
 
         static readonly GameSetup Four = new GameSetup(
             Hand(new Cell(1, 0), new Cell(0, 2)), Hand(new Cell(-1, 0), new Cell(0, -2)));
@@ -75,7 +75,7 @@ namespace Caro5D.Rules.Tests
         {
             var state = TestGame.Play(GameState.Start(new GameSetup(Four.X, Hand(), 2)), "0 0 0 0");
             var text = GameRecord.Write(state);
-            Assert.That(text, Is.EqualTo("caro5d 1\nX 6 1 1 jumps 1 stones 1 0 0 2\nO 6 1 1 jumps 1\ntimelines 2\n0 0 0 0\nend\n"));
+            Assert.That(text, Is.EqualTo("caro5d 1\nX 1 1 1 stones 1 0 0 2\nO 1 1 1\ntimelines 2\n0 0 0 0\nend\n"));
             Assert.That(TestGame.Dump(GameRecord.Read(text)), Is.EqualTo(TestGame.Dump(state)));
             Assert.That(GameRecord.Write(GameRecord.Read(text)), Is.EqualTo(text));
         }
@@ -92,13 +92,15 @@ namespace Caro5D.Rules.Tests
             Assert.That(error!.Message, Does.StartWith("Line "));
         }
 
+        /// <summary>X moves first, and O has the better places for it.</summary>
         [Test]
-        public void TheOpening_IsTheSameForBothSides_TurnedAround([Range(0, 40)] int seed)
+        public void TheOpening_HasTwoStonesOfEach_ThoseOfONextToTheCentre([Range(0, 40)] int seed)
         {
+            static int Ring(Cell c) => Math.Max(Math.Abs(c.X), Math.Abs(c.Y));
+
             var setup = Opening.On(GameSetup.Default, seed);
-            Assert.That((setup.X.Stones.Count, setup.O.Stones.Count), Is.EqualTo((2, 2)));
-            Assert.That(setup.O.Stones, Is.EqualTo(setup.X.Stones.Select(c => new Cell(-c.X, -c.Y))));
-            Assert.That(setup.X.Stones.All(c => Math.Abs(c.X) <= 2 && Math.Abs(c.Y) <= 2), "near the centre");
+            Assert.That(setup.X.Stones.Select(Ring), Is.EqualTo(new[] { 2, 2 }));
+            Assert.That(setup.O.Stones.Select(Ring), Is.All.LessThanOrEqualTo(1).And.Exactly(2).Items);
             Assert.That((setup.X.Jumps, setup.X.ExpandCards, setup.X.RotateCards), Is.EqualTo((1, 1, 1)), "and nothing else changes");
             Assert.That(Opening.On(GameSetup.Default, seed).X.Stones, Is.EqualTo(setup.X.Stones), "the same seed, the same stones");
         }
@@ -106,8 +108,8 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void Openings_Differ()
         {
-            var different = Enumerable.Range(0, 200).Select(seed => string.Join(" ", Opening.On(GameSetup.Default, seed).X.Stones)).Distinct().Count();
-            Assert.That(different, Is.GreaterThan(100));
+            var different = Enumerable.Range(0, 200).Select(seed => Opening.On(GameSetup.Default, seed)).Select(g => string.Join(" ", g.X.Stones.Concat(g.O.Stones))).Distinct().Count();
+            Assert.That(different, Is.GreaterThan(180));
         }
 
         /// <summary>What two items of a run do: one side has a stone more, or one less.</summary>

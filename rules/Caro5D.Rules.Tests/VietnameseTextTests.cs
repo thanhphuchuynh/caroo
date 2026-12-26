@@ -34,10 +34,11 @@ namespace Caro5D.Rules.Tests
             Assert.That(Texts.Of(error, TestGame.Play("0 0 0 0", "0 1 1 1"), Move.Parse("0 1 2 2")), Is.EqualTo(text));
 
         [Test]
-        public void NotEnoughEnergy_SaysHowMuch()
+        public void NoJumpLeft_SaysHowMany()
         {
-            var state = TestGame.PlayWith("2,1,1", "6,1,1", string.Join(",", TestGame.Ten));
-            Assert.That(Texts.Of(MoveError.NotEnoughEnergy, state, Move.Parse("0 4 3 0")), Is.EqualTo("Cần 3 năng lượng, còn 2."));
+            string Of(int jumps) => Texts.Of(MoveError.NoJumpLeft, TestGame.PlayWith($"{jumps},1,1", "1,1,1", string.Join(",", TestGame.Ten)), Move.Parse("0 4 3 0"));
+            Assert.That(new[] { Of(0), Of(1), Of(2) }, Is.EqualTo(new[]
+                { "Ở đây không được về quá khứ.", "Mỗi ván chỉ được về quá khứ một lần.", "Mỗi ván chỉ được về quá khứ 2 lần." }));
         }
 
         [Test]
@@ -89,7 +90,7 @@ namespace Caro5D.Rules.Tests
             Assert.That(Preview(TestGame.Trick + "1 3 -1 0, 0 4 -1 1, 1 4 1 1, 0 5 2 2, 1 5 2 0", "0 4 0 2 rot90"), Is.EqualTo(new[]
             {
                 "Bàn mới: timeline +2, bàn 5, kề timeline +1",
-                "Năng lượng X: 5 còn 4",
+                "Về quá khứ: còn 4 lần",
                 "Đi tiếp: O",
                 "Hàng sắp thành: X 0, O 0",
             }));
@@ -103,7 +104,6 @@ namespace Caro5D.Rules.Tests
             Assert.That(Preview("0 0 -1 0, 0 1 -2 0, 0 2 0 0, 0 3 3 -2, 0 4 1 0, 0 5 -3 2", "0 6 2 0 expand"), Is.EqualTo(new[]
             {
                 "Bàn mới: timeline 0, bàn 7",
-                "Năng lượng X: 6 còn 6",
                 "Đi tiếp: O",
                 "Hàng sắp thành: X 1, O 0",
             }));
@@ -117,20 +117,17 @@ namespace Caro5D.Rules.Tests
         }
 
         [Test]
-        public void Price_OfOldBoards()
+        public void Tip_OfOldBoards()
         {
             var state = TestGame.Play(TestGame.Ten);
-            Assert.That(Texts.Price(state, 0, 4), Is.EqualTo("3 năng lượng"));
-            Assert.That(Texts.Price(state, 0, 5), Is.Null, "the opponent's");
-            Assert.That(Texts.Price(state, 0, 10), Is.Null, "not old");
-            Assert.That(Texts.Price(state, 0, 11), Is.Null, "no such board");
-            Assert.That(Texts.Price(state, 3, 4), Is.Null, "no such timeline");
+            Assert.That(Texts.Tip(state, 0, 4), Is.EqualTo("về quá khứ tới đây"));
+            Assert.That(Texts.Tip(state, 0, 5), Is.EqualTo("chỉ O về lại được bàn này"));
+            Assert.That(Texts.Tip(state, 0, 10), Is.Null, "not old");
+            Assert.That(Texts.Tip(state, 0, 11), Is.Null, "no such board");
+            Assert.That(Texts.Tip(state, 3, 4), Is.Null, "no such timeline");
 
-            var poor = TestGame.PlayWith("2,1,1", "6,1,1", string.Join(",", TestGame.Ten));
-            Assert.That(Texts.Price(poor, 0, 4), Is.EqualTo("cần 3, còn 2"));
-
-            var won = TestGame.PlayWith("6,1,1", "6,1,1", TestGame.Missed + ", 0 8 3 0");
-            Assert.That(Texts.Price(won, 0, 4), Is.Null, "the game is over");
+            var stuck = TestGame.PlayWith("0,1,1", "6,1,1", string.Join(",", TestGame.Ten));
+            Assert.That(Texts.Tip(stuck, 0, 4), Is.EqualTo("Ở đây không được về quá khứ."));
         }
 
         [Test]
@@ -186,7 +183,7 @@ namespace Caro5D.Rules.Tests
             .Select(Texts.Short), Is.EqualTo(new[] { "ngang", "dọc", "chéo \\", "chéo /" }));
 
         [Test]
-        public void Jumps_SayWhatTheyCost() => Assert.That(Texts.Spent(3), Is.EqualTo("về lại, tốn 3"));
+        public void AJump_IsNamed() => Assert.That(Texts.WentBack, Is.EqualTo("về quá khứ"));
 
         [Test]
         public void Todo_CountsTheBoardsLeft()
@@ -211,11 +208,11 @@ namespace Caro5D.Rules.Tests
             Assert.That((Texts.Status(Start, Side.O), Texts.Status(Start, Side.X)), Is.EqualTo(("Tới lượt bạn", "Máy đang nghĩ")));
             var before = TestGame.Play("0 0 0 0, 0 1 1 1, 0 2 1 0, 0 3 -1 -1".Split(", "));
             Assert.That(Texts.OfComputer(before, before.TryApply(Move.Parse("0 0 2 2 expand")).State),
-                Is.EqualTo("Máy về lại bàn 0 của timeline 0, tốn 2 năng lượng. Máy dùng thẻ Mở rộng."));
+                Is.EqualTo("Máy về lại bàn 0 của timeline 0. Máy dùng thẻ Mở rộng."));
 
             var lesson = TestGame.Play("0 0 0 0, 0 1 0 1, 0 2 1 0, 0 3 1 1".Split(", "));
             Assert.That(Texts.OfComputer(lesson, lesson.TryApply(Move.Parse("0 2 -2 0")).State),
-                Is.EqualTo("Máy về lại bàn 2 của timeline 0, tốn 1 năng lượng, để dọa thắng ở timeline +1."));
+                Is.EqualTo("Máy về lại bàn 2 của timeline 0, để dọa thắng ở timeline +1."));
         }
 
         [Test]
@@ -230,16 +227,17 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void Rules_HaveTheirParts()
         {
-            Assert.That(Texts.Rules.Split("\n\n"), Has.Length.EqualTo(11));
-            Assert.That(Texts.Rules, Does.Contain("Điểm: khi đấu với máy, lượt đi hay thì được điểm. Chặn một hàng +5, tạo hàng chỉ thiếu một quân +10, " +
-                "hai hàng như vậy mà đối thủ không chặn được cả hai +50, nhảy về quá khứ +30, dùng thẻ +20. Thắng được 100, thắng bằng hàng nối hai timeline được 250, thắng nhanh được thêm. " +
-                "Bỏ lỡ nước thắng thì từ đó chỉ còn nước thắng là được điểm."));
-            Assert.That(Texts.Rules, Does.Contain("Vượt ải: tám đối thủ, người sau mạnh hơn người trước. Thắng thì điểm thành xu để tiêu trong cửa hàng, " +
-                "nơi những món trong hộp bút làm các ván sau khác đi. Thua một ván là dừng."));
-            Assert.That(Texts.Rules, Does.StartWith("Thắng khi có 5 quân liền một hàng trên một bàn."));
+            Assert.That(Texts.Rules.Split("\n\n"), Has.Length.EqualTo(6));
+            Assert.That(Texts.Rules, Has.Length.LessThan(1700));
+            Assert.That(Texts.Rules, Does.StartWith("Thắng: 5 quân liền một hàng trên một bàn."));
             Assert.That(Texts.Rules, Does.Not.Contain("\r"));
-            Assert.That(Texts.Rules, Does.Contain("Ván đấu mở đầu bằng một bàn. Khi có người nhảy về quá khứ thì có thêm timeline, " +
-                "và nhiều bàn cùng tới lượt thì phải đánh hết trong lượt đó. Nếu không, ai cũng sẽ bỏ mặc bàn mình đang thua."));
+            foreach (var part in new[]
+            {
+                "Nhiều bàn cùng tới lượt thì đánh hết, không thì ai cũng bỏ mặc bàn mình đang thua.",
+                "Mỗi người chỉ được về một lần mỗi ván, xa bao nhiêu cũng được.",
+                "Bỏ lỡ nước thắng thì từ đó chỉ còn nước thắng là được điểm.",
+                "Thua một ván là dừng.",
+            }) Assert.That(Texts.Rules, Does.Contain(part));
         }
 
         [Test]

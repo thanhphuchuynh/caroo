@@ -7,7 +7,7 @@ namespace Caro5D.Play
     public enum Item
     {
         // The hand.
-        Battery, Tape, Compass, OldPhoto,
+        Stamp, Tape, Compass, CorrectionPen,
 
         // The points of a game.
         Highlighter, TimeCard, RedPen, Stopwatch, CleanSheet, PiggyBank, Sticker,

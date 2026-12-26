@@ -16,11 +16,8 @@ namespace Caro5D.Play
         /// <summary>Who jumped, or null for an ordinary move.</summary>
         public Side? Jumper { get; }
 
-        /// <summary>The latest board of the same timeline when this was played. A jump goes back from there, and is paid from there.</summary>
+        /// <summary>The latest board of the same timeline when this was played. A jump goes back from there.</summary>
         public int LatestThen { get; }
-
-        /// <summary>The energy that was spent.</summary>
-        public int Cost { get; }
 
         /// <summary>The rotation that was applied, or None.</summary>
         public Card Turn { get; }
@@ -30,9 +27,9 @@ namespace Caro5D.Play
 
         public IReadOnlyList<Vector2> Points { get; }
 
-        internal Arrow(Step step, (int LatestThen, int Cost) origin, params Vector2[] points)
+        internal Arrow(Step step, int latestThen, params Vector2[] points)
         {
-            (LatestThen, Cost) = origin;
+            LatestThen = latestThen;
             FromTimeline = step.Move.Timeline;
             FromBoard = step.Move.Board;
             ToTimeline = step.Stone.Timeline;
@@ -76,17 +73,17 @@ namespace Caro5D.Play
             Bounds = (min, max);
 
             var steps = new List<Step>();
-            var origins = new List<(int, int)>();
+            var latest = new List<int>();
             var replay = GameState.Start(state.Setup);
             foreach (var move in state.History)
             {
                 var next = replay.TryApply(move).State;
                 steps.Add(new Step(replay, next));
-                origins.Add((replay.Timelines.Single(t => t.Id == move.Timeline).Latest.Number, replay.JumpCost(move.Timeline, move.Board)!.Value));
+                latest.Add(replay.Timelines.Single(t => t.Id == move.Timeline).Latest.Number);
                 replay = next;
             }
             var jumps = steps.Where(s => s.IsJump).ToList();
-            Arrows = steps.Select((s, i) => s.IsJump ? Jump(s, origins[i], jumps) : new Arrow(s, origins[i], Start(s, 0), End(s))).ToList();
+            Arrows = steps.Select((s, i) => s.IsJump ? Jump(s, latest[i], jumps) : new Arrow(s, latest[i], Start(s, 0), End(s))).ToList();
 
             for (var id = 0; id < state.Setup.Timelines; id++) axes[(id, 0)] = Axes.Straight;
             foreach (var step in steps)
@@ -114,7 +111,7 @@ namespace Caro5D.Play
         /// Out of the board, up or down between two columns, and into the new board. Jumps that share these columns get a
         /// lane each. The latest one goes furthest, so it gets the lane closest to where it starts.
         /// </summary>
-        Arrow Jump(Step step, (int, int) origin, List<Step> jumps)
+        Arrow Jump(Step step, int latestThen, List<Step> jumps)
         {
             var sameColumn = jumps.Where(j => j.Move.Board == step.Move.Board).ToList();
             var lane = sameColumn.Count - 1 - sameColumn.IndexOf(step);
@@ -126,7 +123,7 @@ namespace Caro5D.Play
 
             var start = Start(step, step.Side == Side.X ? up : -up);
             var end = End(step);
-            return new Arrow(step, origin, start, new Vector2(x, start.Y), new Vector2(x, end.Y), end);
+            return new Arrow(step, latestThen, start, new Vector2(x, start.Y), new Vector2(x, end.Y), end);
         }
     }
 }

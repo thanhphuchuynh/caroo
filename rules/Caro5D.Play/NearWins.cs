@@ -54,7 +54,7 @@ namespace Caro5D.Play
         }
 
         /// <summary>True when the line is finished on an old board.</summary>
-        internal static bool IsJump(GameState state, NearWin line) => state.JumpCost(line.Missing[0].Timeline, line.Missing[0].Board) > 0;
+        internal static bool IsJump(GameState state, NearWin line) => state.IsOld(line.Missing[0].Timeline, line.Missing[0].Board);
 
         /// <summary>True when the present has not reached the line yet. An old board never waits, also when it is ahead of the present.</summary>
         internal static bool IsWaiting(GameState state, NearWin line) => !IsJump(state, line) && line.Due > Reach(state, line.Side);
@@ -86,7 +86,7 @@ namespace Caro5D.Play
             return found;
 
             bool CanJumpTo(int timeline, int board) =>
-                GameState.MoverOf(board) == side && state.JumpCost(timeline, board) <= state.Energy(side);
+                GameState.MoverOf(board) == side && state.JumpsLeft(side) > 0;
 
             void AddOnOneBoard(int timeline, Board board)
             {

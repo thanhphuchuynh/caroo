@@ -48,11 +48,11 @@ namespace Caro5D.Lab
                 + FormattableString.Invariant($"rotate {Percent(g => g.History.Any(m => m.Card.IsRotation())):F0}%");
         }
 
-        static string Hand(PlayerSetup hand) => FormattableString.Invariant($"{hand.Energy},{hand.ExpandCards},{hand.RotateCards}");
+        static string Hand(PlayerSetup hand) => FormattableString.Invariant($"{hand.Jumps},{hand.ExpandCards},{hand.RotateCards}");
 
         /// <summary>
-        /// Level A against level B, this many games with each colour. Game i uses the seeds 2i+1 and 2i+2, so the result does
-        /// not depend on the number of threads.
+        /// Level A against level B, this many games with each colour, and with the same stones at the start in both. Game i uses
+        /// the seeds 2i+1 and 2i+2, so the result does not depend on the number of threads.
         /// </summary>
         public static DuelResult Duel(GameSetup setup, Level a, Level b, int games, int threads)
         {
@@ -60,7 +60,7 @@ namespace Caro5D.Lab
             Parallel.For(0, 2 * games, new ParallelOptions { MaxDegreeOfParallelism = threads }, i =>
             {
                 var aIsX = i < games;
-                played[i] = new DuelGame(setup, new Bot(2 * i + 1, aIsX ? a : b), new Bot(2 * i + 2, aIsX ? b : a), aIsX ? Side.X : Side.O);
+                played[i] = new DuelGame(Opening.On(setup, i % games), new Bot(2 * i + 1, aIsX ? a : b), new Bot(2 * i + 2, aIsX ? b : a), aIsX ? Side.X : Side.O);
             });
             return new DuelResult(a, b, played);
         }
@@ -98,7 +98,7 @@ namespace Caro5D.Lab
                 last = side;
 
                 var move = (side == Side.X ? x : o).Choose(state);
-                if (state.JumpCost(move.Timeline, move.Board) > 0)
+                if (state.IsOld(move.Timeline, move.Board))
                 {
                     Jumps[(int)side]++;
                     jumpTurns.Add((starts.Count, side));

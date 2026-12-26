@@ -42,48 +42,47 @@ namespace Caro5D.Rules.Tests
             Assert.That(Threats.WinningMove(state)?.ToString(), Is.EqualTo("0 8 3 0"));
             Assert.That(Finish(state).Result, Is.EqualTo(GameResult.XWins));
             Assert.That(Threats.WinningMove(state, allowJumps: false), Is.Null);
-            Assert.That(Threats.WinningMove(TestGame.PlayWith("0,0,0", "6,0,0", TestGame.Missed)), Is.Null, "no energy");
+            Assert.That(Threats.WinningMove(TestGame.PlayWith("0,0,0", "6,0,0", TestGame.Missed)), Is.Null, "no jump");
         }
 
-        /// <summary>Four more stones after the win that X missed on board 8. Going back there is three turns now.</summary>
+        /// <summary>Four more stones after the win that X missed on board 8. Going back there is three turns now, and one jump as ever.</summary>
         const string MissedLongAgo = TestGame.Missed + ", 0 10 -3 0, 0 11 3 3, 0 12 3 -3, 0 13 -3 3";
 
-        static GameState WithOneEnergy(bool flatJumps, string moves) =>
-            TestGame.Play(GameState.Start(new GameSetup(new PlayerSetup(1, 0, 0, flatJumps), new PlayerSetup(1, 0, 0))), moves.Split(','));
+        static GameState WithJumps(int jumps, string moves) =>
+            TestGame.Play(GameState.Start(new GameSetup(new PlayerSetup(jumps, 0, 0), new PlayerSetup(jumps, 0, 0))), moves.Split(','));
 
         [Test]
-        public void Past_AsksTheRulesWhatGoingBackCosts()
+        public void Past_IsEveryOldBoardOfOnesOwn_WhileThereIsAJump()
         {
-            var state = WithOneEnergy(flatJumps: true, string.Join(",", TestGame.Ten));
-            Assert.That(Threats.Past(state, Side.X).Select(p => p.Board.Number), Is.EqualTo(new[] { 8, 6, 4, 2, 0 }));
-            Assert.That(Threats.Past(state, Side.O).Select(p => p.Board.Number), Is.EqualTo(new[] { 9 }), "O pays for every turn");
+            var moves = string.Join(",", TestGame.Ten);
+            Assert.That(Threats.Past(WithJumps(1, moves), Side.X).Select(p => p.Board.Number), Is.EqualTo(new[] { 8, 6, 4, 2, 0 }));
+            Assert.That(Threats.Past(WithJumps(1, moves), Side.O).Select(p => p.Board.Number), Is.EqualTo(new[] { 9, 7, 5, 3, 1 }));
+            Assert.That(Threats.Past(WithJumps(0, moves), Side.X), Is.Empty);
         }
 
         [Test]
-        public void MissedWinLongAgo_IsFoundWithFlatJumps()
+        public void MissedWinLongAgo_IsFound()
         {
-            var state = WithOneEnergy(flatJumps: true, MissedLongAgo);
+            var state = WithJumps(1, MissedLongAgo);
             Assert.That(Threats.WinningMove(state)?.ToString(), Is.EqualTo("0 8 3 0"));
             Assert.That(Finish(state).Result, Is.EqualTo(GameResult.XWins));
             Assert.That(new Bot(1).Choose(state).ToString(), Is.EqualTo("0 8 3 0"));
             Assert.That(Texts.Chance(state), Is.EqualTo("X can win now, back on board 8 of timeline 0"));
-            Assert.That(Texts.Price(state, 0, 8), Is.EqualTo("1 energy"));
 
-            var usual = WithOneEnergy(flatJumps: false, MissedLongAgo);
-            Assert.That(Threats.WinningMove(usual), Is.Null);
-            Assert.That(Texts.Chance(usual), Is.Empty);
-            Assert.That(Texts.Price(usual, 0, 8), Is.EqualTo("costs 3, you have 1"));
+            var stuck = WithJumps(0, MissedLongAgo);
+            Assert.That(Threats.WinningMove(stuck), Is.Null);
+            Assert.That(Texts.Chance(stuck), Is.Empty);
         }
 
-        /// <summary>Also with flat jumps for both sides: the search has to find the wins on old boards that only they put in reach.</summary>
+        /// <summary>With one jump each, as in a game, and with many.</summary>
         [Test]
-        public void WinningMove_MatchesBruteForce([Values] bool flatJumps)
+        public void WinningMove_MatchesBruteForce([Values(1, 6)] int jumps)
         {
             int wins = 0, onlyByJumping = 0, mixedSizes = 0;
             Parallel.For(0, 200, seed =>
             {
                 var random = new Random(seed);
-                var state = GameState.Start(new GameSetup(new PlayerSetup(6, 1, 1, flatJumps), new PlayerSetup(6, 1, 1, flatJumps)));
+                var state = GameState.Start(new GameSetup(new PlayerSetup(jumps, 1, 1), new PlayerSetup(jumps, 1, 1)));
                 while (state.Result == GameResult.InProgress)
                 {
                     if (state.PlayableTimelines.Count <= 2)

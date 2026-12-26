@@ -184,20 +184,14 @@ namespace Caro5D.Play
             return null;
         }
 
-        /// <summary>Old boards the side can pay to jump back to, the cheapest of each timeline first.</summary>
+        /// <summary>Old boards the side can go back to, the latest of each timeline first. None when it has no jump left.</summary>
         public static List<(Timeline Timeline, Board Board)> Past(GameState state, Side side)
         {
             var past = new List<(Timeline, Board)>();
-            var energy = state.Energy(side);
-            if (energy == 0 || state.JumpsLeft(side) == 0) return past;
+            if (state.JumpsLeft(side) == 0) return past;
             foreach (var timeline in state.Timelines)
                 for (var number = timeline.Latest.Number - 1; number >= timeline.FirstNumber; number--)
-                {
-                    if (GameState.MoverOf(number) != side) continue;
-                    // An older board never costs less.
-                    if (state.JumpCost(timeline.Id, number) > energy) break;
-                    past.Add((timeline, timeline.BoardAt(number)!));
-                }
+                    if (GameState.MoverOf(number) == side) past.Add((timeline, timeline.BoardAt(number)!));
             return past;
         }
     }

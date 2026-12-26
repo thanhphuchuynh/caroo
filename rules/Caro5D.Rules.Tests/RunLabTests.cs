@@ -23,8 +23,11 @@ namespace Caro5D.Rules.Tests
         /// </summary>
         static readonly Runs.Chooser Hopeless = (run, state, seed) => First(state, cell => (cell.X + 2 * cell.Y) % 5 != 0);
 
-        /// <summary>Fills the middle row from the left. Against a hopeless one that is five in a row with the fifth stone.</summary>
-        static readonly Runs.Chooser Straight = (run, state, seed) => First(state, cell => cell.Y == 0);
+        /// <summary>
+        /// Fills the lowest row from the left, where no stone lies at the start. Against a hopeless one that is five in a row
+        /// with the fifth stone.
+        /// </summary>
+        static readonly Runs.Chooser Straight = (run, state, seed) => First(state, cell => cell.Y == 3);
 
         static Run Won(Run run, int points) => run.AfterGame(run.Player == Side.X ? GameResult.XWins : GameResult.OWins, points);
 
@@ -80,20 +83,20 @@ namespace Caro5D.Rules.Tests
         {
             var lost = new PlayedRun(Lost(Run.Start(0, All))) { Held = { new Item[0] } };
 
-            var two = new[] { Item.Battery, Item.Tape };
-            var further = new PlayedRun(Lost(Won(Won(Run.Start(1, All), 200).LeaveShop().Holding(Item.Battery), 300).LeaveShop().Holding(Item.Tape)))
+            var two = new[] { Item.Stamp, Item.Tape };
+            var further = new PlayedRun(Lost(Won(Won(Run.Start(1, All), 200).LeaveShop().Holding(Item.Stamp), 300).LeaveShop().Holding(Item.Tape)))
             {
                 Paid = { 200, 300 },
-                Held = { new Item[0], new[] { Item.Battery }, two },
+                Held = { new Item[0], new[] { Item.Stamp }, two },
                 Shops =
                 {
-                    new[] { (Item.Battery, true, true), (Item.Eraser, false, false), (Item.Tape, true, false) },
+                    new[] { (Item.Stamp, true, true), (Item.Eraser, false, false), (Item.Tape, true, false) },
                     new[] { (Item.Tape, true, true), (Item.Compass, false, false), (Item.Hourglass, false, false) },
                 },
             };
 
             var end = Won(Run.Start(2, All), 100).LeaveShop().Holding(Item.Tape);
-            var cleared = new PlayedRun(end) { Paid = { 100 }, Held = { new Item[0] }, Shops = { new[] { (Item.Tape, true, true), (Item.Battery, true, false) } } };
+            var cleared = new PlayedRun(end) { Paid = { 100 }, Held = { new Item[0] }, Shops = { new[] { (Item.Tape, true, true), (Item.Stamp, true, false) } } };
             for (var game = 2; game <= 8; game++)
             {
                 cleared.Held.Add(end.Items);
@@ -118,7 +121,7 @@ namespace Caro5D.Rules.Tests
                 "coins of a win     150   250   300   400   500   600   700   800",
                 "shops 9 | the coins were enough for an item in 3 (33%) | items at the end 1.0 | of cleared runs 1.0",
                 "item            in reach  bought | in game 2 held by  beat | not held by  beat",
-                "Battery                2       1 |                 1   2.0 |           1   8.0",
+                "Stamp                  2       1 |                 1   2.0 |           1   8.0",
                 "Tape                   3       2 |                 1   8.0 |           1   2.0",
                 "Compass                0       0 |                 0     - |           2   5.0",
                 "Eraser                 0       0 |                 0     - |           2   5.0",
@@ -139,7 +142,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void TheBuyer_TakesTheFirstPlaceItCan_UntilNothingCanBeBought()
         {
-            var three = new[] { Item.Battery, Item.Tape, Item.Eraser };
+            var three = new[] { Item.Stamp, Item.Tape, Item.Eraser };
             var prices = three.Select(Run.PriceOf).ToList();
             foreach (var coins in new[] { 0, prices.Min() - 1, prices.Min(), prices.Max(), prices.Sum() - prices.Max(), prices.Sum() - 1, prices.Sum() })
             {
@@ -217,11 +220,11 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void RunWith_HoldsTheItem_FromTheFirstGame()
         {
-            foreach (var played in Runs.Play(2, Level.Easy, All, Item.Battery, 2))
+            foreach (var played in Runs.Play(2, Level.Easy, All, Item.Stamp, 2))
             {
-                Assert.That(played.Held[0], Is.EqualTo(new[] { Item.Battery }));
-                Assert.That(played.End.Items[0], Is.EqualTo(Item.Battery), "and it stays");
-                Assert.That(played.Shops.SelectMany(shop => shop).Select(offer => offer.Item), Has.None.EqualTo(Item.Battery), "no shop shows what is held");
+                Assert.That(played.Held[0], Is.EqualTo(new[] { Item.Stamp }));
+                Assert.That(played.End.Items[0], Is.EqualTo(Item.Stamp), "and it stays");
+                Assert.That(played.Shops.SelectMany(shop => shop).Select(offer => offer.Item), Has.None.EqualTo(Item.Stamp), "no shop shows what is held");
             }
 
             // The first game is played and paid with the item: the clean sheet pays for a win without a card.
@@ -229,13 +232,13 @@ namespace Caro5D.Rules.Tests
             var with = Runs.Play(2, All, Item.CleanSheet, Straight, Hopeless);
             Assert.That(with.Paid[0], Is.EqualTo(without.Paid[0] + Scoring.CleanSheet));
 
-            var energy = new List<int>();
-            Runs.Play(2, All, Item.Battery, (run, state, seed) =>
+            var stones = new List<int>();
+            Runs.Play(2, All, Item.Stamp, (run, state, seed) =>
             {
-                if (run.Stage == 0 && state.History.Count == 0) energy.Add(state.Energy(Side.X));
+                if (run.Stage == 0 && state.History.Count == 0) stones.Add(state.Setup.X.Stones.Count);
                 return Hopeless(run, state, seed);
             });
-            Assert.That(energy.Distinct(), Is.EqualTo(new[] { 8 }));
+            Assert.That(stones.Distinct(), Is.EqualTo(new[] { 3 }));
         }
 
         static string Printed(params string[] arguments)
@@ -264,7 +267,7 @@ namespace Caro5D.Rules.Tests
 
             Assert.That(WithoutTheTime(Printed("run", "2", "easy")), Is.EqualTo(Expected(All, null)));
             Assert.That(WithoutTheTime(Printed("run", "2", "Easy", "first")), Is.EqualTo(Expected(RunBook.New.Unlocked, null)), "the eight of a first run");
-            Assert.That(WithoutTheTime(Printed("run-with", "oldphoto", "2", "easy")), Is.EqualTo(Expected(All, Item.OldPhoto)));
+            Assert.That(WithoutTheTime(Printed("run-with", "correctionpen", "2", "easy")), Is.EqualTo(Expected(All, Item.CorrectionPen)));
             Assert.That(Printed("run", "1", "easy"), Does.Match(@"\ntook \d+ s\r?\n$"));
         }
     }

@@ -15,6 +15,9 @@ namespace Caro5D.Rules.Tests
         /// <summary>Two boards from the first turn on, as the start screen can set it: rows over both come early.</summary>
         public static GameSetup TwoTimelines { get; } = new GameSetup(new PlayerSetup(6, 1, 1), new PlayerSetup(6, 1, 1), 2);
 
+        /// <summary>The same, and each side goes back once, as in every game that people play: for whole games of the computer.</summary>
+        public static GameSetup TwoTimelinesOneJump { get; } = new GameSetup(new PlayerSetup(1, 1, 1), new PlayerSetup(1, 1, 1), 2);
+
         public static GameSetup TwoTimelinesNoCards { get; } = new GameSetup(new PlayerSetup(6, 0, 0), new PlayerSetup(6, 0, 0), 2);
 
         /// <summary>Ten ordinary moves on the first timeline. Nobody is close to winning and X moves next.</summary>
@@ -41,14 +44,14 @@ namespace Caro5D.Rules.Tests
 
         public static Board Empty(int radius) => Board.Start(radius, 0, new Cell[0], new Cell[0]);
 
-        /// <summary>Plays comma-separated moves. Each hand is "energy,expandCards,rotateCards", and ",flat" after that for flat jumps.</summary>
+        /// <summary>Plays comma-separated moves. Each hand is "jumps,expandCards,rotateCards".</summary>
         public static GameState PlayWith(string x, string o, string moves) =>
             Play(GameState.Start(new GameSetup(Hand(x), Hand(o))), moves.Split(','));
 
         static PlayerSetup Hand(string text)
         {
-            var parts = text.Split(',').Take(3).Select(int.Parse).ToArray();
-            return new PlayerSetup(parts[0], parts[1], parts[2], text.EndsWith(",flat"));
+            var parts = text.Split(',').Select(int.Parse).ToArray();
+            return new PlayerSetup(parts[0], parts[1], parts[2]);
         }
 
         public static GameState Play(params string[] moves) => Play(GameState.Start(TestGame.OneTimeline), moves);
@@ -78,7 +81,7 @@ namespace Caro5D.Rules.Tests
             text.AppendLine($"{state.Result} present {state.PresentNumber} to move {state.ToMove} " +
                             $"on [{string.Join(" ", state.PlayableTimelines)}]");
             foreach (var side in new[] { Side.X, Side.O })
-                text.AppendLine($"{side} {state.Energy(side)} {state.ExpandCards(side)} {state.RotateCards(side)}");
+                text.AppendLine($"{side} {state.JumpsLeft(side)} {state.ExpandCards(side)} {state.RotateCards(side)}");
             foreach (var timeline in state.Timelines)
                 foreach (var board in timeline.Boards)
                     text.AppendLine($"{timeline.Id}:{board.Number} r{board.Radius} " +

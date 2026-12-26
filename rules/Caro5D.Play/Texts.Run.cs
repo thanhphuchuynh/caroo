@@ -9,10 +9,10 @@ namespace Caro5D.Play
     {
         public static string NameOf(Item item) => item switch
         {
-            Item.Battery => Say("Battery", "Pin"),
+            Item.Stamp => Say("Stamp", "Con dấu"),
             Item.Tape => Say("Tape", "Băng dính"),
             Item.Compass => Say("Compass", "Com-pa"),
-            Item.OldPhoto => Say("Old photo", "Ảnh cũ"),
+            Item.CorrectionPen => Say("Correction pen", "Bút xóa"),
             Item.Highlighter => Say("Highlighter", "Bút dạ quang"),
             Item.TimeCard => Say("Time card", "Thẻ thời gian"),
             Item.RedPen => Say("Red pen", "Bút đỏ"),
@@ -31,10 +31,10 @@ namespace Caro5D.Play
         /// <summary>What an item does, in one line of the shop.</summary>
         public static string About(Item item) => item switch
         {
-            Item.Battery => Say("+2 energy in every game", "+2 năng lượng mỗi ván"),
+            Item.Stamp => Say("You start with one more stone on the board", "Bạn bắt đầu với thêm một quân trên bàn"),
             Item.Tape => Say("One more Expand card", "Thêm một thẻ Mở rộng"),
             Item.Compass => Say("One more Rotate card", "Thêm một thẻ Xoay"),
-            Item.OldPhoto => Say("The opponent starts with 2 energy less", "Đối thủ bắt đầu với ít hơn 2 năng lượng"),
+            Item.CorrectionPen => Say("The opponent starts with one stone less", "Đối thủ bắt đầu với ít hơn một quân"),
             Item.Highlighter => Say("Rows across two boards pay double", "Hàng nối hai bàn được điểm gấp đôi"),
             Item.TimeCard => Say("Going back in time pays 40 more", "Nhảy về quá khứ được thêm 40"),
             Item.RedPen => Say("A double threat pays +100", "Dọa đôi được +100"),
@@ -44,7 +44,7 @@ namespace Caro5D.Play
             Item.Sticker => Say("The first item of every shop costs half", "Món đầu tiên của mỗi cửa hàng giảm nửa giá"),
             Item.Eraser => Say("Once per game: take back your last turn, also after the computer has answered", "Mỗi ván một lần: xóa lượt vừa đi, kể cả khi máy đã đáp lại"),
             Item.Magnifier => Say("Once per game: a hint for your turn", "Mỗi ván một lần: gợi ý cho lượt của bạn"),
-            Item.Hourglass => Say("Go back in time twice in a game, for 1 energy each", "Được về quá khứ hai lần mỗi ván, mỗi lần tốn 1 năng lượng"),
+            Item.Hourglass => Say("Go back in time twice in a game", "Được về quá khứ hai lần mỗi ván"),
             Item.BigSheet => Say("Games start on boards of 9 by 9", "Ván bắt đầu với bàn 9x9"),
             Item.SecondNotebook => Say("Games start with two timelines", "Ván bắt đầu với hai timeline"),
             _ => throw new ArgumentOutOfRangeException(nameof(item), item, null),
@@ -67,7 +67,7 @@ namespace Caro5D.Play
 
         /// <summary>
         /// Everything about an opponent that is not the usual game, before the game: its level, how it slips, what it holds
-        /// when that is not 6 energy and one card of each kind, and its twist. The computer never holds what the player
+        /// when that is not one card of each kind, and its twist. The computer never holds what the player
         /// cannot read here.
         /// </summary>
         public static string About(Opponent opponent)
@@ -77,8 +77,7 @@ namespace Caro5D.Play
             else if (opponent.Slips >= 0.08) parts.Add(Say("slips now and then", "thỉnh thoảng đi hớ"));
             else if (opponent.Slips > 0) parts.Add(Say("rarely slips", "hiếm khi đi hớ"));
 
-            var (energy, cards) = (opponent.Hand.Energy, (Expand: opponent.Hand.ExpandCards, Rotate: opponent.Hand.RotateCards));
-            if (energy != 6) parts.Add(Say($"{energy} energy", $"{energy} năng lượng"));
+            var cards = (Expand: opponent.Hand.ExpandCards, Rotate: opponent.Hand.RotateCards);
             // That twist says all there is to say about cards.
             if (opponent.Twist == Twist.NobodyHasCards) parts.Add(Say("no cards for anybody", "không ai có thẻ"));
             else if (cards == (0, 0)) parts.Add(Say("no cards", "không có thẻ"));

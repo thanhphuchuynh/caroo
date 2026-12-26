@@ -116,7 +116,7 @@
     white-space: normal;
 }
 
-.cover .big, .cover .title, .cover .number-of-energy, .cover .main, .cover .main Label {
+.cover .big, .cover .title, .cover .main, .cover .main Label {
     -unity-font-definition: resource("Mali-Bold");
 }
 
@@ -236,25 +236,6 @@ Button:disabled {
     width: 46px;
     height: 46px;
     margin-right: 10px;
-}
-
-.large-glyph {
-    width: 60px;
-    height: 60px;
-    align-self: center;
-}
-
-.energy {
-    flex-grow: 1;
-}
-
-.dots {
-    height: 20px;
-    margin-top: 2px;
-}
-
-.dots.two-rows {
-    height: 39px;
 }
 
 .hand .card {
@@ -638,65 +619,6 @@ Button.solved {
 #card ScrollView {
     flex-shrink: 1;
     margin: 8px 0;
-}
-
-#card .choice {
-    width: 232px;
-    margin: 8px 12px;
-    padding: 14px 16px;
-    align-items: center;
-}
-
-#choices .choice:first-child {
-    rotate: -1.5deg;
-}
-
-#choices .choice:last-child {
-    rotate: 1.5deg;
-}
-
-.choice .card {
-    width: 94px;
-    flex-direction: column;
-    padding: 6px 4px;
-}
-
-.choice .card .picture {
-    width: 40px;
-    height: 40px;
-    margin: 0 0 2px 0;
-}
-
-/* A card that is not taken. */
-.choice .card:enabled {
-    opacity: 0.5;
-}
-
-.choice .card.on:enabled {
-    opacity: 1;
-}
-
-.round {
-    width: 32px;
-    height: 32px;
-    padding: 0;
-    border-radius: 16px;
-}
-
-.cover .round .caption {
-    font-size: 20px;
-}
-
-.cover .number-of-energy {
-    width: 46px;
-    font-size: 26px;
-    -unity-text-align: middle-center;
-}
-
-.all-energy {
-    width: 114px;
-    height: 39px;
-    margin: 3px 0 6px 0;
 }
 
 #card .main {

@@ -235,8 +235,8 @@ namespace Caro5D.Game
         IEnumerator Replay(App app, string record)
         {
             var game = GameRecord.Read(record);
-            app.Hud.Choose(game.Setup);
-            yield return PlayTogether(app);
+            app.Hud.ShowStart(false);
+            app.StartGame(game.Setup);
             int moves = 0, notices = 0;
             foreach (var move in game.History)
             {
@@ -443,15 +443,15 @@ namespace Caro5D.Game
             {
                 yield return Click(app, button);
                 var chosen = app.Hud.Chosen;
-                if ((chosen.Timelines, chosen.X.ExpandCards, chosen.O.RotateCards) != (timelines, cards, cards))
+                if ((chosen.Timelines, chosen.X.ExpandCards, chosen.O.RotateCards) != (timelines, cards, cards) || !app.Rig.Surface.panel.visualTree.Q(button).ClassListContains("on"))
                     Debug.LogError($"{button} has {chosen.Timelines} timelines and {chosen.X.ExpandCards} cards");
             }
-            foreach (var button in new[] { "less-X", "play-O", "two-timelines", "level-Normal", "language-Vietnamese", "less-X", "more-O", "start-rotate-O", "play" }) yield return Click(app, button);
+            foreach (var button in new[] { "full-game", "play-O", "two-timelines", "level-Normal", "language-Vietnamese", "play" }) yield return Click(app, button);
             var setup = app.Session.State.Setup;
-            var got = string.Join(" ", new[] { setup.X, setup.O }.Select(p => $"{p.Energy},{p.ExpandCards},{p.RotateCards}"));
+            var got = string.Join(" ", new[] { setup.X, setup.O }.Select(p => $"{p.Jumps},{p.ExpandCards},{p.RotateCards},{p.Stones.Count}"));
             if (app.Level != Level.Normal) Debug.LogError($"the computer plays {app.Level}");
             // The button for two timelines was pressed once, and that turned them on.
-            if (got != "4,0,0 7,0,1" || setup.Timelines != 2) Debug.LogError($"the game starts with {got} and {setup.Timelines} timelines");
+            if (got != "1,1,1,2 1,1,1,2" || setup.Timelines != 2) Debug.LogError($"the game starts with {got} and {setup.Timelines} timelines");
             var turn = app.Rig.Surface.panel.visualTree.Q("turn").Q<Label>().text;
 
             // The ruler stays as low as the camera takes for granted, or it lies over the boards. The panel needs some frames for its layout.
@@ -745,6 +745,9 @@ namespace Caro5D.Game
             return cells.Select(cell => new Move(timeline.Id, timeline.Latest.Number, cell)).First(move => state.TryApply(move).Error == MoveError.None);
         }
 
+        /// <summary>A row where no stone lies at the start. Five stones lie in five rows at most, and here are six.</summary>
+        static int FreeRow(GameState state) => Enumerable.Range(-2, 6).First(y => state.Setup.X.Stones.Concat(state.Setup.O.Stones).All(c => c.Y != y));
+
         /// <summary>
         /// A game against the computer pays points while it goes on. What a turn paid pops by the player's label with a tick
         /// for each, the label adds it up, a stone taken back takes its points back, and the strip of a game that was won says
@@ -783,6 +786,7 @@ namespace Caro5D.Game
                 if (Coins(coinsBefore) != fresh.Count) Debug.LogError($"{when}: {Coins(coinsBefore)} coins were heard for {fresh.Count} payments");
             }
 
+            app.WithoutStones = true;
             yield return Click(app, "play-X");
             yield return Click(app, "first-game");
             // Rows over two boards pay the most, and come soonest with two of them.
@@ -898,7 +902,7 @@ namespace Caro5D.Game
         static Move InARow(GameState state)
         {
             var timeline = state.Timelines.First(t => state.PlayableTimelines.Contains(t.Id));
-            return Enumerable.Range(-2, 5).Select(x => new Move(timeline.Id, timeline.Latest.Number, new Cell(x, -2))).Concat(Ordinary(state))
+            return Enumerable.Range(-2, 5).Select(x => new Move(timeline.Id, timeline.Latest.Number, new Cell(x, FreeRow(state)))).Concat(Ordinary(state))
                 .First(move => state.TryApply(move).Error == MoveError.None);
         }
 
@@ -920,7 +924,7 @@ namespace Caro5D.Game
                 yield return null;
                 yield return null;
             }
-            Move On(int timeline, int x) => new Move(timeline, app.Session.State.Timelines.Single(t => t.Id == timeline).Latest.Number, new Cell(x, 0));
+            Move On(int timeline, int x) => new Move(timeline, app.Session.State.Timelines.Single(t => t.Id == timeline).Latest.Number, new Cell(x, FreeRow(app.Session.State)));
             // Five in a row on the one board, against a computer that plays far away.
             IEnumerator Win(int from = 0)
             {
@@ -1109,7 +1113,7 @@ namespace Caro5D.Game
             }
 
             // A run that has the two things that help, bought in its first shop like any others.
-            var run = Caro5D.Play.Run.Start(1, new[] { Item.Eraser, Item.Magnifier, Item.Battery }).AfterGame(GameResult.XWins, 5000);
+            var run = Caro5D.Play.Run.Start(1, new[] { Item.Eraser, Item.Magnifier, Item.Stamp }).AfterGame(GameResult.XWins, 5000);
             foreach (var item in new[] { Item.Eraser, Item.Magnifier }) run = run.Buy(run.Offers.ToList().IndexOf(item));
             app.Think = (seed, level, state) => InARow(state);
             app.ContinueWith(run.LeaveShop());
@@ -1203,10 +1207,10 @@ namespace Caro5D.Game
                 yield return null;
                 yield return null;
             }
-            Move On(int timeline, int x, Card card = Card.None) => new Move(timeline, app.Session.State.Timelines.Single(t => t.Id == timeline).Latest.Number, new Cell(x, 0), card);
+            Move On(int timeline, int x, Card card = Card.None) => new Move(timeline, app.Session.State.Timelines.Single(t => t.Id == timeline).Latest.Number, new Cell(x, FreeRow(app.Session.State)), card);
 
             // Three opponents are beaten, and the Tape was bought on the way.
-            var run = Caro5D.Play.Run.Start(1, new[] { Item.Tape, Item.Battery, Item.Compass }).AfterGame(GameResult.XWins, 1000);
+            var run = Caro5D.Play.Run.Start(1, new[] { Item.Tape, Item.Stamp, Item.Compass }).AfterGame(GameResult.XWins, 1000);
             run = run.Buy(run.Offers.ToList().IndexOf(Item.Tape)).LeaveShop().AfterGame(GameResult.XWins, 0).LeaveShop().AfterGame(GameResult.XWins, 0).LeaveShop();
             app.Think = (seed, level, state) => FarAway(state);
             app.ContinueWith(run);
@@ -1271,6 +1275,7 @@ namespace Caro5D.Game
             Vector2 At(int board, int x, int y) => app.Rig.ToPanel(app.View.InSpace(new Spot(0, board, new Cell(x, y))));
             int Stones() => app.Session.State.History.Count;
 
+            app.WithoutStones = true;
             app.Think = (seed, level, state) => FarAway(state);
             yield return null;
             yield return null;
@@ -1327,8 +1332,7 @@ namespace Caro5D.Game
         }
 
         /// <summary>
-        /// The three things that change the rules, all at once: two boards of 9 by 9 to play, and going back twice, however far
-        /// for one energy.
+        /// The three things that change the rules, all at once: two boards of 9 by 9 to play, and going back twice, however far.
         /// </summary>
         IEnumerator RuleItems(App app)
         {
@@ -1338,7 +1342,7 @@ namespace Caro5D.Game
             app.Think = (seed, level, state) => FarAway(state);
             app.ContinueWith(run.LeaveShop());
             var state = app.Session.State;
-            if (state.Timelines.Count != 2 || state.Timelines.Any(t => t.Latest.Radius != 4) || !state.Setup.X.FlatJumps || state.Setup.O.FlatJumps)
+            if (state.Timelines.Count != 2 || state.Timelines.Any(t => t.Latest.Radius != 4) || (state.Setup.X.Jumps, state.Setup.O.Jumps) != (2, 1))
             {
                 Debug.LogError($"the game has {state.Timelines.Count} timelines and boards of radius {state.Timelines[0].Latest.Radius}");
                 yield break;
@@ -1356,14 +1360,14 @@ namespace Caro5D.Game
                 }
             if (root.Q("undo").enabledSelf) Debug.LogError("in a run a turn that the computer answered can be taken back");
 
-            // Back to the first board, and once more: three turns each time, one energy.
+            // Back to the first board, and once more: three turns each time.
             for (var jump = 1; jump <= 2; jump++)
             {
                 yield return Play(app, new Move(0, 0, new Cell(jump - 1, 0)));
                 yield return WaitUntil(() => !app.IsBusy && !app.Session.IsComputersTurn, "the computer");
                 state = app.Session.State;
-                if (state.Timelines.Count != 2 + jump || state.Energy(Side.X) != 6 - jump || root.Q<Label>("jumps-X").text != Texts.JumpsLeft(2 - jump))
-                    Debug.LogError($"after going back {jump} times: {state.Energy(Side.X)} energy, {state.Timelines.Count} timelines, \"{root.Q<Label>("jumps-X").text}\", \"{app.Hud.Message}\"");
+                if (state.Timelines.Count != 2 + jump || state.JumpsLeft(Side.X) != 2 - jump || root.Q<Label>("jumps-X").text != Texts.JumpsLeft(2 - jump))
+                    Debug.LogError($"after going back {jump} times: {state.JumpsLeft(Side.X)} left, {state.Timelines.Count} timelines, \"{root.Q<Label>("jumps-X").text}\", \"{app.Hud.Message}\"");
             }
             foreach (var item in new[] { Item.Hourglass, Item.BigSheet, Item.SecondNotebook })
                 if (!IsShown(root.Q($"item-{item}"))) Debug.LogError($"{item} is not on the label of the player");
@@ -1378,6 +1382,7 @@ namespace Caro5D.Game
             var root = app.Rig.Surface.panel.visualTree;
             string Says(Side side) => root.Q<Label>($"jumps-{side}") is Label label && IsShown(label) ? label.text : "(none)";
             app.Think = (seed, level, state) => FarAway(state);
+            app.WithoutStones = true;
             yield return Click(app, "full-game");
             yield return Click(app, "play");
             foreach (var x in new[] { 0, 1, 2 })
@@ -1399,10 +1404,10 @@ namespace Caro5D.Game
             if (app.Session.State != before || app.Session.Pending != null || app.Hud.Message != Texts.Of(MoveError.NoJumpLeft, before, new Move(old.Timeline, old.Board, old.Cell)))
                 Debug.LogError($"going back a second time says \"{app.Hud.Message}\", with a preview: {app.Session.Pending != null}");
 
-            // The lesson has no limit, and says nothing of one.
+            // The lesson is a game like every other: one can go back once.
             app.StartLesson();
             yield return null;
-            if (Says(Side.X) != "(none)") Debug.LogError($"in the lesson the label says \"{Says(Side.X)}\"");
+            if (Says(Side.X) != Texts.JumpsLeft(1)) Debug.LogError($"in the lesson the label says \"{Says(Side.X)}\"");
         }
 
         /// <summary>Five things is the most. The shop says so, sells nothing more, and sells again when one is dropped.</summary>
@@ -1441,7 +1446,7 @@ namespace Caro5D.Game
         }
 
         static IEnumerable<Move> Ordinary(GameState state) =>
-            state.LegalMoves().Where(m => m.Card == Card.None && state.JumpCost(m.Timeline, m.Board) == 0);
+            state.LegalMoves().Where(m => m.Card == Card.None && !state.IsOld(m.Timeline, m.Board));
 
         /// <summary>An ordinary first stone of the puzzle after which no win is left in its turns.</summary>
         static Move Spoiling(PuzzleRun run)
@@ -1594,6 +1599,7 @@ namespace Caro5D.Game
         /// <summary>A wrong stone is taken back with the button, and the right one can be played instead.</summary>
         IEnumerator Undo(App app)
         {
+            app.WithoutStones = true;
             yield return PlayTogether(app);
             var (wrong, right) = (new Spot(0, 0, new Cell(2, 2)), new Spot(0, 0, new Cell(0, 0)));
             yield return Click(app, app.Rig.ToPanel(app.View.InSpace(wrong)));

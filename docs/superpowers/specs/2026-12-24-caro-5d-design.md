@@ -54,8 +54,8 @@ Game caro có du hành thời gian và nhiều timeline, lấy cảm hứng từ
   | **Mỗi người một lần** | **3** | công bằng, một câu là hiểu, 25% ván Hard thắng bằng hàng xuyên bàn |
   | Đóng một timeline khi có cái thứ tư | 5 | hàng xuyên bàn gần như biến mất (1–5% ở Hard), ván dài tới 95 lượt |
 
-  File ván ghi `jumps 1` sau tay bài. File cũ không có chữ đó thì không giới hạn, nên vẫn đọc được. Bài học và câu đố cũng không giới hạn.
-- Mỗi người có 6 năng lượng, không hồi. **[Bạn chọn]**
+- **Không còn năng lượng (từ 26/12/2026).** Lúc đầu mỗi người có 6 năng lượng, lùi 1 lượt tốn 1. Từ khi mỗi người chỉ được về một lần, 90% số lần nhảy tốn đúng 1 và cuối ván còn thừa khoảng 5 trên 6. Bỏ hẳn thì ván đấu y như cũ: 20 lượt, 1,55 lần nhảy (trước 1,56), 16% thắng xuyên bàn (trước 15%). Nên luật còn một câu: mỗi người về quá khứ một lần, xa bao nhiêu cũng được.
+- **Ván mở đầu với 4 quân có sẵn (từ 26/12/2026)**, mỗi bên 2, mỗi ván một khác. O nằm sát tâm, X ở vòng ngoài, vì X đi trước. Trên bàn trống, đòn dọa đầu tiên tới lượt 11 trên 20 mới có. Với 4 quân thì có ở lượt 7 trên 16. X thắng 56% (900 ván Normal, sai số 2 điểm). Đặt đối xứng qua tâm thì Hard cầm X thắng 67% (60 ván), nên không chọn.
 - Mỗi người có 1 thẻ mở rộng. **[Bạn chọn]**
 - Mỗi người có 1 thẻ xoay. **[Bạn chọn có thẻ, số lượng là đề xuất]**
 
@@ -77,15 +77,14 @@ Khi tới lượt, thay vì đánh quân, người chơi chọn một bàn cũ:
 
 - Bàn đó phải là lúc mình tới lượt, ở bất kỳ timeline nào.
 - Phải đánh vào ô chưa từng được đánh từ bàn đó. Nếu không, timeline mới sẽ trùng timeline đã có.
-- **Giá**: lùi 1 lượt của mình tốn 1 năng lượng, lùi 5 lượt tốn 5. **[Bạn chọn]** Công thức: `làm tròn lên((số bàn mới nhất của timeline đó − số bàn được chọn) / 2)`.
-  - Phải làm tròn, vì timeline đích có thể đang dừng ở lượt đối thủ. Ví dụ timeline đó dừng ở bàn 9, X nhảy về bàn 6: hiệu là 3, X lùi 2 lượt của mình, tốn 2.
+- Mỗi người một lần mỗi ván, lùi xa bao nhiêu cũng được.
 - Quân vừa đánh tạo timeline mới. Timeline cũ giữ nguyên.
 - Timeline của X xếp lên trên cùng, timeline của O xếp xuống dưới cùng. **[Đề xuất]** Vị trí này quyết định timeline nào kề nhau.
   - Timeline mới luôn nằm ở mép ngoài, không chen vào giữa. Hai timeline đã kề nhau thì kề nhau tới hết ván.
   - Timeline mới có thể không kề timeline mẹ. Thứ tự nhảy vì vậy là một phần của chiến thuật.
 - Sau khi nhảy, áp dụng lại mục 3.3. Thường là đối thủ đi tiếp ở timeline mới. Nếu bàn được nhảy về vẫn đi trước bàn đang phải đánh, người vừa nhảy còn phải đánh tiếp bàn đang chờ.
 
-Ví dụ X đang ở bàn 10, nhảy về bàn 4, tốn 3 năng lượng:
+Ví dụ X đang ở bàn 10, nhảy về bàn 4:
 
 ```
 Timeline +1             ┌─ 5 ─ 6 ─ 7 ...    đánh ở đây trước
@@ -164,7 +163,7 @@ Bàn mới nhất đã kín ô thì timeline đó đóng, không tính vào mụ
 - **Không có hàng 5 xuyên thời gian.** Quân caro đứng yên, nên một quân nằm qua 5 bàn sẽ tự thành hàng 5.
 - **Chỉ tính quân đánh trực tiếp, và cần ít nhất 2 quân mỗi bên.** Nếu không, bị chặn hàng 4 thì chỉ cần nhảy về, đánh ô thứ 5 là thắng. Timeline mới chỉ có 1 quân đánh trực tiếp, nên đối thủ luôn còn một lượt để đáp trả.
 - **Quân địch chặn xuyên bàn.** Khi timeline mới đuổi kịp timeline cũ, một người được đánh hai bàn liên tiếp. Nếu chỉ chặn được trên đúng bàn còn thiếu quân, phép dò ở mục 3.10 thấy X thắng chắc muộn nhất từ bàn 6.
-- **Năng lượng không hồi.** Mỗi lần nhảy tốn ít nhất 1, nên cả ván có tối đa 12 lần nhảy và 13 timeline.
+- **Mỗi người chỉ về quá khứ một lần.** Nên cả ván có tối đa 3 timeline, và một lượt không bao giờ quá 3 bàn.
 - **Ô mới cho đối thủ trước.** Nếu không, có hàng 4 sát mép thì mở thẻ là thắng ngay.
 - **Xoay xong phải tới lượt đối thủ.** Nếu không, người chơi xoay bàn này rồi đánh nốt bàn kia là thắng, đối thủ không kịp thấy. Khi máy tự đánh, bỏ điều kiện này thì 79% ván thắng là hàng xuyên bàn.
 
@@ -305,20 +304,20 @@ Phần này là chuẩn để viết code. Nếu câu chữ ở trên gây hiể
   - Không ô nào từ `p0` đến `p4` có quân địch, trên cả A lẫn B.
 
 **Thứ tự xử lý một nước đi**
-1. Kiểm tra nước đi hợp lệ, trừ năng lượng.
+1. Kiểm tra nước đi hợp lệ, trừ lượt nhảy nếu về quá khứ.
 2. Đặt quân, sinh bàn mới, mở rộng nếu có dùng thẻ.
 3. Kiểm tra thắng. Có hàng thắng thì ván kết thúc.
 4. Xoay nếu có dùng thẻ. Nếu xoay không hợp lệ thì cả nước đi không hợp lệ và không có gì thay đổi.
-5. Tính lại `m`. Không còn timeline mở thì hoà, dù ai còn năng lượng.
+5. Tính lại `m`. Không còn timeline mở thì hoà, dù ai còn lượt nhảy.
 
 **Tính chất luôn đúng**
 - Không bao giờ kẹt: còn timeline mở thì bàn có số `m` còn ít nhất một ô trống, nên luôn có nước đi.
-- Ván luôn kết thúc: số timeline tối đa là số timeline lúc đầu cộng tổng năng lượng của hai bên (13 với một timeline và 6 năng lượng mỗi bên, 14 khi mở đầu bằng hai), mỗi timeline tối đa 121 quân.
+- Ván luôn kết thúc: số timeline tối đa là số timeline lúc đầu cộng số lần được nhảy của hai bên (3 trong ván thường), mỗi timeline tối đa 121 quân.
 
 **Tay bài (từ ngày 2026-12-25)**
 - Mỗi bên có tối đa 3 thẻ mỗi loại (trước là 1). Ván thường vẫn phát 1 thẻ mỗi loại.
-- Một bên có thể có "nhảy đồng giá": lùi bao xa cũng tốn 1 năng lượng. Giá nhảy chỉ được hỏi ở một chỗ, `GameState.JumpCost`.
-- File ván ghi thêm các điều này khi có: `flat` sau tay bài, dòng `radius 4`, `timelines 3`. Ván không dùng chúng được ghi y như trước, và file cũ vẫn đọc được.
+- Tay bài là: số lần được về quá khứ, số thẻ mở rộng, số thẻ xoay, và các quân có sẵn. File ván ghi `X 1 1 1 stones 2 0 -1 2`, thêm dòng `radius 4`, `timelines 2` khi có.
+- File cũ vẫn đọc được: số đầu tiên từng là năng lượng, và mỗi lần nhảy tốn ít nhất 1, nên đọc nó thành số lần được nhảy thì mọi ván cũ vẫn hợp lệ và kết thúc như cũ.
 - Hai timeline đã kề nhau thì không bao giờ hết kề nhau.
 
 ## 4. Giao diện
@@ -339,7 +338,7 @@ Phần này là chuẩn để viết code. Nếu câu chữ ở trên gây hiể
   - Mặt bàn gỗ thay cho nền ô vuông. Cột "Hiện tại" là hai đường gạch đứt và một tờ giấy nhớ.
 - **Ngôn ngữ** **[Bạn chọn]**: tiếng Anh là mặc định. Màn bắt đầu có nút chọn tiếng Việt, và app nhớ lựa chọn cho lần sau. Mọi câu chữ có hai thứ tiếng đặt cạnh nhau trong `rules/Caro5D.Play/Texts.cs`.
 - **Phần xung quanh bàn cờ** **[Bạn yêu cầu]** cùng một bộ với vở ô ly:
-  - Hai người chơi là hai nhãn vở, khung màu của mỗi bên. Tới lượt ai thì nhãn đó sáng và thẳng lại, nhãn kia mờ và nằm nghiêng. Năng lượng là các vòng tròn tô bút, dùng rồi thì gạch chéo, sắp dùng thì tô vàng.
+  - Hai người chơi là hai nhãn vở, khung màu của mỗi bên. Tới lượt ai thì nhãn đó sáng và thẳng lại, nhãn kia mờ và nằm nghiêng. Nhãn ghi còn được về quá khứ mấy lần.
   - Thanh công cụ là cây thước kẻ. Mỗi nút có hình vẽ tay và phím tắt. Cửa sổ hẹp thì bỏ phím tắt để thước luôn nằm một hàng.
   - Xem trước, luật và màn bắt đầu là trang vở. Mỗi lá xoay có hình lá cờ đã xoay đúng kiểu đó, nên nhìn hình là biết kết quả.
   - Chữ viết tay: font Mali, giấy phép SIL Open Font License 1.1, giấy phép đi kèm trong `game/Assets/Resources/Mali-OFL.txt`.
@@ -376,7 +375,7 @@ Phần này là chuẩn để viết code. Nếu câu chữ ở trên gây hiể
 - Đã thử 11 cách trình bày khác bằng mockup chơi được (vở, lớp kính, quỹ đạo, tàu điện, đèn kéo quân, tháp kính 3D, cây, tivi, bàn DJ, đường hầm, truyện tranh). Bạn chọn giữ bố cục hiện tại.
 
 ```
- X tới lượt   X: năng lượng 3/6, mở rộng 1, xoay 0   O: năng lượng 6/6, mở rộng 0, xoay 1
+ X tới lượt   X: về quá khứ 0, mở rộng 1, xoay 0   O: về quá khứ 1, mở rộng 0, xoay 1
 
  +1                    ┌──▶ [5] ──▶ [6]◀ đánh ở đây
   0   [0] ──▶ ... ──▶ [4] ──▶ [5] ──▶ ... ──▶ [10] chờ
@@ -384,10 +383,10 @@ Phần này là chuẩn để viết code. Nếu câu chữ ở trên gây hiể
 
 Bắt buộc có, kể cả ở bản chơi thử **[Đề xuất]**:
 - Bàn phải đánh được làm nổi rõ. Bàn đang chờ bị mờ.
-- Rê chuột vào bàn cũ hợp lệ thì hiện giá năng lượng.
+- Rê chuột vào bàn cũ thì hiện có về đó được không.
 - Quân đánh trực tiếp và quân thừa kế trông khác nhau.
 - Tự tô sáng mọi hàng mà một bên có thể hoàn thành ngay trong lượt tới, gồm cả hàng xuyên bàn. Khi hai bàn bằng số, một hàng thiếu 1 quân ở mỗi bàn cũng phải được tô. Tắt được.
-- **Xem trước** mọi nước nhảy và nước dùng thẻ, trước khi xác nhận: bàn mới trông ra sao, timeline mới nằm ở đâu và kề timeline nào, còn bao nhiêu năng lượng, ai đi tiếp, và các hàng sắp thành của cả hai bên. Cách xoay không hợp lệ thì khoá và ghi lý do.
+- **Xem trước** mọi nước nhảy và nước dùng thẻ, trước khi xác nhận: bàn mới trông ra sao, timeline mới nằm ở đâu và kề timeline nào, còn về quá khứ được mấy lần, ai đi tiếp, và các hàng sắp thành của cả hai bên. Cách xoay không hợp lệ thì khoá và ghi lý do.
 - **Vì sao hàng này chưa tính**: khi 5 quân nhìn như một hàng xuyên bàn mà không thắng, hiện lý do ngắn, ví dụ "có quân thừa kế" hoặc "O chặn ở timeline 0".
 - Bàn vừa bị xoay có ký hiệu cách xoay trên mũi tên, để đối thủ hiểu vì sao quân đổi chỗ.
 - **Trục x, y, z ở mỗi bàn** **[Bạn yêu cầu]**: gốc trục nằm ở góc vốn là góc trái trên của bàn đầu tiên, và xoay theo bàn. Xoay thì x và y đổi hướng. Lật thì z quay ra sau bàn, ký hiệu từ dấu chấm thành dấu chéo. Chỉ bàn đã xoay mới có trục.
@@ -436,7 +435,7 @@ Bộ luật cần kiểm thử tự động cho ít nhất các trường hợp 
 - Quân địch chặn hàng xuyên bàn: nằm ở timeline này, ở timeline kia, và là quân thừa kế.
 - Bị chặn hàng 4 rồi nhảy về đánh ô thứ 5: không thắng.
 - Đòn hai bàn liên tiếp. Timeline 0: X ở (0,0) và (1,0), O ở (0,1) và (1,1). X nhảy về bàn 2, đánh (-2,0). O đáp ở (-1,0) trên timeline +1. X đánh hai bàn liền vẫn không thắng.
-- Giá nhảy khi timeline đích dừng ở lượt mình và ở lượt đối thủ. Không cho nhảy khi thiếu năng lượng hoặc đánh trùng ô cũ.
+- Một lần nhảy tới được mọi bàn cũ của lượt mình. Không cho nhảy khi hết lượt nhảy hoặc đánh trùng ô cũ.
 - Nhiều bàn cùng số nhỏ nhất: người tới lượt phải đánh hết.
 - Thẻ mở rộng: không cho đánh ngay vào ô mới. Dùng kèm nước nhảy không đổi cỡ timeline cũ.
 - Hàng xuyên bàn giữa hai bàn khác cỡ vẫn khớp ô.
@@ -444,7 +443,7 @@ Bộ luật cần kiểm thử tự động cho ít nhất các trường hợp 
 - Không cho xoay khi tạo ngay hàng thắng cho mình, cho đối thủ, hoặc khi vẫn còn tới lượt mình.
 - Nhảy về bàn trước lúc xoay: bàn giữ hướng cũ, ô đã đánh tính đúng vị trí trước khi xoay.
 - Xoay kèm nước nhảy không đổi timeline cũ. Không cho dùng hai thẻ trong một nước.
-- Timeline kín ô thì đóng. Mọi timeline đóng thì hoà, kể cả khi còn năng lượng.
+- Timeline kín ô thì đóng. Mọi timeline đóng thì hoà, kể cả khi còn lượt nhảy.
 - Bàn vừa to ra vẫn chờ tới lượt theo số bàn. Quân tiếp theo trên timeline đó là của đối thủ.
 - Nước đi không hợp lệ thì trạng thái ván không đổi.
 - Chạy lại danh sách nước đi ra đúng trạng thái cũ.

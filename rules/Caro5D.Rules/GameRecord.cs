@@ -17,11 +17,12 @@ namespace Caro5D.Rules
         const string Footer = "end";
         const int FirstMoveLine = 3;
 
-        /// <summary>Ends the line of a player whose jumps cost one energy, however far.</summary>
-        const string FlatWord = "flat";
-        const string JumpsWord = "jumps";
+        // The first number of a player was once energy, and every turn back cost at least one. So whoever had six could go
+        // back six times at most, or as often as the number after "jumps" said. Every game that was allowed then still is.
+        const string OldFlatWord = "flat";
+        const string OldJumpsWord = "jumps";
 
-        /// <summary>Then the cells of the stones that lie there before the first move, each as x and y.</summary>
+        /// <summary>Ends the line of a player who has stones on the board before the first move: x and y of each.</summary>
         const string StonesWord = "stones";
         static readonly Cell[] NoStones = new Cell[0];
 
@@ -79,8 +80,7 @@ namespace Caro5D.Rules
 
         static string PlayerLine(Side side, PlayerSetup setup)
         {
-            var line = string.Format(CultureInfo.InvariantCulture, "{0} {1} {2} {3}{4}", side, setup.Energy, setup.ExpandCards, setup.RotateCards, setup.FlatJumps ? " " + FlatWord : "");
-            if (setup.Jumps != PlayerSetup.AnyNumber) line += string.Format(CultureInfo.InvariantCulture, " {0} {1}", JumpsWord, setup.Jumps);
+            var line = string.Format(CultureInfo.InvariantCulture, "{0} {1} {2} {3}", side, setup.Jumps, setup.ExpandCards, setup.RotateCards);
             if (setup.Stones.Count > 0) line += $" {StonesWord}";
             foreach (var cell in setup.Stones) line += string.Format(CultureInfo.InvariantCulture, " {0} {1}", cell.X, cell.Y);
             return line;
@@ -95,21 +95,21 @@ namespace Caro5D.Rules
             {
                 if (parts.Length >= at && parts[0] == side.ToString())
                 {
-                    var isFlat = Next(FlatWord);
-                    // Without the word there is no limit: so were the games that were saved before there was one.
-                    var jumps = Next(JumpsWord) && at < parts.Length ? Move.Number(parts[at++]) : PlayerSetup.AnyNumber;
+                    var jumps = Move.Number(parts[1]);
+                    Next(OldFlatWord);
+                    if (Next(OldJumpsWord) && at < parts.Length) jumps = Math.Min(jumps, Move.Number(parts[at++]));
                     var stones = new List<Cell>();
                     if (Next(StonesWord) && at < parts.Length)
                         for (; at + 1 < parts.Length; at += 2) stones.Add(new Cell(Move.Number(parts[at]), Move.Number(parts[at + 1])));
-                    if (at == parts.Length && parts[at - 1] != JumpsWord && parts[at - 1] != StonesWord)
-                        return new PlayerSetup(Move.Number(parts[1]), Move.Number(parts[2]), Move.Number(parts[3]), isFlat, jumps, stones);
+                    if (at == parts.Length && parts[at - 1] != OldJumpsWord && parts[at - 1] != StonesWord)
+                        return new PlayerSetup(jumps, Move.Number(parts[2]), Move.Number(parts[3]), stones);
                 }
             }
             catch (Exception e) when (e is FormatException || e is ArgumentOutOfRangeException)
             {
                 throw Bad(index, e.Message, e);
             }
-            throw Bad(index, $"expected \"{side} energy expandCards rotateCards [{FlatWord}] [{JumpsWord} number] [{StonesWord} x y ...]\".");
+            throw Bad(index, $"expected \"{side} jumps expandCards rotateCards [{StonesWord} x y ...]\".");
         }
 
         /// <summary>

@@ -11,74 +11,15 @@ namespace Caro5D.Game
     /// <summary>Everything around the table: the two players, the turn, the preview, the buttons, the rules and the start screen.</summary>
     public sealed class Hud
     {
-        /// <summary>What one player starts with, on the start screen.</summary>
-        sealed class HandChoice
-        {
-            const int MostEnergy = 12;
-
-            readonly Side side;
-            readonly Label number;
-            readonly Drawing dots;
-            readonly Button less, more, expand, rotate;
-            int energy, jumps = 1;
-            bool hasExpand, hasRotate;
-
-            public VisualElement Element { get; } = new VisualElement();
-            public Action? Changed { get; set; }
-
-            public HandChoice(Side side)
-            {
-                this.side = side;
-                Element.AddToClassList("choice");
-                Drawings.NameLabel(Element, side);
-                Element.Add(Drawings.Glyph(side, "large-glyph"));
-                Text(Element, Texts.Energy, "small");
-                var row = Box(Element, "energy", "row");
-                less = Button(row, $"less-{side}", "−", () => Set(energy - 1, hasExpand, hasRotate), "round");
-                number = Text(row, "", "number-of-energy");
-                more = Button(row, $"more-{side}", "+", () => Set(energy + 1, hasExpand, hasRotate), "round");
-                dots = new Drawing("all-energy", (p, r) => Drawings.Energy(p, r, side, energy, energy, energy));
-                Element.Add(dots);
-                var cards = Box(Element, "cards", "row");
-                expand = CardButton(cards, $"start-expand-{side}", Card.Expand, Texts.Expand, "", () => Set(energy, !hasExpand, hasRotate));
-                rotate = CardButton(cards, $"start-rotate-{side}", Card.Rotate90, Texts.Rotate, "", () => Set(energy, hasExpand, !hasRotate));
-            }
-
-            void Set(int energy, bool hasExpand, bool hasRotate)
-            {
-                (this.energy, this.hasExpand, this.hasRotate) = (Mathf.Clamp(energy, 0, MostEnergy), hasExpand, hasRotate);
-                number.text = $"{this.energy}";
-                less.SetEnabled(this.energy > 0);
-                more.SetEnabled(this.energy < MostEnergy);
-                dots.MarkDirtyRepaint();
-                expand.EnableInClassList("on", hasExpand);
-                rotate.EnableInClassList("on", hasRotate);
-                Changed?.Invoke();
-            }
-
-            public PlayerSetup Value
-            {
-                get => new PlayerSetup(energy, hasExpand ? 1 : 0, hasRotate ? 1 : 0, jumps: jumps);
-                set
-                {
-                    // Not on the page, but a game that is played again keeps it.
-                    jumps = value.Jumps;
-                    Set(value.Energy, value.ExpandCards > 0, value.RotateCards > 0);
-                }
-            }
-        }
-
-        /// <summary>What one player has left: a circle for each energy, and the two cards, which are buttons.</summary>
+        /// <summary>What one player has left: going back in time, and the two cards, which are buttons.</summary>
         sealed class Hand
         {
             readonly Side side;
             readonly App app;
             readonly VisualElement box;
-            readonly Drawing dots;
-            readonly Label energy, jumps, score, opponent;
+            readonly Label who, jumps, score, opponent;
             readonly VisualElement items;
             readonly Button expand, rotate;
-            int atStart, left, after;
             Run? shown;
 
             /// <summary>Where the label ends, on the panel.</summary>
@@ -92,10 +33,8 @@ namespace Caro5D.Game
                 Drawings.NameLabel(box, side);
                 var top = Box(box, "top", "row");
                 top.Add(Drawings.Glyph(side, "glyph"));
-                var right = Box(top, "energy", "energy");
-                energy = Text(right, "", "small");
-                dots = new Drawing("dots", (p, r) => Drawings.Energy(p, r, side, atStart, left, after));
-                right.Add(dots);
+                var right = Box(top, "left", "column");
+                who = Text(right, "", "small");
                 jumps = Text(right, "", "small");
                 jumps.name = $"jumps-{side}";
                 var cards = Box(box, "cards", "row");
@@ -140,15 +79,11 @@ namespace Caro5D.Game
                 var isMoving = state.ToMove == side;
                 box.EnableInClassList("moving", isMoving);
 
-                var who = Texts.Who(side, session.Computer);
-                energy.text = $"{(who != "" ? who + " · " : "")}{Texts.Energy} {state.Energy(side)}/{setup.Energy}";
-                (atStart, left) = (setup.Energy, state.Energy(side));
-                after = session.Pending != null && isMoving ? session.Shown.Energy(side) : left;
-                // The lesson and the puzzles have no limit, and say nothing of one.
-                Show(jumps, setup.Jumps != PlayerSetup.AnyNumber);
+                who.text = Texts.Who(side, session.Computer);
+                Show(who, who.text != "");
+                // Most puzzles are not about going back, and say nothing of it.
+                Show(jumps, setup.Jumps > 0);
                 jumps.text = Texts.JumpsLeft(state.JumpsLeft(side));
-                dots.EnableInClassList("two-rows", atStart > 6);
-                dots.MarkDirtyRepaint();
 
                 var card = isMoving ? session.Pending?.Move.Card ?? session.Wants : Card.None;
                 var mayTake = isMoving && !session.IsComputersTurn;
@@ -170,7 +105,6 @@ namespace Caro5D.Game
         }
 
         readonly App app;
-        readonly HandChoice x = new HandChoice(Side.X), o = new HandChoice(Side.O);
         readonly Hand[] hands;
         readonly VisualElement game, turn, preview, start, rules, leave;
         readonly Label status, todo, message, tally, score, levelTally;
@@ -300,14 +234,11 @@ namespace Caro5D.Game
             // Somebody who opens the game is mostly alone.
             ChooseOpponent(Side.O);
             ChooseLevel(App.RememberedLevel());
-            var choices = Box(card, "choices", "row");
-            choices.Add(x.Element);
-            choices.Add(o.Element);
             var sets = Box(card, "sets", "row");
-            firstGame = Button(sets, "first-game", Texts.FirstGame, () => Choose(GameSetup.First));
-            fullGame = Button(sets, "full-game", Texts.FullGame, () => Choose(GameSetup.Default));
-            twoTimelines = Button(sets, "two-timelines", Texts.TwoTimelines, () => StartWith(hasTwoTimelines ? 1 : 2));
-            x.Changed = o.Changed = MarkChosen;
+            firstGame = Button(sets, "first-game", Texts.FirstGame, () => Choose(With(GameSetup.First, Chosen.Timelines)));
+            fullGame = Button(sets, "full-game", Texts.FullGame, () => Choose(With(GameSetup.Default, Chosen.Timelines)));
+            twoTimelines = Button(sets, "two-timelines", Texts.TwoTimelines, () => Choose(With(Chosen, 3 - Chosen.Timelines)));
+            static GameSetup With(GameSetup hands, int timelines) => new GameSetup(hands.X, hands.O, timelines);
             var go = Box(card, "go", "row");
             Button(go, "play", Texts.Play, Play);
             Button(go, "learn", Texts.Learn, Learn, App.IsNew ? "main" : null);
@@ -645,24 +576,10 @@ namespace Caro5D.Game
         /// <summary>Sets the start screen.</summary>
         public void Choose(GameSetup setup)
         {
-            x.Value = setup.X;
-            o.Value = setup.O;
-            StartWith(setup.Timelines);
-        }
-
-        void StartWith(int timelines)
-        {
-            hasTwoTimelines = timelines == 2;
-            twoTimelines.EnableInClassList("on", hasTwoTimelines);
-            MarkChosen();
-        }
-
-        /// <summary>Shows which of the two usual games is chosen, if it is one of them.</summary>
-        void MarkChosen()
-        {
-            bool Is(PlayerSetup player, int cards) => player.Energy == 6 && player.ExpandCards == cards && player.RotateCards == cards;
-            firstGame.EnableInClassList("on", Is(x.Value, 0) && Is(o.Value, 0) && !hasTwoTimelines);
-            fullGame.EnableInClassList("on", Is(x.Value, 1) && Is(o.Value, 1) && !hasTwoTimelines);
+            Chosen = setup;
+            firstGame.EnableInClassList("on", setup.X.ExpandCards == 0);
+            fullGame.EnableInClassList("on", setup.X.ExpandCards > 0);
+            twoTimelines.EnableInClassList("on", setup.Timelines == 2);
         }
 
         /// <summary>The side that the computer is going to play, or null for two people.</summary>
@@ -692,12 +609,13 @@ namespace Caro5D.Game
             app.StartLesson();
         }
 
-        public GameSetup Chosen => new GameSetup(x.Value, o.Value, hasTwoTimelines ? 2 : 1);
+        /// <summary>What the start screen is set to. The stones come when the game starts.</summary>
+        public GameSetup Chosen { get; private set; } = GameSetup.First;
 
         void Play()
         {
             ShowStart(false);
-            app.StartGame(Chosen, Computer, Level);
+            app.StartNewGame(Chosen, Computer, Level);
         }
 
         void AskNewGame()

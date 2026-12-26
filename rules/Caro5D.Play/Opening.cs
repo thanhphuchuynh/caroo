@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Caro5D.Rules;
 
 namespace Caro5D.Play
@@ -10,49 +11,19 @@ namespace Caro5D.Play
     /// </summary>
     public static class Opening
     {
-        /// <summary>How far from the centre they lie at most.</summary>
-        const int Reach = 2;
-
-        /// <summary>How many each side has when nothing else is said.</summary>
-        const int Usual = 2;
-
         /// <summary>
-        /// The game with stones on its first boards. O has the stones of X turned around the centre by half a turn, so
-        /// neither side begins better than the other. A third stone lies anywhere near the centre. The same seed gives the
-        /// same stones.
+        /// The game with stones on its first boards. X moves first, so O has the better places: its stones lie next to the
+        /// centre, and those of X in the ring around that. The lab found this fairer than the same places for both. The same
+        /// seed gives the same stones, and a side with one more or one less has the others where they would be.
         /// </summary>
-        /// <param name="x">How many stones X has, 0 to 3.</param>
-        /// <param name="o">How many stones O has, 0 to 3.</param>
-        public static GameSetup On(GameSetup setup, int seed, int x = Usual, int o = Usual)
+        /// <param name="x">How many stones X has.</param>
+        /// <param name="o">How many stones O has.</param>
+        public static GameSetup On(GameSetup setup, int seed, int x = 2, int o = 2)
         {
             var dice = new Dice(seed);
-            var (ofX, ofO) = (new List<Cell>(), new List<Cell>());
-            while (ofX.Count < Usual)
-            {
-                var cell = Near();
-                var turned = Card.Rotate180.Rotate(cell);
-                if (cell.Equals(turned) || IsTaken(cell)) continue;
-                ofX.Add(cell);
-                ofO.Add(turned);
-            }
-            Fill(ofX, x);
-            Fill(ofO, o);
-            return new GameSetup(setup.X.With(ofX), setup.O.With(ofO), setup.Timelines, setup.Radius);
-
-            Cell Near() => new Cell(dice.Below(2 * Reach + 1) - Reach, dice.Below(2 * Reach + 1) - Reach);
-
-            bool IsTaken(Cell cell) => ofX.Contains(cell) || ofO.Contains(cell);
-
-            void Fill(List<Cell> stones, int count)
-            {
-                if (count < 0 || count > Usual + 1) throw new ArgumentOutOfRangeException(nameof(count), count, "A side has 0 to 3 stones.");
-                if (count < stones.Count) stones.RemoveRange(count, stones.Count - count);
-                while (stones.Count < count)
-                {
-                    var cell = Near();
-                    if (!IsTaken(cell)) stones.Add(cell);
-                }
-            }
+            var near = Enumerable.Range(0, 25).Select(i => new Cell(i % 5 - 2, i / 5 - 2)).Select(cell => (Cell: cell, Order: dice.Next())).OrderBy(c => c.Order)
+                .ToLookup(c => Math.Max(Math.Abs(c.Cell.X), Math.Abs(c.Cell.Y)) == 2, c => c.Cell);
+            return new GameSetup(setup.X.With(near[true].Take(x).ToArray()), setup.O.With(near[false].Take(o).ToArray()), setup.Timelines, setup.Radius);
         }
     }
 }

@@ -18,7 +18,9 @@ namespace Caro5D.Rules.Tests
             var state = TestGame.PlayWith("2,1,1", "6,1,1", string.Join(",", TestGame.Ten));
             foreach (var error in Enum.GetValues(typeof(MoveError)).Cast<MoveError>().Where(e => e != MoveError.None))
                 IsEnglish(Texts.Of(error, state, Move.Parse("0 4 3 0")));
-            Assert.That(Texts.Of(MoveError.NotEnoughEnergy, state, Move.Parse("0 4 3 0")), Is.EqualTo("Costs 3 energy, you have 2."));
+            Assert.That(Texts.Of(MoveError.NoJumpLeft, state, Move.Parse("0 4 3 0")), Is.EqualTo("You can go back in time 2 times in a game."));
+            var puzzle = Play.Puzzles.All[0].Start;
+            Assert.That(Texts.Of(MoveError.NoJumpLeft, puzzle, Move.Parse("0 0 3 0")), Is.EqualTo("You cannot go back in time here."));
             Assert.That(Texts.Of(MoveError.BoardAtMax, state, Move.Parse("0 4 3 0")), Is.EqualTo("The board cannot grow any more."));
             Assert.That(Enum.GetValues(typeof(Card)).Cast<Card>().Select(Texts.Of), Is.EqualTo(new[]
                 { "No card", "Expand", "Rotate 90°", "Rotate 180°", "Rotate 270°", "Flip left-right", "Flip up-down", "Flip over \\", "Flip over /" }));
@@ -30,26 +32,22 @@ namespace Caro5D.Rules.Tests
             var texts = typeof(Texts).GetProperties(BindingFlags.Public | BindingFlags.Static).Where(p => p.PropertyType == typeof(string)).ToList();
             Assert.That(texts, Has.Count.GreaterThan(25));
             foreach (var text in texts) IsEnglish((string)text.GetValue(null)!);
-            Assert.That(Texts.Rules.Split("\n\n"), Has.Length.EqualTo(11));
+            Assert.That(Texts.Rules.Split("\n\n"), Has.Length.EqualTo(6));
         }
 
-        /// <summary>The numbers come from the scoring itself, so tuning it cannot leave the page behind.</summary>
+        /// <summary>Somebody new reads this before the first game, or does not. So it is short, and says why two boards are played at once.</summary>
         [Test]
-        public void TheRules_SayWhatPays_AndWhatARunIs()
+        public void TheRules_AreShort_AndSayWhatPlayersAsk()
         {
-            Assert.That(Texts.Rules, Does.Contain("Points: against the computer a good turn pays. Stopping a row +5, a row that the next stone finishes +10, " +
-                "two such rows that cannot both be stopped +50, going back in time +30, a card +20. A win pays 100, a row over two timelines 250, and a fast win more. " +
-                "Pass up a win, and from then on only the win pays."));
-            Assert.That(Texts.Rules, Does.Contain("A run: eight opponents, each harder than the one before. A win turns the points into coins for the shop, " +
-                "where things from the pencil case change the games that follow. Lose once, and the run is over."));
-        }
-
-        /// <summary>One board. The rest is why two have to be played once there are two, which players ask first.</summary>
-        [Test]
-        public void TheRules_SayHowAGameBegins()
-        {
-            Assert.That(Texts.Rules, Does.Contain("A game begins with one board. Once somebody goes back in time there are more timelines, " +
-                "and when several boards are due you play all of them in that turn. Otherwise everybody would leave the board alone where they are losing."));
+            Assert.That(Texts.Rules, Has.Length.LessThan(1700));
+            foreach (var part in new[]
+            {
+                "Win: 5 stones in a row on one board.",
+                "When several boards are due you play them all, or everybody would walk away from the board they are losing.",
+                "Each player can go back once in a game, as far as you like.",
+                "Pass up a win, and from then on only the win pays.",
+                "Lose once, and the run is over.",
+            }) Assert.That(Texts.Rules, Does.Contain(part));
         }
 
         static void IsEnglish(string text)
@@ -72,7 +70,7 @@ namespace Caro5D.Rules.Tests
         public void Preview_InEnglish()
         {
             Assert.That(Preview(TestGame.Trick + "1 3 -1 0, 0 4 -1 1, 1 4 1 1, 0 5 2 2, 1 5 2 0", "0 4 0 2 rot90"), Is.EqualTo(new[]
-                { "New board: timeline +2, board 5, next to timeline +1", "Energy of X: 5, then 4", "Next to move: O", "Near wins: X 0, O 0" }));
+                { "New board: timeline +2, board 5, next to timeline +1", "Back in time: 4 left", "Next to move: O", "Near wins: X 0, O 0" }));
             Assert.That(Preview(TestGame.Missed, "0 8 3 0 rot90"), Is.EqualTo(new[] { "X wins at once.", "The rotation card is not used up." }));
         }
 
@@ -80,9 +78,7 @@ namespace Caro5D.Rules.Tests
         public void OtherSentences_InEnglish()
         {
             var state = TestGame.Play(TestGame.Ten);
-            Assert.That(Texts.Price(state, 0, 4), Is.EqualTo("3 energy"));
-            Assert.That(Texts.Price(TestGame.PlayWith("2,1,1", "6,1,1", string.Join(",", TestGame.Ten)), 0, 4), Is.EqualTo("costs 3, you have 2"));
-            Assert.That(Texts.Spent(3), Is.EqualTo("back, 3 energy"));
+            Assert.That(Texts.WentBack, Is.EqualTo("back in time"));
             Assert.That(Texts.Todo(TestGame.Play("0 0 0 0, 0 1 0 1, 0 2 1 0, 0 3 1 1, 0 2 -2 0, 1 3 2 0, 1 4 -1 0, 0 4 2 0".Split(", "))), Is.EqualTo("2 boards to play"));
 
             var session = new Session(TestGame.PlayWith("6,0,0", "6,1,1", "0 0 0 0, 0 1 1 1"));
@@ -96,7 +92,7 @@ namespace Caro5D.Rules.Tests
             var state = TestGame.Play("0 0 0 0, 0 1 0 1, 0 2 1 0, 0 3 1 1, 0 2 -2 0".Split(", "));
             Assert.That(Texts.Tip(state, 1, 3), Is.Null, "to play now");
             Assert.That(Texts.Tip(state, 0, 4), Is.EqualTo("waiting for NOW"));
-            Assert.That(Texts.Tip(state, 0, 1), Is.EqualTo("1 energy").Or.EqualTo("2 energy"));
+            Assert.That(Texts.Tip(state, 0, 1), Is.EqualTo("go back in time to here"));
             Assert.That(Texts.Tip(state, 0, 2), Is.EqualTo("only X can go back here"));
         }
 

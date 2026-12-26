@@ -62,3 +62,5 @@ Mở thư mục này bằng Finder: menu **Đi**, **Đi tới thư mục**, dán
 ## Kết quả chơi thử
 
 **2026-12-26, người đặt hàng, bản một bàn không giới hạn nhảy:** "khá vui, khó chơi, hack não, cực thú vị". Cơ chế hơi khó hiểu nhưng ổn. Nhiều timeline quá thì tới lượt phải đánh n lần, không hay lắm. Đã sửa: mỗi người chỉ được về quá khứ một lần mỗi ván.
+
+**2026-12-26, sau khi review lại:** bỏ năng lượng (không còn ảnh hưởng gì từ khi mỗi người chỉ được về một lần), mức Dễ cũng biết về quá khứ, ván mở đầu với 4 quân có sẵn, trang đầu và trang luật ngắn lại. Chưa ai chơi thử bản này. Cần hỏi: luật đã dễ hiểu hơn chưa, và 4 quân có sẵn có làm ván vui hơn không?

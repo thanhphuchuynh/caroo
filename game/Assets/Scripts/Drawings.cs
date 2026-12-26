@@ -147,19 +147,6 @@ namespace Caro5D.Game
             Stroke(p, Palette.Of(side), width, at + new Vector2(.92f, -1) * half, at + new Vector2(-.02f, .1f) * half, at + new Vector2(-1, .92f) * half);
         });
 
-        /// <summary>A circle for each energy: filled in, crossed out when it is spent, and gold when the preview would spend it.</summary>
-        public static void Energy(Painter2D p, Rect r, Side side, int atStart, int left, int after)
-        {
-            const float Step = 19;
-            for (var i = 0; i < atStart; i++)
-            {
-                var at = new Vector2(9 + i % 6 * Step, 9 + i / 6 * Step);
-                if (i < left) Dot(p, i < after ? (Color)Palette.Of(side) : (Color)Palette.Gold, at, 5.2f);
-                Circle(p, i < left ? ink : new Color(ink.r, ink.g, ink.b, .35f), 1.6f, at, 7, -80, 290);
-                if (i >= left) Stroke(p, new Color(ink.r, ink.g, ink.b, .45f), 1.6f, at + new Vector2(-6, 5), at + new Vector2(6, -5));
-            }
-        }
-
         /// <summary>An arrow head that points this way on the panel.</summary>
         public static Drawing Pointer(Vector2 way, string style) => new Drawing(style, (p, r) =>
         {
@@ -190,7 +177,7 @@ namespace Caro5D.Game
         });
 
         static readonly Color yellow = new Color32(255, 224, 84, 255), pink = new Color32(255, 150, 150, 255), sky = new Color32(150, 204, 255, 255);
-        static readonly Color sepia = new Color32(204, 170, 122, 255), brown = new Color32(150, 112, 70, 255), tape = new Color32(240, 222, 160, 255);
+        static readonly Color brown = new Color32(150, 112, 70, 255), tape = new Color32(240, 222, 160, 255);
 
         /// <summary>A thing from the pencil case, as a little sketch: what the player buys in the shop of a run.</summary>
         public static Drawing Of(Item item, string style) => new Drawing(style, (p, r) =>
@@ -213,14 +200,11 @@ namespace Caro5D.Game
 
             switch (item)
             {
-                case Item.Battery:
-                    Shape(paper, At(8, 6), At(16, 6), At(16, 21), At(8, 21));
-                    Fill(p, gold, At(8, 12.5f), At(16, 12.5f), At(16, 21), At(8, 21));
-                    Pen(At(8, 6), At(16, 6), At(16, 21), At(8, 21), At(8, 6));
-                    Pen(At(8, 12.5f), At(16, 12.5f));
-                    Pen(At(10.5f, 6), At(10.5f, 3.5f), At(13.5f, 3.5f), At(13.5f, 6));
-                    Thin(At(10.2f, 9.3f), At(13.8f, 9.3f));
-                    Thin(At(12, 7.5f), At(12, 11.1f));
+                case Item.Stamp:
+                    Shape(brown, At(9.5f, 3), At(14.5f, 3), At(13.8f, 9.5f), At(17, 12), At(17, 14.5f), At(7, 14.5f), At(7, 12), At(10.2f, 9.5f));
+                    Pen(At(5, 17), At(19, 17));
+                    Stroke(p, red, 1.9f * unit, At(9.5f, 18.7f), At(14.5f, 22.3f));
+                    Stroke(p, red, 1.9f * unit, At(14.5f, 18.7f), At(9.5f, 22.3f));
                     break;
                 case Item.Tape:
                     Fill(p, tape, At(11, 5), At(21.5f, 5), At(21.5f, 9.5f), At(15, 9.5f));
@@ -236,11 +220,12 @@ namespace Caro5D.Game
                     Fill(p, gold, At(16.2f, 16), At(18.7f, 16.6f), At(17.5f, 19.8f));
                     Round(ink, At(12, 4.6f), 1.5f);
                     break;
-                case Item.OldPhoto:
-                    Shape(paper, At(3.5f, 4.5f), At(20.5f, 4.5f), At(20.5f, 20.5f), At(3.5f, 20.5f));
-                    Fill(p, sepia, At(5.7f, 6.7f), At(18.3f, 6.7f), At(18.3f, 16.3f), At(5.7f, 16.3f));
-                    Fill(p, brown, At(5.7f, 16.3f), At(10.3f, 10.5f), At(13, 13.8f), At(15, 11.8f), At(18.3f, 16.3f));
-                    Dot(p, paper, At(15.3f, 9.2f), 1.5f * unit);
+                case Item.CorrectionPen:
+                    Circle(p, blue, 2f * unit, At(8, 17), 4.2f * unit, 60, 235);
+                    Stroke(p, Color.white, 4.6f * unit, At(8.5f, 14.2f), At(12.5f, 18));
+                    Shape(paper, At(10.5f, 9.5f), At(16, 4), At(20, 8), At(14.5f, 13.5f));
+                    Shape(gold, At(10.5f, 9.5f), At(9, 15), At(14.5f, 13.5f));
+                    Thin(At(13.6f, 6.4f), At(17.6f, 10.4f));
                     break;
                 case Item.Highlighter:
                     Stroke(p, yellow, 4.2f * unit, At(3.5f, 20.5f), At(14, 20.5f));

@@ -21,7 +21,7 @@ namespace Caro5D.Rules.Tests
             "0 0 0 0", "1 0 -3 -3", "0 1 -3 -3", "1 1 3 3", "0 2 1 0", "1 2 3 -3", "0 3 3 -3", "1 3 -3 3", "0 4 -1 0", "1 4 0 3", "0 5 -3 3", "1 5 0 -3",
         };
 
-        /// <summary>X took the fork: two open threes at once. O is to move, and nobody has energy or cards.</summary>
+        /// <summary>X took the fork: two open threes at once. O is to move, and nobody has jumps or cards.</summary>
         static GameState ForkTaken => TestGame.PlayWith("0,0,0", "0,0,0", TestGame.Fork + ", 0 8 0 0");
 
         /// <summary>The advice for this game and the game after its stones. All advice is a whole turn of legal stones.</summary>
@@ -64,7 +64,7 @@ namespace Caro5D.Rules.Tests
         }
 
         /// <summary>
-        /// From a game between the bots. X has five boards to play, energy left, and a win by force. The first one that the search
+        /// From a game between the bots. X has five boards to play, jumps left, and a win by force. The first one that the search
         /// finds puts four stones in a corner and goes back in time three times.
         /// </summary>
         const string FiveBoardsAndAWin =
@@ -76,7 +76,7 @@ namespace Caro5D.Rules.Tests
         public void AWinByForce_IsOneThatAPersonCanFollow()
         {
             var state = TestGame.Play(GameState.Start(TestGame.TwoTimelines), FiveBoardsAndAWin.Split(','));
-            Assert.That((state.PlayableTimelines.Count, state.Energy(Side.X)), Is.EqualTo((5, 6)));
+            Assert.That((state.PlayableTimelines.Count, state.JumpsLeft(Side.X)), Is.EqualTo((5, 6)));
 
             var (advice, after) = Ask(state);
             Assert.That(advice.Kind, Is.EqualTo(AdviceKind.Wins));

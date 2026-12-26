@@ -27,8 +27,8 @@ namespace Caro5D.Lab
             "                                            can: how far it gets, what a game pays, what the shops sell. Every item\n" +
             "                                            is unlocked, or with \"first\" the eight of a first run\n" +
             "run-with <item> <runs> <level>              the same, and every run holds that item from its first game on\n" +
-            "A hand is energy,expandCards,rotateCards, for example 6,1,1. A game begins with 1 timeline, or with 2. A level is easy, normal or hard.\n" +
-            "An item is named as in the code, for example OldPhoto.";
+            "A hand is jumps,expandCards,rotateCards, for example 1,1,1. A game begins with 1 timeline, or with 2. A level is easy, normal or hard.\n" +
+            "An item is named as in the code, for example BigSheet.";
 
         static readonly Item[] AllItems = (Item[])Enum.GetValues(typeof(Item));
 
@@ -71,7 +71,7 @@ namespace Caro5D.Lab
                 {
                     var (begun, position) = (candidate.Start.Setup, candidate.Start);
                     Console.WriteLine($"{candidate.Ways} first stones win | {candidate.Stones} stones | {begun.Timelines} timelines at the start | "
-                        + $"X {begun.X.Energy},{begun.X.ExpandCards},{begun.X.RotateCards} | first: {string.Join(" / ", candidate.Firsts.Take(6))}\n"
+                        + $"X {begun.X.Jumps},{begun.X.ExpandCards},{begun.X.RotateCards} | first: {string.Join(" / ", candidate.Firsts.Take(6))}\n"
                         + $"  \"{string.Join(", ", position.History)}\"\n{Mine.Show(position)}");
                 }
                 Console.WriteLine($"{candidates.Count} positions fit the group {group}. The first {Shown} are shown.");

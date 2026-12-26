@@ -155,8 +155,6 @@ namespace Caro5D.Rules.Tests
             Assert.That(new Session(TestGame.PlayWith("6,1,1", "6,1,1", "0 0 0 0"), Side.O).Counts);
             Assert.That(new Session(TestGame.PlayWith("9,1,1", "6,1,1", "0 0 0 0"), Side.O).Counts, Is.False);
             Assert.That(new Session(TestGame.PlayWith("6,1,1", "6,0,1", "0 0 0 0"), Side.O).Counts, Is.False);
-            var flatForX = new GameSetup(new PlayerSetup(6, 1, 1, flatJumps: true), new PlayerSetup(6, 1, 1));
-            Assert.That(new Session(GameState.Start(flatForX), Side.O).Counts, Is.False);
         }
 
         [Test]
@@ -169,7 +167,7 @@ namespace Caro5D.Rules.Tests
             // The player never saw a preview of it.
             var session = After("0 0 0 0, 0 1 1 1, 0 2 1 0, 0 3 -1 -1", Side.X);
             session.PlayForComputer(Move.Parse("0 0 2 2 expand"));
-            Assert.That(session.Message, Is.EqualTo("The computer went back to board 0 of timeline 0, for 2 energy. It played the card Expand."));
+            Assert.That(session.Message, Is.EqualTo("The computer went back to board 0 of timeline 0. It played the card Expand."));
 
             session = After("0 0 0 0, 0 1 1 1", Side.X);
             session.PlayForComputer(Move.Parse("0 2 1 0"));
@@ -182,7 +180,7 @@ namespace Caro5D.Rules.Tests
             // The jump of the lesson: two stones on the old timeline, and the new one starts the same row.
             var session = After("0 0 0 0, 0 1 0 1, 0 2 1 0, 0 3 1 1", Side.X);
             session.PlayForComputer(Move.Parse("0 2 -2 0"));
-            Assert.That(session.Message, Is.EqualTo("The computer went back to board 2 of timeline 0, for 1 energy, to threaten on timeline +1."));
+            Assert.That(session.Message, Is.EqualTo("The computer went back to board 2 of timeline 0, to threaten on timeline +1."));
         }
 
         [Test]

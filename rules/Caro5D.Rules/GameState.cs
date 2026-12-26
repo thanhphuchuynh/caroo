@@ -21,7 +21,6 @@ namespace Caro5D.Rules
 
         /// <summary>This player has gone back in time as often as one game allows.</summary>
         NoJumpLeft,
-        NotEnoughEnergy,
         NoCardLeft,
 
         /// <summary>The card Expand on a board of 11 by 11, which is as large as a board gets.</summary>
@@ -96,28 +95,20 @@ namespace Caro5D.Rules
             new GameState(setup, setup.X, setup.O,
                 Enumerable.Range(0, setup.Timelines).Select(id => new Timeline(id, Board.Start(setup.Radius, id, setup.X.Stones, setup.O.Stones))).ToArray(), new Move[0], null);
 
-        public int Energy(Side side) => HandOf(side).Energy;
+        /// <summary>How often this side can still go back in time.</summary>
+        public int JumpsLeft(Side side) => HandOf(side).Jumps;
+
         public int ExpandCards(Side side) => HandOf(side).ExpandCards;
         public int RotateCards(Side side) => HandOf(side).RotateCards;
 
         /// <summary>X plays on even boards, O on odd ones.</summary>
         public static Side MoverOf(int boardNumber) => boardNumber % 2 == 0 ? Side.X : Side.O;
 
-        /// <summary>How often this side can still go back in time. Every timeline that was not there from the start is one jump.</summary>
-        public int JumpsLeft(Side side)
-        {
-            var allowed = (side == Side.X ? Setup.X : Setup.O).Jumps;
-            if (allowed == PlayerSetup.AnyNumber) return allowed;
-            for (var i = 0; i < Timelines.Count; i++)
-                if (side == Side.X ? Timelines[i].Id >= Setup.Timelines : Timelines[i].Id < 0) allowed--;
-            return allowed;
-        }
-
-        /// <summary>What playing on this board costs its mover: 0 on a latest board, null when there is no such board.</summary>
-        public int? JumpCost(int timeline, int board)
+        /// <summary>True for a board that is no longer the latest one of its timeline. Playing there is going back in time.</summary>
+        public bool IsOld(int timeline, int board)
         {
             var index = IndexOf(timeline);
-            return index < 0 || Timelines[index].BoardAt(board) == null ? (int?)null : CostOf(Timelines[index], board);
+            return index >= 0 && Timelines[index].BoardAt(board) != null && board < Timelines[index].Latest.Number;
         }
 
         public MoveResult TryApply(Move move)
@@ -139,11 +130,8 @@ namespace Caro5D.Rules
             if ((board.Taken & Bits.Of(move.Cell)).Any) return Fail(MoveError.CellOccupied);
             if ((source.PlayedFrom(move.Board) & Bits.Of(move.Cell)).Any) return Fail(MoveError.CellAlreadyPlayed);
 
-            if (isJump && JumpsLeft(side) == 0) return Fail(MoveError.NoJumpLeft);
-            var cost = CostOf(source, move.Board);
             var hand = HandOf(side);
-            if (cost > hand.Energy) return Fail(MoveError.NotEnoughEnergy);
-
+            if (isJump && hand.Jumps == 0) return Fail(MoveError.NoJumpLeft);
             var expands = move.Card == Card.Expand;
             var rotates = move.Card.IsRotation();
             if ((expands && hand.ExpandCards == 0) || (rotates && hand.RotateCards == 0)) return Fail(MoveError.NoCardLeft);
@@ -175,8 +163,7 @@ namespace Caro5D.Rules
 
             MoveResult Succeed(IReadOnlyList<Timeline> next, Line? winningLine, bool usedRotation)
             {
-                var left = new PlayerSetup(hand.Energy - cost,
-                    hand.ExpandCards - (expands ? 1 : 0), hand.RotateCards - (usedRotation ? 1 : 0), hand.FlatJumps, hand.Jumps);
+                var left = new PlayerSetup(hand.Jumps - (isJump ? 1 : 0), hand.ExpandCards - (expands ? 1 : 0), hand.RotateCards - (usedRotation ? 1 : 0));
                 return new MoveResult(MoveError.None, new GameState(Setup,
                     side == Side.X ? left : x, side == Side.O ? left : o, next, HistoryWith(move), winningLine));
             }
@@ -237,15 +224,5 @@ namespace Caro5D.Rules
         }
 
         PlayerSetup HandOf(Side side) => side == Side.X ? x : o;
-
-        /// <summary>
-        /// One energy for each of the mover's own turns, rounded up: the timeline may have stopped on the opponent's. With
-        /// flat jumps it is one energy however far.
-        /// </summary>
-        int CostOf(Timeline timeline, int board)
-        {
-            var turns = (timeline.Latest.Number - board + 1) / 2;
-            return HandOf(MoverOf(board)).FlatJumps ? Math.Min(turns, 1) : turns;
-        }
     }
 }

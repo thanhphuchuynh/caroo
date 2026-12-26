@@ -275,7 +275,7 @@ namespace Caro5D.Game
             foreach (var arrow in Table.Arrows.Where(a => a.Turn != Card.None)) AddTurn(arrow);
             returnNames.Clear();
             foreach (var jump in Table.Arrows.Where(a => a.Jumper != null))
-                returnNames.Add((jump, AddPin(Vector2.zero, Vector2.zero, Texts.Spent(jump.Cost), "returned", 80, Palette.Light(jump.Jumper!.Value))));
+                returnNames.Add((jump, AddPin(Vector2.zero, Vector2.zero, Texts.WentBack, "returned", 80, Palette.Light(jump.Jumper!.Value))));
             DrawReturns();
             if (shown.ToMove is Side mover)
             {

@@ -6,8 +6,8 @@ using Caro5D.Rules;
 namespace Caro5D.Play
 {
     /// <summary>
-    /// Easy wins, blocks and builds rows, but it plays each stone on its own, does not look ahead, never goes back in time and
-    /// plays no cards. Hard thinks like Normal and then plays the most promising stones to the end of the game many times, to
+    /// Easy wins, blocks and builds rows, and goes back in time when that threatens something, but it plays each stone on its
+    /// own, does not look ahead and plays no cards. Hard thinks like Normal and then plays the most promising stones to the end of the game many times, to
     /// see which of them wins. It also gets away into the past when every ordinary turn loses.
     /// </summary>
     public enum Level { Easy, Normal, Hard }
@@ -22,8 +22,11 @@ namespace Caro5D.Play
         const long StrikeBudget = 20_000;
         const int StrikeTurns = 2;
 
-        /// <summary>Before this many stones there is nothing worth going back to.</summary>
-        const int JumpFrom = 7;
+        /// <summary>
+        /// Before this many stones there is nothing worth going back to. Easy waits longer, so that a new player has seen the
+        /// first board fill up a little.
+        /// </summary>
+        const int JumpFrom = 7, EasyJumpFrom = 14;
 
         /// <summary>How many of the best moves are checked against a strike of the opponent.</summary>
         const int StrikeOptions = 4;
@@ -65,7 +68,14 @@ namespace Caro5D.Play
         readonly Random random;
         readonly Level level;
 
-        public Bot(int seed, Level level = Level.Normal) => (random, this.level) = (new Random(seed), level);
+        /// <summary>For the trials of the hard level, which need a quick player: one that never goes back in time.</summary>
+        readonly bool stays;
+
+        public Bot(int seed, Level level = Level.Normal) : this(seed, level, stays: false)
+        {
+        }
+
+        Bot(int seed, Level level, bool stays) => (random, this.level, this.stays) = (new Random(seed), level, stays);
 
         public Move Choose(GameState state)
         {
@@ -73,20 +83,20 @@ namespace Caro5D.Play
 
             var side = state.ToMove!.Value;
             var opponent = side.Opponent();
-            var played = state.History.Count;
+            var played = state.History.Count + state.Setup.X.Stones.Count + state.Setup.O.Stones.Count;
 
             var plain = new List<Option>();
             foreach (var timeline in state.Timelines)
                 if (state.PlayableTimelines.Contains(timeline.Id)) AddAll(plain, timeline, timeline.Latest);
             plain = BestFirst(plain);
-            if (level == Level.Easy) return plain[0].Move;
+            if (stays) return plain[0].Move;
 
-            if (played >= 4 && Strike(state, plain) is Move strike) return strike;
+            if (level != Level.Easy && played >= 4 && Strike(state, plain) is Move strike) return strike;
 
-            // Energy does not come back. Going back is worth it for a line on the new timeline that the next stone would
+            // One can go back once in a game. It is worth it for a line on the new timeline that the next stone would
             // finish, so that the opponent has to answer there, and for nothing else: a jump without one looks like a whim,
-            // and every jump makes all later turns one board longer.
-            if (played >= JumpFrom && state.Energy(side) > 0)
+            // and it makes all later turns one board longer.
+            if (played >= (level == Level.Easy ? EasyJumpFrom : JumpFrom))
             {
                 // Most old boards cannot give a threat whatever is played there, and they are not looked at.
                 var edge = state.Timelines[side == Side.X ? state.Timelines.Count - 1 : 0].Latest;
@@ -97,10 +107,11 @@ namespace Caro5D.Play
                 {
                     if (jump.Score <= plain[0].Score) break;
                     if (!Threats.MadeWith(jump.Next, side, mostMissing: 1)) continue;
-                    if (IsSafe(jump)) return jump.Move;
+                    if (level == Level.Easy || IsSafe(jump)) return jump.Move;
                     break;
                 }
             }
+            if (level == Level.Easy) return plain[0].Move;
 
             var options = plain;
 
@@ -146,7 +157,7 @@ namespace Caro5D.Play
                 for (var c = 0; c < candidates.Count; c++)
                 {
                     var move = candidates[c].Move;
-                    var won = -OrderMargin * c - (state.JumpCost(move.Timeline, move.Board) > 0 ? JumpMargin : 0) - (move.Card != Card.None ? CardTrialMargin : 0);
+                    var won = -OrderMargin * c - (state.IsOld(move.Timeline, move.Board) ? JumpMargin : 0) - (move.Card != Card.None ? CardTrialMargin : 0);
                     for (var trial = 0; trial < Trials; trial++) won += Trial(candidates[c].Next);
                     if (won > most) (best, most) = (move, won);
                 }
@@ -155,7 +166,7 @@ namespace Caro5D.Play
 
             double Trial(GameState at)
             {
-                var both = new Bot(random.Next(), Level.Easy);
+                var both = new Bot(random.Next(), Level.Easy, stays: true);
                 for (var stone = 0; stone < TrialStones && at.Result == GameResult.InProgress; stone++) at = at.TryApply(both.Choose(at)).State;
                 return at.WinningLine == null ? 0.5 : at.WinningLine.Side == side ? 1 : 0;
             }
@@ -257,7 +268,7 @@ namespace Caro5D.Play
         static Move? Strike(GameState state, List<Option> plain)
         {
             var side = state.ToMove!.Value;
-            if (Search(state.Energy(side)).Attack(state, StrikeTurns) != Verdict.Win) return null;
+            if (Search(state.JumpsLeft(side)).Attack(state, StrikeTurns) != Verdict.Win) return null;
 
             var jumps = 0;
             var search = Search(jumps);

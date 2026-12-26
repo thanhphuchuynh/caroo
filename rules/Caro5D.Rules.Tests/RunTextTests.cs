@@ -23,8 +23,8 @@ namespace Caro5D.Rules.Tests
         /// <summary>A run in the game against the opponent with this number.</summary>
         static Run Against(int number, int coins = 0) => number == 1 ? Run.Start(1, Items) : InTheShopAfter(number - 1, coins).LeaveShop();
 
-        static Opponent Opponent(Level level, double slips, int energy, int expand, int rotate, Twist twist = Twist.None) =>
-            new Opponent(1, level, slips, new PlayerSetup(energy, expand, rotate), twist);
+        static Opponent Opponent(Level level, double slips, int expand, int rotate, Twist twist = Twist.None) =>
+            new Opponent(1, level, slips, new PlayerSetup(1, expand, rotate), twist);
 
         public static string[] OnTheStartScreen() => new[]
         {
@@ -43,25 +43,25 @@ namespace Caro5D.Rules.Tests
         /// <summary>The eight of the first ladder, and then all that an opponent could be besides.</summary>
         public static string[] OfOpponents() => new[]
         {
-            Opponent(Level.Easy, 0.30, 6, 0, 0, Twist.NobodyHasCards),
-            Opponent(Level.Easy, 0.10, 6, 1, 1),
-            Opponent(Level.Normal, 0, 3, 0, 0),
-            Opponent(Level.Normal, 0, 6, 1, 1, Twist.YouMoveSecond),
-            Opponent(Level.Normal, 0, 6, 1, 1),
-            Opponent(Level.Hard, 0, 6, 0, 0),
-            Opponent(Level.Hard, 0, 6, 1, 1),
-            Opponent(Level.Hard, 0, 9, 2, 2),
+            Opponent(Level.Easy, 0.30, 0, 0, Twist.NobodyHasCards),
+            Opponent(Level.Easy, 0.10, 1, 1),
+            Opponent(Level.Normal, 0, 0, 0),
+            Opponent(Level.Normal, 0, 1, 1, Twist.YouMoveSecond),
+            Opponent(Level.Normal, 0, 1, 1),
+            Opponent(Level.Hard, 0, 0, 0),
+            Opponent(Level.Hard, 0, 1, 1),
+            Opponent(Level.Hard, 0, 2, 2),
 
-            Opponent(Level.Easy, 0.3, 6, 1, 1),
-            Opponent(Level.Easy, 0.29, 6, 1, 1),
-            Opponent(Level.Easy, 0.08, 6, 1, 1),
-            Opponent(Level.Easy, 0.07, 6, 1, 1),
-            Opponent(Level.Normal, 0.001, 6, 1, 1),
-            Opponent(Level.Hard, 0, 6, 2, 1),
-            Opponent(Level.Normal, 0, 4, 1, 0),
-            Opponent(Level.Hard, 0, 0, 3, 3),
-            Opponent(Level.Easy, 0, 4, 0, 0, Twist.NobodyHasCards),
-            Opponent(Level.Hard, 1, 9, 2, 2, Twist.YouMoveSecond),
+            Opponent(Level.Easy, 0.3, 1, 1),
+            Opponent(Level.Easy, 0.29, 1, 1),
+            Opponent(Level.Easy, 0.08, 1, 1),
+            Opponent(Level.Easy, 0.07, 1, 1),
+            Opponent(Level.Normal, 0.001, 1, 1),
+            Opponent(Level.Hard, 0, 2, 1),
+            Opponent(Level.Normal, 0, 1, 0),
+            Opponent(Level.Hard, 0, 3, 3),
+            Opponent(Level.Easy, 0, 0, 0, Twist.NobodyHasCards),
+            Opponent(Level.Hard, 1, 2, 2, Twist.YouMoveSecond),
         }.Select(Texts.About).ToArray();
 
         public static string[] InTheShop() => new[]
@@ -82,7 +82,7 @@ namespace Caro5D.Rules.Tests
             foreach (var opponent in Run.Ladder)
             {
                 var text = Texts.About(opponent);
-                var isUsual = opponent.Slips == 0 && opponent.Twist == Twist.None && (opponent.Hand.Energy, opponent.Hand.ExpandCards, opponent.Hand.RotateCards) == (6, 1, 1);
+                var isUsual = opponent.Slips == 0 && opponent.Twist == Twist.None && (opponent.Hand.Jumps, opponent.Hand.ExpandCards, opponent.Hand.RotateCards) == (1, 1, 1);
                 Assert.That(text, Does.StartWith(Texts.NameOf(opponent.Level)), $"opponent {opponent.Number}");
                 Assert.That(text == Texts.NameOf(opponent.Level), Is.EqualTo(isUsual), $"opponent {opponent.Number}: {text}");
             }
@@ -106,17 +106,17 @@ namespace Caro5D.Rules.Tests
             RunTexts.EveryItem_HasItsOwnNameAndLine();
             Assert.That(RunTexts.Items.Select(Texts.NameOf), Is.EqualTo(new[]
             {
-                "Battery", "Tape", "Compass", "Old photo",
+                "Stamp", "Tape", "Compass", "Correction pen",
                 "Highlighter", "Time card", "Red pen", "Stopwatch", "Clean sheet", "Piggy bank", "Sticker",
                 "Eraser", "Magnifier",
                 "Hourglass", "Big sheet", "Second notebook",
             }));
             Assert.That(RunTexts.Items.Select(Texts.About), Is.EqualTo(new[]
             {
-                "+2 energy in every game",
+                "You start with one more stone on the board",
                 "One more Expand card",
                 "One more Rotate card",
-                "The opponent starts with 2 energy less",
+                "The opponent starts with one stone less",
                 "Rows across two boards pay double",
                 "Going back in time pays 40 more",
                 "A double threat pays +100",
@@ -126,7 +126,7 @@ namespace Caro5D.Rules.Tests
                 "The first item of every shop costs half",
                 "Once per game: take back your last turn, also after the computer has answered",
                 "Once per game: a hint for your turn",
-                "Go back in time twice in a game, for 1 energy each",
+                "Go back in time twice in a game",
                 "Games start on boards of 9 by 9",
                 "Games start with two timelines",
             }));
@@ -157,12 +157,12 @@ namespace Caro5D.Rules.Tests
             {
                 "Easy · slips a lot · no cards for anybody",
                 "Easy · slips now and then",
-                "Normal · 3 energy · no cards",
+                "Normal · no cards",
                 "Normal · you move second",
                 "Normal",
                 "Hard · no cards",
                 "Hard",
-                "Hard · 9 energy · two of each card",
+                "Hard · two of each card",
 
                 "Easy · slips a lot",
                 "Easy · slips now and then",
@@ -170,10 +170,10 @@ namespace Caro5D.Rules.Tests
                 "Easy · rarely slips",
                 "Normal · rarely slips",
                 "Hard · 2 Expand, 1 Rotate",
-                "Normal · 4 energy · 1 Expand, 0 Rotate",
-                "Hard · 0 energy · 3 Expand, 3 Rotate",
-                "Easy · 4 energy · no cards for anybody",
-                "Hard · slips a lot · 9 energy · two of each card · you move second",
+                "Normal · 1 Expand, 0 Rotate",
+                "Hard · 3 Expand, 3 Rotate",
+                "Easy · no cards for anybody",
+                "Hard · slips a lot · two of each card · you move second",
             }));
         }
 
@@ -208,17 +208,17 @@ namespace Caro5D.Rules.Tests
             RunTexts.EveryItem_HasItsOwnNameAndLine();
             Assert.That(RunTexts.Items.Select(Texts.NameOf), Is.EqualTo(new[]
             {
-                "Pin", "Băng dính", "Com-pa", "Ảnh cũ",
+                "Con dấu", "Băng dính", "Com-pa", "Bút xóa",
                 "Bút dạ quang", "Thẻ thời gian", "Bút đỏ", "Đồng hồ bấm giờ", "Tờ giấy trắng", "Heo đất", "Nhãn dán",
                 "Cục tẩy", "Kính lúp",
                 "Đồng hồ cát", "Tờ giấy lớn", "Quyển vở thứ hai",
             }));
             Assert.That(RunTexts.Items.Select(Texts.About), Is.EqualTo(new[]
             {
-                "+2 năng lượng mỗi ván",
+                "Bạn bắt đầu với thêm một quân trên bàn",
                 "Thêm một thẻ Mở rộng",
                 "Thêm một thẻ Xoay",
-                "Đối thủ bắt đầu với ít hơn 2 năng lượng",
+                "Đối thủ bắt đầu với ít hơn một quân",
                 "Hàng nối hai bàn được điểm gấp đôi",
                 "Nhảy về quá khứ được thêm 40",
                 "Dọa đôi được +100",
@@ -228,7 +228,7 @@ namespace Caro5D.Rules.Tests
                 "Món đầu tiên của mỗi cửa hàng giảm nửa giá",
                 "Mỗi ván một lần: xóa lượt vừa đi, kể cả khi máy đã đáp lại",
                 "Mỗi ván một lần: gợi ý cho lượt của bạn",
-                "Được về quá khứ hai lần mỗi ván, mỗi lần tốn 1 năng lượng",
+                "Được về quá khứ hai lần mỗi ván",
                 "Ván bắt đầu với bàn 9x9",
                 "Ván bắt đầu với hai timeline",
             }));
@@ -259,12 +259,12 @@ namespace Caro5D.Rules.Tests
             {
                 "Dễ · hay đi hớ · không ai có thẻ",
                 "Dễ · thỉnh thoảng đi hớ",
-                "Thường · 3 năng lượng · không có thẻ",
+                "Thường · không có thẻ",
                 "Thường · bạn đi sau",
                 "Thường",
                 "Khó · không có thẻ",
                 "Khó",
-                "Khó · 9 năng lượng · mỗi thẻ hai lá",
+                "Khó · mỗi thẻ hai lá",
 
                 "Dễ · hay đi hớ",
                 "Dễ · thỉnh thoảng đi hớ",
@@ -272,10 +272,10 @@ namespace Caro5D.Rules.Tests
                 "Dễ · hiếm khi đi hớ",
                 "Thường · hiếm khi đi hớ",
                 "Khó · 2 Mở rộng, 1 Xoay",
-                "Thường · 4 năng lượng · 1 Mở rộng, 0 Xoay",
-                "Khó · 0 năng lượng · 3 Mở rộng, 3 Xoay",
-                "Dễ · 4 năng lượng · không ai có thẻ",
-                "Khó · hay đi hớ · 9 năng lượng · mỗi thẻ hai lá · bạn đi sau",
+                "Thường · 1 Mở rộng, 0 Xoay",
+                "Khó · 3 Mở rộng, 3 Xoay",
+                "Dễ · không ai có thẻ",
+                "Khó · hay đi hớ · mỗi thẻ hai lá · bạn đi sau",
             }));
         }
 

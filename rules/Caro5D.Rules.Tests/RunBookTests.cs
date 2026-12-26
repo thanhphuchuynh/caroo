@@ -10,7 +10,7 @@ namespace Caro5D.Rules.Tests
     [Parallelizable(ParallelScope.All)]
     public class RunBookTests
     {
-        static readonly Item[] AtStart = { Item.Battery, Item.Tape, Item.Compass, Item.Highlighter, Item.TimeCard, Item.RedPen, Item.Stopwatch, Item.Eraser };
+        static readonly Item[] AtStart = { Item.Stamp, Item.Tape, Item.Compass, Item.Highlighter, Item.TimeCard, Item.RedPen, Item.Stopwatch, Item.Eraser };
 
         static Run Won(Run run, int points) => run.AfterGame(run.Player == Side.X ? GameResult.XWins : GameResult.OWins, points);
 
@@ -45,11 +45,11 @@ namespace Caro5D.Rules.Tests
 
         [TestCase(0, "")]
         [TestCase(2, "")]
-        [TestCase(3, "OldPhoto,CleanSheet", Description = "opponent 4 reached")]
-        [TestCase(4, "OldPhoto,CleanSheet,PiggyBank,Sticker", Description = "the boss at 4 beaten")]
-        [TestCase(6, "OldPhoto,CleanSheet,PiggyBank,Sticker")]
-        [TestCase(7, "OldPhoto,CleanSheet,PiggyBank,Sticker,Magnifier,Hourglass", Description = "opponent 8 reached")]
-        [TestCase(8, "OldPhoto,CleanSheet,PiggyBank,Sticker,Magnifier,Hourglass,BigSheet,SecondNotebook", Description = "cleared")]
+        [TestCase(3, "CorrectionPen,CleanSheet", Description = "opponent 4 reached")]
+        [TestCase(4, "CorrectionPen,CleanSheet,PiggyBank,Sticker", Description = "the boss at 4 beaten")]
+        [TestCase(6, "CorrectionPen,CleanSheet,PiggyBank,Sticker")]
+        [TestCase(7, "CorrectionPen,CleanSheet,PiggyBank,Sticker,Magnifier,Hourglass", Description = "opponent 8 reached")]
+        [TestCase(8, "CorrectionPen,CleanSheet,PiggyBank,Sticker,Magnifier,Hourglass,BigSheet,SecondNotebook", Description = "cleared")]
         public void ARun_UnlocksTwoItemsForEveryPlaceItGotTo(int wins, string items)
         {
             var book = RunBook.New.After(Ended(wins), out var newItems);
@@ -67,7 +67,7 @@ namespace Caro5D.Rules.Tests
             Assert.That((shop.Phase, shop.Stage, shop.Score), Is.EqualTo((RunPhase.Shop, 3, 1200)));
             Assert.That(shop.Coins, Is.LessThan(1200), "an item was bought");
             var book = RunBook.New.After(shop.GiveUp(), out var newItems);
-            Assert.That(newItems, Is.EqualTo(new[] { Item.OldPhoto, Item.CleanSheet }), "it stood at opponent 4");
+            Assert.That(newItems, Is.EqualTo(new[] { Item.CorrectionPen, Item.CleanSheet }), "it stood at opponent 4");
             Assert.That(Records(book), Is.EqualTo((1200, 4, 0)), "the score is what the games paid, also when it was spent");
 
             book = RunBook.New.After(After(0).GiveUp(), out newItems);
@@ -123,7 +123,7 @@ namespace Caro5D.Rules.Tests
         static readonly string[] SavedBook =
         {
             "caro5d runs 1",
-            "unlocked=Battery,Tape,Compass,Highlighter,TimeCard,RedPen,Stopwatch,Eraser,OldPhoto,CleanSheet,PiggyBank,Sticker",
+            "unlocked=Stamp,Tape,Compass,Highlighter,TimeCard,RedPen,Stopwatch,Eraser,CorrectionPen,CleanSheet,PiggyBank,Sticker",
             "best=1640",
             "furthest=6",
             "cleared=0",
@@ -166,10 +166,10 @@ namespace Caro5D.Rules.Tests
             Assert.That(Records(book), Is.EqualTo((2100, 8, 0)));
         }
 
-        [TestCase("unlocked", "Battery,Pencil", Description = "no such item")]
-        [TestCase("unlocked", "Battery,Tape,Battery")]
+        [TestCase("unlocked", "Stamp,Pencil", Description = "no such item")]
+        [TestCase("unlocked", "Stamp,Tape,Stamp")]
         [TestCase("unlocked", "battery")]
-        [TestCase("unlocked", "Battery, Tape")]
+        [TestCase("unlocked", "Stamp, Tape")]
         [TestCase("unlocked", "0,1")]
         [TestCase("best", "-1")]
         [TestCase("best", "")]

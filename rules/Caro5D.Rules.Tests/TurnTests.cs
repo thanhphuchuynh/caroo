@@ -19,7 +19,7 @@ namespace Caro5D.Rules.Tests
             Assert.That(state.Result, Is.EqualTo(GameResult.InProgress));
             foreach (var side in new[] { Side.X, Side.O })
             {
-                Assert.That(state.Energy(side), Is.EqualTo(6));
+                Assert.That(state.JumpsLeft(side), Is.EqualTo(6));
                 Assert.That(state.ExpandCards(side), Is.EqualTo(1));
                 Assert.That(state.RotateCards(side), Is.EqualTo(1));
             }
@@ -34,7 +34,7 @@ namespace Caro5D.Rules.Tests
             Assert.That(state.Timelines[0].Latest[new Cell(2, -1)], Is.EqualTo(new Stone(Side.X, 0)));
             Assert.That(state.PresentNumber, Is.EqualTo(1));
             Assert.That(state.ToMove, Is.EqualTo(Side.O));
-            Assert.That(state.Energy(Side.X), Is.EqualTo(6));
+            Assert.That(state.JumpsLeft(Side.X), Is.EqualTo(6));
             Assert.That(state.History.Select(m => m.ToString()), Is.EqualTo(new[] { "0 0 2 -1" }));
         }
 

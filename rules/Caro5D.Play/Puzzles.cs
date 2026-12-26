@@ -9,7 +9,7 @@ namespace Caro5D.Play
     {
         /// <summary>
         /// Found by the lab in games of the easy level against itself (<c>puzzles 2500 &lt;group&gt;</c>), then chosen by eye:
-        /// few stones, one way to begin, and an idea that can be seen. O never has energy or cards, and X only what the
+        /// few stones, one way to begin, and an idea that can be seen. O can never go back and has no cards, and X has only what the
         /// puzzle is about.
         /// </summary>
         public static IReadOnlyList<Puzzle> All { get; } = new[]
@@ -44,8 +44,8 @@ namespace Caro5D.Play
             Of(12, PuzzleGroup.Cards, 2, (0, 0, 1), "0 0 0 0, 1 0 1 -1, 1 1 0 0, 0 1 -1 1, 1 2 1 0, 0 2 3 0, 0 3 2 2, 1 3 2 1, 0 4 -1 0, 1 4 2 3, 1 5 1 1, 0 5 0 1"),
         };
 
-        static Puzzle Of(int number, PuzzleGroup group, int timelines, (int Energy, int Expand, int Rotate) x, string moves) =>
-            new Puzzle(number, group, TurnsOf(group), new GameSetup(new PlayerSetup(x.Energy, x.Expand, x.Rotate), new PlayerSetup(0, 0, 0), timelines), moves);
+        static Puzzle Of(int number, PuzzleGroup group, int timelines, (int Jumps, int Expand, int Rotate) x, string moves) =>
+            new Puzzle(number, group, TurnsOf(group), new GameSetup(new PlayerSetup(x.Jumps, x.Expand, x.Rotate), new PlayerSetup(0, 0, 0), timelines), moves);
 
         /// <summary>In how many turns the puzzles of a group are won.</summary>
         public static int TurnsOf(PuzzleGroup group) => group == PuzzleGroup.Join ? 1 : 2;
@@ -53,24 +53,24 @@ namespace Caro5D.Play
         /// <summary>
         /// True when X is to move and the position teaches what the group is about, against every answer that the rules allow:
         /// Join is won in this turn, and only by a row over two boards. Force is won in two turns and not in one, with
-        /// no energy and no cards. Past is won in two turns with the energy, and not without going back. Cards is won in two
+        /// no jump and no cards. Past is won in two turns by going back, and not without it. Cards is won in two
         /// turns with the card, and not without it.
         /// </summary>
         internal static bool Fits(PuzzleGroup group, GameState start)
         {
             if (start.ToMove != Side.X) return false;
-            var (energy, cards) = (start.Energy(Side.X), start.ExpandCards(Side.X) + start.RotateCards(Side.X));
+            var (jumps, cards) = (start.JumpsLeft(Side.X), start.ExpandCards(Side.X) + start.RotateCards(Side.X));
             if (group == PuzzleGroup.Join)
             {
                 var present = start.PresentNumber!.Value;
                 var ready = Threats.Of(start, Side.X).Where(t => Threats.IsReady(start, t, present, present)).ToList();
-                return energy == 0 && cards == 0 && ready.Count > 0 && ready.All(t => t.Second >= 0);
+                return jumps == 0 && cards == 0 && ready.Count > 0 && ready.All(t => t.Second >= 0);
             }
 
             if (Wins(start, 1) || !Wins(start, 2)) return false;
-            return group == PuzzleGroup.Force ? energy == 0 && cards == 0
-                : group == PuzzleGroup.Past ? energy > 0 && cards == 0 && !Wins(start, 2, start.Timelines.Count)
-                : energy == 0 && cards > 0 && !Wins(Again(start, new PlayerSetup(0, 0, 0)), 2);
+            return group == PuzzleGroup.Force ? jumps == 0 && cards == 0
+                : group == PuzzleGroup.Past ? jumps > 0 && cards == 0 && !Wins(start, 2, start.Timelines.Count)
+                : jumps == 0 && cards > 0 && !Wins(Again(start, new PlayerSetup(0, 0, 0)), 2);
         }
 
         static bool Wins(GameState state, int turns, int mostTimelines = int.MaxValue) =>

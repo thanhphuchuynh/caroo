@@ -19,7 +19,7 @@ namespace Caro5D.Rules.Tests
             var games = new (GameState End, Slip? Slip)[24];
             Parallel.For(0, games.Length, game =>
             {
-                var (seed, setup, computer) = game < 12 ? (game, TestGame.TwoTimelines, Level.Normal) : (game - 12, TestGame.TwoTimelinesNoCards, Level.Easy);
+                var (seed, setup, computer) = game < 12 ? (game, TestGame.TwoTimelinesOneJump, Level.Normal) : (game - 12, TestGame.TwoTimelinesNoCards, Level.Easy);
                 var (x, o) = (new Bot(seed, Level.Easy), new Bot(seed + 50, computer));
                 var state = GameState.Start(setup);
                 while (state.Result == GameResult.InProgress) state = state.TryApply((state.ToMove == Side.X ? x : o).Choose(state)).State;
@@ -208,9 +208,9 @@ namespace Caro5D.Rules.Tests
             {
                 ("Easy vs Easy, first game", Level.Easy, Level.Easy, TestGame.TwoTimelinesNoCards, 60, false),
                 ("Easy vs Normal, first game", Level.Easy, Level.Normal, TestGame.TwoTimelinesNoCards, 60, false),
-                ("Easy vs Normal, full", Level.Easy, Level.Normal, TestGame.TwoTimelines, 100, false),
-                ("Easy vs Hard, full", Level.Easy, Level.Hard, TestGame.TwoTimelines, 30, false),
-                ("Normal vs Hard, full", Level.Normal, Level.Hard, TestGame.TwoTimelines, 100, false),
+                ("Easy vs Normal, full", Level.Easy, Level.Normal, TestGame.TwoTimelinesOneJump, 100, false),
+                ("Easy vs Hard, full", Level.Easy, Level.Hard, TestGame.TwoTimelinesOneJump, 30, false),
+                ("Normal vs Hard, full", Level.Normal, Level.Hard, TestGame.TwoTimelinesOneJump, 100, false),
                 ("Easy vs Normal, one timeline, one board at the slip", Level.Easy, Level.Normal, TestGame.OneTimeline, 60, true),
             };
             foreach (var row in rows)

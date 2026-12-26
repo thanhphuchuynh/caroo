@@ -28,21 +28,21 @@ namespace Caro5D.Rules.Tests
             return run;
         }
 
-        static (int, int, int) Hand(PlayerSetup hand) => (hand.Energy, hand.ExpandCards, hand.RotateCards);
+        static (int, int, int) Hand(PlayerSetup hand) => (hand.Jumps, hand.ExpandCards, hand.RotateCards);
 
         /// <summary>The table that the lab tunes. When a number changes there, it changes here, and nowhere else in the tests.</summary>
         [Test]
         public void TheLadder_HasEightOpponents_WithABossAtFourAndAtEight() =>
             Assert.That(Run.Ladder.Select(o => (o.Number, o.Level, o.Slips, Hand(o.Hand), o.Twist, o.IsBoss)), Is.EqualTo(new[]
             {
-                (1, Level.Easy, 0.30, (6, 0, 0), Twist.NobodyHasCards, false),
-                (2, Level.Easy, 0.10, (6, 1, 1), Twist.None, false),
-                (3, Level.Normal, 0.25, (3, 0, 0), Twist.None, false),
-                (4, Level.Normal, 0.20, (6, 1, 1), Twist.YouMoveSecond, true),
-                (5, Level.Normal, 0.15, (6, 1, 1), Twist.None, false),
-                (6, Level.Hard, 0.30, (6, 0, 0), Twist.None, false),
-                (7, Level.Hard, 0.22, (6, 1, 1), Twist.None, false),
-                (8, Level.Hard, 0.15, (9, 2, 2), Twist.None, true),
+                (1, Level.Easy, 0.30, (1, 0, 0), Twist.NobodyHasCards, false),
+                (2, Level.Easy, 0.10, (1, 1, 1), Twist.None, false),
+                (3, Level.Normal, 0.25, (1, 0, 0), Twist.None, false),
+                (4, Level.Normal, 0.20, (1, 1, 1), Twist.YouMoveSecond, true),
+                (5, Level.Normal, 0.15, (1, 1, 1), Twist.None, false),
+                (6, Level.Hard, 0.08, (1, 0, 0), Twist.None, false),
+                (7, Level.Hard, 0.22, (1, 1, 1), Twist.None, false),
+                (8, Level.Hard, 0.12, (1, 2, 2), Twist.None, true),
             }));
 
         /// <summary>What must stay true however the ladder is tuned: the player is told everything that an opponent holds.</summary>
@@ -53,7 +53,7 @@ namespace Caro5D.Rules.Tests
             foreach (var opponent in Run.Ladder)
             {
                 Assert.That(opponent.Slips, Is.InRange(0, 1), $"opponent {opponent.Number}");
-                Assert.That(opponent.Hand.FlatJumps, Is.False, $"opponent {opponent.Number}: no text says that it jumps for 1 energy");
+                Assert.That(opponent.Hand.Jumps, Is.EqualTo(1), $"opponent {opponent.Number}: no text says that it goes back more often");
                 if (opponent.Twist == Twist.NobodyHasCards)
                     Assert.That((opponent.Hand.ExpandCards, opponent.Hand.RotateCards), Is.EqualTo((0, 0)), $"opponent {opponent.Number}: nobody has cards");
             }
@@ -168,7 +168,7 @@ namespace Caro5D.Rules.Tests
             foreach (var run in new[] { game, over, cleared })
             {
                 Assert.Throws<InvalidOperationException>(() => run.Buy(0), $"{run.Phase}");
-                Assert.Throws<InvalidOperationException>(() => run.Drop(Item.Battery), $"{run.Phase}");
+                Assert.Throws<InvalidOperationException>(() => run.Drop(Item.Stamp), $"{run.Phase}");
                 Assert.Throws<InvalidOperationException>(() => run.Reroll(), $"{run.Phase}");
                 Assert.Throws<InvalidOperationException>(() => run.LeaveShop(), $"{run.Phase}");
                 Assert.That(run.CanBuy(0) || run.CanReroll, Is.False, $"{run.Phase}");
@@ -200,7 +200,7 @@ namespace Caro5D.Rules.Tests
         {
             var prices = new[]
             {
-                (Item.Battery, 250), (Item.Tape, 200), (Item.Compass, 200), (Item.OldPhoto, 300),
+                (Item.Stamp, 300), (Item.Tape, 200), (Item.Compass, 200), (Item.CorrectionPen, 350),
                 (Item.Highlighter, 200), (Item.TimeCard, 150), (Item.RedPen, 200), (Item.Stopwatch, 150),
                 (Item.CleanSheet, 150), (Item.PiggyBank, 250), (Item.Sticker, 200), (Item.Eraser, 450),
                 (Item.Magnifier, 150), (Item.Hourglass, 400), (Item.BigSheet, 300), (Item.SecondNotebook, 350),
@@ -242,7 +242,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void Buying_TakesTheCoins_AddsTheItem_AndLeavesItsPlaceEmpty()
         {
-            var shop = Shop(10_000, Item.Battery, Item.Hourglass, Item.TimeCard);
+            var shop = Shop(10_000, Item.Stamp, Item.Hourglass, Item.TimeCard);
             var place = PlaceOf(shop, Item.Hourglass);
             var price = Run.PriceOf(Item.Hourglass);
             Assert.That((shop.Price(place), shop.CanBuy(place)), Is.EqualTo((price, true)));
@@ -357,7 +357,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void OtherThree_NeverShowsWhatThePlayerHolds_AndFillsUpWithWhatLayThere()
         {
-            var four = new[] { Item.Battery, Item.Tape, Item.Compass, Item.Eraser };
+            var four = new[] { Item.Stamp, Item.Tape, Item.Compass, Item.Eraser };
             var bought = Shop(10_000, four).Buy(0);
             Assert.That(bought.CanReroll, "one of the four did not lie there");
             Assert.That(bought.Reroll().Offers, Is.EquivalentTo(four.Except(bought.Items)), "that one, and the two that were not bought");
@@ -366,7 +366,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void OtherThree_IsNotSold_WhenTheSameThreeWouldComeBack()
         {
-            var shop = Shop(10_000, Item.Battery, Item.Tape, Item.Compass);
+            var shop = Shop(10_000, Item.Stamp, Item.Tape, Item.Compass);
             Assert.That(shop.CanReroll, Is.False);
             Assert.Throws<InvalidOperationException>(() => shop.Reroll());
             Assert.That(Shop(10_000).CanReroll, Is.False, "nothing is unlocked");
@@ -375,7 +375,7 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void ADroppedItem_CanComeBackWithOtherThree()
         {
-            var four = new[] { Item.Battery, Item.Tape, Item.Compass, Item.Eraser };
+            var four = new[] { Item.Stamp, Item.Tape, Item.Compass, Item.Eraser };
             var run = Won(BuyAll(Shop(10_000, four)).LeaveShop());
             var last = four.Single(item => !run.Items.Contains(item));
             Assert.That(run.Offers, Is.EqualTo(new Item?[] { last, null, null }));
@@ -404,7 +404,7 @@ namespace Caro5D.Rules.Tests
         {
             int Full(Run run, int place) => Run.PriceOf(run.Offers[place]!.Value);
 
-            var run = Shop(10_000, Item.Sticker, Item.Battery, Item.Eraser, Item.Hourglass);
+            var run = Shop(10_000, Item.Sticker, Item.Stamp, Item.Eraser, Item.Hourglass);
             Assert.That(Enumerable.Range(0, 3).Select(run.Price), Is.EqualTo(Enumerable.Range(0, 3).Select(place => Full(run, place))), "without it every place costs its price");
 
             // The Sticker is the only one that can come when it does not lie there.
@@ -551,15 +551,15 @@ namespace Caro5D.Rules.Tests
         /// </summary>
         static readonly string[] SavedShop =
         {
-            "caro5d run 1",
+            "caro5d run 2",
             "seed=-7",
-            "unlocked=Battery,Tape,Compass,Highlighter,TimeCard,RedPen,Stopwatch,Eraser,Hourglass",
+            "unlocked=Stamp,Tape,Compass,Highlighter,TimeCard,RedPen,Stopwatch,Eraser,Hourglass",
             "phase=Shop",
             "stage=3",
             "coins=240",
             "score=1180",
             "items=Tape,TimeCard",
-            "offers=Battery,,Hourglass",
+            "offers=Stamp,,Hourglass",
             "rerolls=1",
             "game=",
             "end",
@@ -580,12 +580,41 @@ namespace Caro5D.Rules.Tests
             var run = Run.Read(Text(SavedShop));
             Assert.That((run.Phase, run.Stage, run.Coins, run.Score, run.Game), Is.EqualTo((RunPhase.Shop, 3, 240, 1180, "")));
             Assert.That(run.Items, Is.EqualTo(new[] { Item.Tape, Item.TimeCard }));
-            Assert.That(run.Offers, Is.EqualTo(new Item?[] { Item.Battery, null, Item.Hourglass }));
+            Assert.That(run.Offers, Is.EqualTo(new Item?[] { Item.Stamp, null, Item.Hourglass }));
             Assert.That(run.RerollPrice, Is.EqualTo(100), "other three was bought once");
             Assert.That(run.Write(), Is.EqualTo(Text(SavedShop)));
 
             Assert.That(Run.Read(string.Join("\r\n", SavedShop)).Write(), Is.EqualTo(Text(SavedShop)), "the ends of the lines may be those of Windows, and the last one may be missing");
             Assert.That(Run.Read(With("game", "")).LeaveShop().Playing(OddLine).Write(), Does.Contain($"\ngame={OddLine}\nend\n"));
+        }
+
+        /// <summary>The stones at the start belong to the run: whoever closes the app and comes back meets the same ones.</summary>
+        [Test]
+        public void EveryGameOfARun_HasItsOwnStones_AndTheyStay()
+        {
+            string Stones(Run run) => string.Join(" ", run.Setup.X.Stones.Concat(run.Setup.O.Stones));
+            Assert.That(Stones(Run.Read(Holding(3).Write())), Is.EqualTo(Stones(Holding(3))));
+            Assert.That(Enumerable.Range(0, 8).Select(stage => Stones(Holding(stage))).Distinct().Count(), Is.GreaterThan(5), "another opponent, another start");
+            Assert.That(Enumerable.Range(0, 20).Select(seed => Stones(Run.Start(seed, All))).Distinct().Count(), Is.GreaterThan(10), "another run, another start");
+        }
+
+        /// <summary>
+        /// A run that was saved when games began on an empty board, and two items were about energy. It goes on with its
+        /// coins and its items. Only the game that was going on starts again, because its stones do not fit the new board.
+        /// </summary>
+        [Test]
+        public void ARunFromBeforeTheStones_GoesOn()
+        {
+            var old = Text(SavedShop).Replace("run 2", "run 1").Replace("Stamp", "Battery").Replace("items=Tape", "items=OldPhoto");
+            var run = Run.Read(old);
+            Assert.That((run.Phase, run.Stage, run.Coins), Is.EqualTo((RunPhase.Shop, 3, 240)));
+            Assert.That(run.Items, Is.EqualTo(new[] { Item.CorrectionPen, Item.TimeCard }));
+            Assert.That(run.Offers[0], Is.EqualTo(Item.Stamp));
+            Assert.That(run.Write(), Does.StartWith("caro5d run 2\n"));
+
+            var playing = Holding(3).Playing("0 0 0 0, 0 1 1 1").Write();
+            Assert.That(Run.Read(playing).Game, Is.EqualTo("0 0 0 0, 0 1 1 1"));
+            Assert.That(Run.Read(playing.Replace("run 2", "run 1")).Game, Is.Empty);
         }
 
         /// <summary>Some languages write the sign of a number in their own way, and a text that was saved in one has to be read in every other.</summary>
@@ -623,8 +652,8 @@ namespace Caro5D.Rules.Tests
         [TestCase("seed", "")]
         [TestCase("seed", "seven")]
         [TestCase("seed", "99999999999")]
-        [TestCase("unlocked", "Battery,Pencil", Description = "no such item")]
-        [TestCase("unlocked", "Battery,Tape,Battery")]
+        [TestCase("unlocked", "Stamp,Pencil", Description = "no such item")]
+        [TestCase("unlocked", "Stamp,Tape,Stamp")]
         [TestCase("phase", "")]
         [TestCase("phase", "Lunch")]
         [TestCase("phase", "shop", Description = "a phase is written as it is named")]
@@ -652,13 +681,13 @@ namespace Caro5D.Rules.Tests
         [TestCase("items", "Tape,")]
         [TestCase("items", " Tape")]
         [TestCase("items", "Tape, TimeCard")]
-        [TestCase("items", "Battery", Description = "it lies in the shop too")]
-        [TestCase("offers", "Battery,Hourglass", Description = "two places")]
-        [TestCase("offers", "Battery,,Hourglass,", Description = "four places")]
+        [TestCase("items", "Stamp", Description = "it lies in the shop too")]
+        [TestCase("offers", "Stamp,Hourglass", Description = "two places")]
+        [TestCase("offers", "Stamp,,Hourglass,", Description = "four places")]
         [TestCase("offers", "")]
-        [TestCase("offers", "Battery,,Pencil")]
-        [TestCase("offers", "Battery,,Battery", Description = "the same item twice")]
-        [TestCase("offers", "Battery,,Tape", Description = "it is held")]
+        [TestCase("offers", "Stamp,,Pencil")]
+        [TestCase("offers", "Stamp,,Stamp", Description = "the same item twice")]
+        [TestCase("offers", "Stamp,,Tape", Description = "it is held")]
         [TestCase("rerolls", "-1")]
         [TestCase("rerolls", "")]
         [TestCase("rerolls", "once")]
@@ -682,15 +711,15 @@ namespace Caro5D.Rules.Tests
             Assert.Throws<FormatException>(() => Run.Read(Text(SavedShop.Append("more=1"))), "a line after the end");
             Assert.Throws<FormatException>(() => Run.Read(Text(SavedShop.Select(line => line == "stage=3" ? "stage 3" : line))), "no sign between the name and the value");
             Assert.Throws<FormatException>(() => Run.Read(Text(SavedShop.Select(line => line == "stage=3" ? " stage=3" : line))));
-            Assert.Throws<FormatException>(() => Run.Read(Text(SavedShop.Select(line => line == "caro5d run 1" ? "caro5d run 2" : line))), "a version that does not exist yet");
+            Assert.Throws<FormatException>(() => Run.Read(Text(SavedShop.Select(line => line == "caro5d run 2" ? "caro5d run 3" : line))), "a version that does not exist yet");
         }
 
         [TestCase("")]
         [TestCase(" ")]
         [TestCase("\n")]
         [TestCase("end")]
-        [TestCase("caro5d run 1")]
-        [TestCase("caro5d run 1\nend\n")]
+        [TestCase("caro5d run 2")]
+        [TestCase("caro5d run 2\nend\n")]
         [TestCase("caro5d 1\nX 6 1 1\nO 6 1 1\nend\n", Description = "a saved game")]
         [TestCase("not a run at all")]
         public void OtherTexts_AreNotARun(string text) => Assert.Throws<FormatException>(() => Run.Read(text));
@@ -712,11 +741,11 @@ namespace Caro5D.Rules.Tests
         /// </summary>
         static Run Holding(int stage, params Item[] items) => Run.Read(Text(new[]
         {
-            "caro5d run 1", "seed=7", $"unlocked={string.Join(",", All)}", "phase=Game", $"stage={stage}", "coins=0", "score=0",
+            "caro5d run 2", "seed=7", $"unlocked={string.Join(",", All)}", "phase=Game", $"stage={stage}", "coins=0", "score=0",
             $"items={string.Join(",", items)}", "offers=,,", "rerolls=0", "game=", "end",
         }));
 
-        static string Held(PlayerSetup hand) => $"{hand.Energy},{hand.ExpandCards},{hand.RotateCards}" + (hand.FlatJumps ? ",flat" : "") + (hand.Jumps == 2 ? ",jumps 2" : "");
+        static string Held(PlayerSetup hand) => $"{hand.Jumps},{hand.ExpandCards},{hand.RotateCards}" + (hand.Stones.Count > 0 ? $"+{hand.Stones.Count}" : "");
 
         /// <summary>The game of a run in a few words: what the player holds, what the computer holds, and on what they play.</summary>
         static string Game(Run run)
@@ -726,10 +755,10 @@ namespace Caro5D.Rules.Tests
             return $"{Held(player)} against {Held(computer)}, {setup.Timelines} timelines, radius {setup.Radius}";
         }
 
-        const string UsualGame = "6,1,1 against 6,1,1, 1 timelines, radius 3";
+        const string UsualGame = "1,1,1+2 against 1,1,1+2, 1 timelines, radius 3";
 
         /// <summary>An opponent that changes nothing about the game. The stage of a run that stands at it is one less than its number.</summary>
-        static Opponent Usual => Run.Ladder.First(o => o.Twist == Twist.None && Held(o.Hand) == "6,1,1");
+        static Opponent Usual => Run.Ladder.First(o => o.Twist == Twist.None && Held(o.Hand) == "1,1,1");
 
         [Test]
         public void WithoutItems_AGameIsTheUsualOne_ButForWhatTheOpponentSays()
@@ -737,20 +766,20 @@ namespace Caro5D.Rules.Tests
             foreach (var opponent in Run.Ladder)
             {
                 var run = Holding(opponent.Number - 1);
-                var player = opponent.Twist == Twist.NobodyHasCards ? "6,0,0" : "6,1,1";
-                Assert.That(Game(run), Is.EqualTo($"{player} against {Held(opponent.Hand)}, 1 timelines, radius 3"), $"opponent {opponent.Number}");
+                var player = opponent.Twist == Twist.NobodyHasCards ? "1,0,0+2" : "1,1,1+2";
+                Assert.That(Game(run), Is.EqualTo($"{player} against {Held(opponent.Hand)}+2, 1 timelines, radius 3"), $"opponent {opponent.Number}");
                 Assert.That(run.Player, Is.EqualTo(opponent.Twist == Twist.YouMoveSecond ? Side.O : Side.X), $"opponent {opponent.Number}");
             }
             Assert.That(Game(Holding(Usual.Number - 1)), Is.EqualTo(UsualGame));
         }
 
-        [TestCase(Item.Battery, "8,1,1 against 6,1,1, 1 timelines, radius 3")]
-        [TestCase(Item.Tape, "6,2,1 against 6,1,1, 1 timelines, radius 3")]
-        [TestCase(Item.Compass, "6,1,2 against 6,1,1, 1 timelines, radius 3")]
-        [TestCase(Item.OldPhoto, "6,1,1 against 4,1,1, 1 timelines, radius 3")]
-        [TestCase(Item.Hourglass, "6,1,1,flat,jumps 2 against 6,1,1, 1 timelines, radius 3")]
-        [TestCase(Item.BigSheet, "6,1,1 against 6,1,1, 1 timelines, radius 4")]
-        [TestCase(Item.SecondNotebook, "6,1,1 against 6,1,1, 2 timelines, radius 3")]
+        [TestCase(Item.Stamp, "1,1,1+3 against 1,1,1+2, 1 timelines, radius 3")]
+        [TestCase(Item.Tape, "1,2,1+2 against 1,1,1+2, 1 timelines, radius 3")]
+        [TestCase(Item.Compass, "1,1,2+2 against 1,1,1+2, 1 timelines, radius 3")]
+        [TestCase(Item.CorrectionPen, "1,1,1+2 against 1,1,1+1, 1 timelines, radius 3")]
+        [TestCase(Item.Hourglass, "2,1,1+2 against 1,1,1+2, 1 timelines, radius 3")]
+        [TestCase(Item.BigSheet, "1,1,1+2 against 1,1,1+2, 1 timelines, radius 4")]
+        [TestCase(Item.SecondNotebook, "1,1,1+2 against 1,1,1+2, 2 timelines, radius 3")]
         [TestCase(Item.Highlighter, UsualGame)]
         [TestCase(Item.TimeCard, UsualGame)]
         [TestCase(Item.RedPen, UsualGame)]
@@ -764,10 +793,10 @@ namespace Caro5D.Rules.Tests
             Assert.That(Game(Holding(Usual.Number - 1, item)), Is.EqualTo(game));
 
         /// <summary>All seven at once are more than a player can hold, so these are the hand, the rules, and two mixed hands of five.</summary>
-        [TestCase("Battery,Tape,Compass,OldPhoto", "8,2,2 against 4,1,1, 1 timelines, radius 3")]
-        [TestCase("Hourglass,BigSheet,SecondNotebook", "6,1,1,flat,jumps 2 against 6,1,1, 2 timelines, radius 4")]
-        [TestCase("Battery,Tape,Compass,OldPhoto,Hourglass", "8,2,2,flat,jumps 2 against 4,1,1, 1 timelines, radius 3")]
-        [TestCase("SecondNotebook,BigSheet,Hourglass,OldPhoto,Battery", "8,1,1,flat,jumps 2 against 4,1,1, 2 timelines, radius 4")]
+        [TestCase("Stamp,Tape,Compass,CorrectionPen", "1,2,2+3 against 1,1,1+1, 1 timelines, radius 3")]
+        [TestCase("Hourglass,BigSheet,SecondNotebook", "2,1,1+2 against 1,1,1+2, 2 timelines, radius 4")]
+        [TestCase("Stamp,Tape,Compass,CorrectionPen,Hourglass", "2,2,2+3 against 1,1,1+1, 1 timelines, radius 3")]
+        [TestCase("SecondNotebook,BigSheet,Hourglass,CorrectionPen,Stamp", "2,1,1+3 against 1,1,1+1, 2 timelines, radius 4")]
         public void Items_ChangeTheGameTogether(string items, string game) =>
             Assert.That(Game(Holding(Usual.Number - 1, items.Split(',').Select(Enum.Parse<Item>).ToArray())), Is.EqualTo(game));
 
@@ -776,35 +805,32 @@ namespace Caro5D.Rules.Tests
         {
             var stage = Run.Ladder.First(o => o.Twist == Twist.NobodyHasCards).Number - 1;
             Assert.That(Game(Holding(stage, Item.Tape, Item.Compass)), Is.EqualTo(Game(Holding(stage))));
-            Assert.That(Game(Holding(stage, Item.Tape, Item.Compass, Item.Battery)), Does.StartWith("8,0,0 against "), "the Battery works as ever");
+            Assert.That(Game(Holding(stage, Item.Tape, Item.Compass, Item.Stamp)), Does.StartWith("1,0,0+3 against "), "the Stamp works as ever");
         }
 
         [Test]
-        public void TheOldPhoto_TakesTwoEnergyFromEveryOpponent_AndNeverMoreThanItHas()
+        public void TheCorrectionPen_TakesAStoneFromEveryOpponent()
         {
             foreach (var opponent in Run.Ladder)
-            {
-                var less = new PlayerSetup(Math.Max(0, opponent.Hand.Energy - 2), opponent.Hand.ExpandCards, opponent.Hand.RotateCards);
-                Assert.That(Game(Holding(opponent.Number - 1, Item.OldPhoto)), Does.Contain($" against {Held(less)}, "), $"opponent {opponent.Number}");
-            }
+                Assert.That(Game(Holding(opponent.Number - 1, Item.CorrectionPen)), Does.Contain($" against {Held(opponent.Hand)}+1, "), $"opponent {opponent.Number}");
         }
 
         [Test]
         public void WhenThePlayerMovesSecond_ItIsTheHandOfOThatTheItemsChange()
         {
             var second = Run.Ladder.First(o => o.Twist == Twist.YouMoveSecond);
-            var setup = Holding(second.Number - 1, Item.Battery, Item.Hourglass).Setup;
-            Assert.That((Held(setup.X), Held(setup.O)), Is.EqualTo((Held(second.Hand), "8,1,1,flat,jumps 2")));
+            var setup = Holding(second.Number - 1, Item.Stamp, Item.Hourglass).Setup;
+            Assert.That((Held(setup.X), Held(setup.O)), Is.EqualTo((Held(second.Hand) + "+2", "2,1,1+3")));
 
-            setup = Holding(second.Number - 1, Item.OldPhoto).Setup;
-            Assert.That((setup.X.Energy, setup.O.Energy), Is.EqualTo((second.Hand.Energy - 2, 6)), "and the computer's hand is the one of X");
+            setup = Holding(second.Number - 1, Item.CorrectionPen).Setup;
+            Assert.That((setup.X.Stones.Count, setup.O.Stones.Count), Is.EqualTo((1, 2)), "and the computer's hand is the one of X");
         }
 
         [Test]
         public void TheGame_IsTheOneAgainstTheOpponentThatTheRunStandsAt()
         {
             var third = Holding(2);
-            Assert.That(Game(third), Does.Contain($" against {Held(Run.Ladder[2].Hand)}, "));
+            Assert.That(Game(third), Does.Contain($" against {Held(Run.Ladder[2].Hand)}+2, "));
             Assert.That(Game(third), Is.Not.EqualTo(Game(Holding(1))), "this test needs two opponents that do not hold the same");
             Assert.That(Game(Lost(third)), Is.EqualTo(Game(third)), "the one that ended it");
             Assert.That(Game(Won(Holding(1))), Is.EqualTo(Game(third)), "in the shop, the one to play next");
@@ -815,15 +841,15 @@ namespace Caro5D.Rules.Tests
         [Test]
         public void TheLab_CanGiveARunAnItem_ForNothing()
         {
-            var run = Run.Start(7, All).Holding(Item.Battery);
+            var run = Run.Start(7, All).Holding(Item.Stamp);
             Assert.That((run.Phase, run.Stage, run.Coins, run.Score), Is.EqualTo((RunPhase.Game, 0, 0, 0)));
-            Assert.That(run.Items, Is.EqualTo(new[] { Item.Battery }));
-            Assert.That(run.Setup.X.Energy, Is.EqualTo(8), "the first game is played with it");
+            Assert.That(run.Items, Is.EqualTo(new[] { Item.Stamp }));
+            Assert.That(run.Setup.X.Stones.Count, Is.EqualTo(3), "the first game is played with it");
             Assert.That(Run.Start(7, All).Items, Is.Empty, "a run never changes");
             Saved(run);
 
             Assert.That(AtStage(3).Holding(Item.Tape).Holding(Item.Eraser).Items, Is.EqualTo(new[] { Item.Tape, Item.Eraser }), "in a later game too, and after what is held");
-            Assert.Throws<ArgumentException>(() => run.Holding(Item.Battery), "it is held");
+            Assert.Throws<ArgumentException>(() => run.Holding(Item.Stamp), "it is held");
             var full = All.Take(Run.MostItems).Aggregate(Run.Start(7, All), (held, item) => held.Holding(item));
             Assert.Throws<ArgumentException>(() => full.Holding(All[Run.MostItems]), "there is no room");
             Assert.Throws<InvalidOperationException>(() => Won(run).Holding(Item.Tape), "not in a shop, where it could lie as well");
@@ -831,7 +857,7 @@ namespace Caro5D.Rules.Tests
             for (var stage = 1; stage < 8; stage++)
             {
                 run = Won(run);
-                Assert.That(run.Offers, Has.None.EqualTo(Item.Battery), $"the shop after {stage} wins shows what is held");
+                Assert.That(run.Offers, Has.None.EqualTo(Item.Stamp), $"the shop after {stage} wins shows what is held");
                 run = run.LeaveShop();
             }
         }
@@ -931,7 +957,7 @@ namespace Caro5D.Rules.Tests
         static readonly Item[][] ItemsOfAGame =
         {
             new Item[0],
-            new[] { Item.Battery, Item.Tape, Item.Compass, Item.OldPhoto },
+            new[] { Item.Stamp, Item.Tape, Item.Compass, Item.CorrectionPen },
             new[] { Item.Hourglass, Item.BigSheet, Item.SecondNotebook },
         };
 
@@ -954,7 +980,7 @@ namespace Caro5D.Rules.Tests
 
         /// <summary>
         /// The rules and the computer's search have to agree on every game that a run can set up: boards of 9 by 9, three
-        /// timelines, two cards of a kind, going back for one energy. One game for each, because the hard level is slow.
+        /// timelines, two cards of a kind, going back twice, a stone more or less at the start. One game for each, because the hard level is slow.
         /// </summary>
         [Test]
         public void AWholeGame_AgainstEveryOpponent_WithEveryKindOfItem_Ends([Range(1, 8)] int number, [Range(0, 2)] int items)

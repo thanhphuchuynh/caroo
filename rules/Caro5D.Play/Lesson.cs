@@ -13,7 +13,7 @@ namespace Caro5D.Play
         /// <summary>The learner is X. The last two stones can be played in any order.</summary>
         static readonly Move[] script = new[] { "0 0 0 0", "0 1 0 1", "0 2 1 0", "0 3 1 1", "0 2 -2 0", "1 3 3 3", "0 4 2 0", "1 4 -1 0" }.Select(Move.Parse).ToArray();
 
-        public static GameSetup Setup { get; } = new GameSetup(new PlayerSetup(6, 0, 0), new PlayerSetup(6, 0, 0));
+        public static GameSetup Setup { get; } = GameSetup.First;
 
         public Session Session { get; } = new Session(GameState.Start(Setup));
 

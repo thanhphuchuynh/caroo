@@ -85,16 +85,16 @@ namespace Caro5D.Rules.Tests
             Assert.That(table.AxesOf(2, 1), Is.EqualTo(Axes.Straight.After(Card.Rotate90)));
         }
 
-        /// <summary>Three boards of 9 by 9, and X holds what the items of a run give: two of each card, and flat jumps.</summary>
-        static readonly GameSetup WithItems = new GameSetup(new PlayerSetup(6, 2, 2, flatJumps: true), Hand, 3, radius: 4);
+        /// <summary>Three boards of 9 by 9, and X holds what the items of a run give: two of each card, and two jumps.</summary>
+        static readonly GameSetup WithItems = new GameSetup(new PlayerSetup(2, 2, 2), new PlayerSetup(1, 1, 1), 3, radius: 4);
 
-        static readonly GameSetup ThreeExpandCardsEach = new GameSetup(new PlayerSetup(6, 3, 1), new PlayerSetup(6, 3, 1), 3);
+        static readonly GameSetup ThreeExpandCardsEach = new GameSetup(new PlayerSetup(1, 3, 1), new PlayerSetup(1, 3, 1), 3);
 
-        /// <summary>The old boards that the rules let the side pay for.</summary>
-        static IEnumerable<(int Timeline, int Board)> Affordable(GameState state, Side side) =>
+        /// <summary>The old boards that the rules let the side go back to.</summary>
+        static IEnumerable<(int Timeline, int Board)> InReach(GameState state, Side side) =>
             from timeline in state.Timelines
             from board in timeline.Boards.Take(timeline.Boards.Count - 1)
-            where GameState.MoverOf(board.Number) == side && state.JumpCost(timeline.Id, board.Number) <= state.Energy(side)
+            where GameState.MoverOf(board.Number) == side && state.JumpsLeft(side) > 0
             select (timeline.Id, board.Number);
 
         /// <summary>Whole games of the computer, so that the search and every helper have seen what a run can make of a game.</summary>
@@ -123,7 +123,7 @@ namespace Caro5D.Rules.Tests
                     {
                         var lab = Threats.Of(state, side).Where(t => Threats.IsReady(state, t, 0, state.PresentNumber!.Value + 1)).ToList();
                         if (NearWins.Of(state, side).Count > 0) Assert.That(lab, Is.Not.Empty, GameRecord.Write(state));
-                        Assert.That(Threats.Past(state, side).Select(p => (p.Timeline.Id, p.Board.Number)), Is.EquivalentTo(Affordable(state, side)), GameRecord.Write(state));
+                        Assert.That(Threats.Past(state, side).Select(p => (p.Timeline.Id, p.Board.Number)), Is.EquivalentTo(InReach(state, side)), GameRecord.Write(state));
                     }
                     Assert.That(() => (Texts.Chance(state), Texts.Danger(state), Overlay.Of(state).Count, new Table(state).Arrows.Count), Throws.Nothing, GameRecord.Write(state));
 
@@ -131,7 +131,7 @@ namespace Caro5D.Rules.Tests
                     if (state.ExpandCards(mover) > 0 && state.Timelines.Any(t => state.PlayableTimelines.Contains(t.Id) && !t.Latest.CanGrow))
                         Interlocked.Increment(ref atTheLimit);
                     var move = (mover == Side.X ? x : o).Choose(state);
-                    if (state.JumpCost(move.Timeline, move.Board) > 0) Interlocked.Increment(ref jumps);
+                    if (state.IsOld(move.Timeline, move.Board)) Interlocked.Increment(ref jumps);
                     if (move.Card == Card.Expand) Interlocked.Increment(ref expansions);
                     if (move.Card.IsRotation()) Interlocked.Increment(ref rotations);
                     state = TestGame.Play(state, move.ToString());
@@ -140,7 +140,7 @@ namespace Caro5D.Rules.Tests
                 Assert.That(TestGame.Dump(GameRecord.Read(GameRecord.Write(state))), Is.EqualTo(TestGame.Dump(state)));
                 var arrows = new Table(state).Arrows;
                 foreach (var (side, hand) in new[] { (Side.X, state.Setup.X), (Side.O, state.Setup.O) })
-                    Assert.That(arrows.Where(a => a.Jumper == side).Sum(a => a.Cost), Is.EqualTo(hand.Energy - state.Energy(side)), GameRecord.Write(state));
+                    Assert.That(arrows.Count(a => a.Jumper == side), Is.EqualTo(hand.Jumps - state.JumpsLeft(side)), GameRecord.Write(state));
             });
 
             // Guards against games that never reach the rules they are here for: at the limit, the side to move holds

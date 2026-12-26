@@ -24,11 +24,11 @@ namespace Caro5D.Rules.Tests
             return new[] { states[states.Count / 2], states[states.Count - 1] };
         }).Append(TestGame.Play("0 0 0 0 expand", "0 1 4 4 expand", "0 2 5 5", "0 3 1 1")).Append(Fan()).ToArray());
 
-        /// <summary>Both sides spend all their energy on jumps from the first two boards.</summary>
+        /// <summary>Both sides go back to the first two boards as often as they can.</summary>
         static GameState Fan()
         {
             var state = TestGame.Play("0 0 0 0", "0 1 1 1");
-            while (state.Energy(Side.X) > 0 || state.Energy(Side.O) > 0)
+            while (state.JumpsLeft(Side.X) > 0 || state.JumpsLeft(Side.O) > 0)
                 state = state.TryApply(state.LegalMoves().FirstOrDefault(m => m.Timeline == 0 && m.Board < 2) ?? state.LegalMoves().First()).State;
             Assert.That(state.Timelines, Has.Count.EqualTo(13));
             return state;
@@ -96,12 +96,12 @@ namespace Caro5D.Rules.Tests
             }));
         }
 
-        /// <summary>A jump goes back from the latest board of its timeline, two boards for each energy.</summary>
+        /// <summary>A jump goes back from the latest board of its timeline.</summary>
         [Test]
         public void Jumps_KnowWhereTheyCameFrom()
         {
             var jump = new Table(Trick).Arrows.Single(a => a.Jumper != null);
-            Assert.That((jump.FromBoard, jump.LatestThen, jump.Cost), Is.EqualTo((2, 4, 1)));
+            Assert.That((jump.FromBoard, jump.LatestThen), Is.EqualTo((2, 4)));
 
             var jumps = 0;
             foreach (var state in Games.Value)
@@ -111,15 +111,15 @@ namespace Caro5D.Rules.Tests
                 {
                     if (arrow.Jumper is Side side)
                     {
-                        spent[side] += arrow.Cost;
+                        spent[side]++;
                         jumps++;
-                        Assert.That(arrow.LatestThen, Is.InRange(arrow.FromBoard + 2 * arrow.Cost - 1, arrow.FromBoard + 2 * arrow.Cost));
+                        Assert.That(arrow.LatestThen, Is.GreaterThan(arrow.FromBoard));
                         Assert.That(TestGame.Timeline(state, arrow.FromTimeline).BoardAt(arrow.LatestThen), Is.Not.Null);
                     }
-                    else Assert.That((arrow.LatestThen, arrow.Cost), Is.EqualTo((arrow.FromBoard, 0)));
+                    else Assert.That(arrow.LatestThen, Is.EqualTo(arrow.FromBoard));
                 }
-                Assert.That(spent[Side.X], Is.EqualTo(state.Setup.X.Energy - state.Energy(Side.X)));
-                Assert.That(spent[Side.O], Is.EqualTo(state.Setup.O.Energy - state.Energy(Side.O)));
+                Assert.That(spent[Side.X], Is.EqualTo(state.Setup.X.Jumps - state.JumpsLeft(Side.X)));
+                Assert.That(spent[Side.O], Is.EqualTo(state.Setup.O.Jumps - state.JumpsLeft(Side.O)));
             }
             Assert.That(jumps, Is.GreaterThan(100));
         }

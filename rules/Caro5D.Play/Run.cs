@@ -90,23 +90,23 @@ namespace Caro5D.Play
         /// <summary>Harder each time. The lab tunes how often each one slips and what it holds.</summary>
         public static IReadOnlyList<Opponent> Ladder { get; } = new[]
         {
-            new Opponent(1, Level.Easy, 0.30, new PlayerSetup(6, 0, 0), Twist.NobodyHasCards),
-            new Opponent(2, Level.Easy, 0.10, new PlayerSetup(6, 1, 1)),
-            new Opponent(3, Level.Normal, 0.25, new PlayerSetup(3, 0, 0)),
-            new Opponent(4, Level.Normal, 0.20, new PlayerSetup(6, 1, 1), Twist.YouMoveSecond, isBoss: true),
-            new Opponent(5, Level.Normal, 0.15, new PlayerSetup(6, 1, 1)),
-            new Opponent(6, Level.Hard, 0.30, new PlayerSetup(6, 0, 0)),
-            new Opponent(7, Level.Hard, 0.22, new PlayerSetup(6, 1, 1)),
-            new Opponent(8, Level.Hard, 0.15, new PlayerSetup(9, 2, 2), isBoss: true),
+            new Opponent(1, Level.Easy, 0.30, new PlayerSetup(1, 0, 0), Twist.NobodyHasCards),
+            new Opponent(2, Level.Easy, 0.10, new PlayerSetup(1, 1, 1)),
+            new Opponent(3, Level.Normal, 0.25, new PlayerSetup(1, 0, 0)),
+            new Opponent(4, Level.Normal, 0.20, new PlayerSetup(1, 1, 1), Twist.YouMoveSecond, isBoss: true),
+            new Opponent(5, Level.Normal, 0.15, new PlayerSetup(1, 1, 1)),
+            new Opponent(6, Level.Hard, 0.08, new PlayerSetup(1, 0, 0)),
+            new Opponent(7, Level.Hard, 0.22, new PlayerSetup(1, 1, 1)),
+            new Opponent(8, Level.Hard, 0.12, new PlayerSetup(1, 2, 2), isBoss: true),
         };
 
         /// <summary>What an item costs in the shop. A game pays about as much as one item costs. The lab tunes these.</summary>
         public static int PriceOf(Item item) => item switch
         {
-            Item.Battery => 250,
+            Item.Stamp => 300,
             Item.Tape => 200,
             Item.Compass => 200,
-            Item.OldPhoto => 300,
+            Item.CorrectionPen => 350,
             Item.Highlighter => 200,
             Item.TimeCard => 150,
             Item.RedPen => 200,
@@ -172,8 +172,9 @@ namespace Caro5D.Play
         public Side Player => Opponent?.Twist == Twist.YouMoveSecond ? Side.O : Side.X;
 
         /// <summary>
-        /// The game against <see cref="Opponent"/>: one timeline, boards of 7 by 7, the usual hand for the player and the
-        /// opponent's own for the computer, and what the items change about that. A cleared run has no game.
+        /// The game against <see cref="Opponent"/>: one timeline, boards of 7 by 7 with two stones of each side, the usual
+        /// hand for the player and the opponent's own for the computer, and what the items change about that. The same run
+        /// meets the same stones. A cleared run has no game.
         /// </summary>
         public GameSetup Setup
         {
@@ -183,14 +184,14 @@ namespace Caro5D.Play
                 // Where nobody has cards, Tape and Compass add none.
                 var cards = opponent.Twist != Twist.NobodyHasCards;
                 var player = new PlayerSetup(
-                    Holds(Item.Battery) ? 8 : 6,
+                    Holds(Item.Hourglass) ? 2 : 1,
                     !cards ? 0 : Holds(Item.Tape) ? 2 : 1,
-                    !cards ? 0 : Holds(Item.Compass) ? 2 : 1,
-                    Holds(Item.Hourglass), jumps: Holds(Item.Hourglass) ? 2 : 1);
-                var hand = opponent.Hand;
-                var computer = new PlayerSetup(Holds(Item.OldPhoto) ? Math.Max(0, hand.Energy - 2) : hand.Energy, hand.ExpandCards, hand.RotateCards, hand.FlatJumps, jumps: 1);
+                    !cards ? 0 : Holds(Item.Compass) ? 2 : 1);
                 var (timelines, radius) = (Holds(Item.SecondNotebook) ? 2 : 1, Holds(Item.BigSheet) ? 4 : 3);
-                return Player == Side.X ? new GameSetup(player, computer, timelines, radius) : new GameSetup(computer, player, timelines, radius);
+                var (yours, theirs) = (Holds(Item.Stamp) ? 3 : 2, Holds(Item.CorrectionPen) ? 1 : 2);
+                var stones = new Dice(seed, Stage).Below(int.MaxValue);
+                return Player == Side.X ? Opening.On(new GameSetup(player, opponent.Hand, timelines, radius), stones, yours, theirs)
+                    : Opening.On(new GameSetup(opponent.Hand, player, timelines, radius), stones, theirs, yours);
             }
         }
 
@@ -341,7 +342,10 @@ namespace Caro5D.Play
             return next;
         }
 
-        const string Header = "caro5d run 1";
+        const string Header = "caro5d run 2";
+
+        /// <summary>The runs of the time when a game began with an empty board. Their opponents were the same.</summary>
+        const string EmptyBoardHeader = "caro5d run 1";
 
         /// <summary>Everything about the run, as text: one line for each thing, so that a person can read it too.</summary>
         public string Write() => SavedText.Write(Header,
@@ -359,7 +363,8 @@ namespace Caro5D.Play
         /// <exception cref="FormatException">The text is not a run: a line is missing, or the lines say what no run can be.</exception>
         public static Run Read(string text)
         {
-            var saved = new SavedText(text, Header);
+            var isOld = text.StartsWith(EmptyBoardHeader, StringComparison.Ordinal);
+            var saved = new SavedText(text, isOld ? EmptyBoardHeader : Header);
             var run = new Run(saved.Number("seed"), SavedText.Items(saved.Next("unlocked")))
             {
                 Phase = SavedText.Named<RunPhase>(saved.Next("phase")),
@@ -383,6 +388,8 @@ namespace Caro5D.Play
             SavedText.Check(run.rerolls >= 0 && run.rerolls < int.MaxValue / FirstReroll, $"Other three cannot have been bought {run.rerolls} times.");
             SavedText.Check(run.Phase == RunPhase.Shop || (shown.Count == 0 && run.rerolls == 0), $"There is no shop in {run.Phase}.");
             SavedText.Check(run.Phase == RunPhase.Game || run.Game == "", $"No game goes on in {run.Phase}.");
+            // The stones of that game were played on a board that this one does not have. It starts again, and the run goes on.
+            if (isOld) run.Game = "";
             return run;
         }
 
@@ -488,8 +495,14 @@ namespace Caro5D.Play
         /// </summary>
         public static T Named<T>(string name) where T : struct, Enum
         {
-            // What it was called when a game began with three, in texts that were saved then.
-            if (name == "ThirdNotebook") name = nameof(Item.SecondNotebook);
+            // What they were called in texts that were saved before they did what they do now.
+            name = name switch
+            {
+                "ThirdNotebook" => nameof(Item.SecondNotebook),
+                "Battery" => nameof(Item.Stamp),
+                "OldPhoto" => nameof(Item.CorrectionPen),
+                _ => name,
+            };
             var index = Array.IndexOf(Enum.GetNames(typeof(T)), name);
             Check(index >= 0, $"\"{name}\" is not a {typeof(T).Name}.");
             return ((T[])Enum.GetValues(typeof(T)))[index];

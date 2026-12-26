@@ -193,13 +193,13 @@ namespace Caro5D.Play
         public bool IsPractice { get; private set; }
 
         /// <summary>
-        /// True when the result of this game goes into the tally: against the computer, with the same energy and cards for
-        /// both, and not a practice game.
+        /// True when the result of this game goes into the tally: against the computer, with the same hand and as many
+        /// stones for both, and not a practice game.
         /// </summary>
         public bool Counts => Computer != null && !IsPractice && SameHand(State.Setup.X, State.Setup.O);
 
         static bool SameHand(PlayerSetup x, PlayerSetup o) =>
-            (x.Energy, x.ExpandCards, x.RotateCards, x.FlatJumps, x.Jumps, x.Stones.Count) == (o.Energy, o.ExpandCards, o.RotateCards, o.FlatJumps, o.Jumps, o.Stones.Count);
+            (x.Jumps, x.ExpandCards, x.RotateCards, x.Stones.Count) == (o.Jumps, o.ExpandCards, o.RotateCards, o.Stones.Count);
 
         /// <summary>Plays the stone, or previews it when it is a jump, when a card goes with it, or when a preview is open.</summary>
         public void Click(Spot spot)
@@ -208,7 +208,7 @@ namespace Caro5D.Play
             var move = new Move(spot.Timeline, spot.Board, spot.Cell);
             var card = Pending?.Move.Card ?? Wants;
             if (!(TryKind(move, card) is Pending next)) return;
-            if (Pending != null || card != Card.None || State.JumpCost(spot.Timeline, spot.Board) > 0) Pending = next;
+            if (Pending != null || card != Card.None || State.IsOld(spot.Timeline, spot.Board)) Pending = next;
             else Play(next.After);
         }
 

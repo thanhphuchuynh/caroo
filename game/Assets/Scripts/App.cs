@@ -401,14 +401,14 @@ namespace Caro5D.Game
         }
 
         /// <summary>
-        /// The boards to play, as large as they fit. How they came about does not matter, except for the boards that X has
-        /// the energy to go back to: those are shown too.
+        /// The boards to play, as large as they fit. How they came about does not matter, except when X can go back in time:
+        /// then the last few boards are shown too.
         /// </summary>
         void LookAtPuzzle()
         {
             var state = Session.State;
-            var from = state.PresentNumber!.Value - 2 * state.Energy(Side.X);
-            var boards = state.Energy(Side.X) == 0 ? DueBoards()
+            var from = state.PresentNumber!.Value - 2 * state.JumpsLeft(Side.X);
+            var boards = state.JumpsLeft(Side.X) == 0 ? DueBoards()
                 : state.Timelines.SelectMany(t => t.Boards.Where(b => b.Number >= from).Select(b => (t.Id, b.Number))).ToList();
             LookAt(boards, 0, true);
         }
@@ -737,20 +737,20 @@ namespace Caro5D.Game
             }
             if (lesson == null)
             {
-                StartGame(Session.State.Setup, Session.Computer, Level);
+                StartNewGame(Session.State.Setup, Session.Computer, Level);
                 return;
             }
             Hud.Choose(GameSetup.First);
             Hud.ChooseOpponent(Side.O);
             Hud.ChooseLevel(Level.Easy);
-            StartGame(GameSetup.First, Side.O, Level.Easy);
+            StartNewGame(GameSetup.First, Side.O, Level.Easy);
         }
 
         public void TryNextLevel()
         {
             if (!(NextLevel is Level harder)) return;
             Hud.ChooseLevel(harder);
-            StartGame(Session.State.Setup, Session.Computer, harder);
+            StartNewGame(Session.State.Setup, Session.Computer, harder);
         }
 
         /// <summary>From the start screen: says everything in this language, now and the next time.</summary>
@@ -768,6 +768,18 @@ namespace Caro5D.Game
             Refresh();
         }
 
+        /// <summary>True when a check wants to play on an empty board, where it knows which cells are free.</summary>
+        public bool WithoutStones { get; set; }
+
+        /// <summary>A game with new stones on its board. A check always gets the same ones.</summary>
+        /// <param name="computer">The side that the computer plays, or null for two people.</param>
+        public void StartNewGame(GameSetup setup, Side? computer, Level level)
+        {
+            var seed = Application.isBatchMode ? 1 : UnityEngine.Random.Range(0, int.MaxValue);
+            StartGame(WithoutStones ? Opening.On(setup, seed, 0, 0) : Opening.On(setup, seed), computer, level);
+        }
+
+        /// <summary>A game from exactly this start.</summary>
         /// <param name="computer">The side that the computer plays, or null for two people.</param>
         public void StartGame(GameSetup setup, Side? computer = null, Level level = Level.Normal)
         {
@@ -1331,7 +1343,7 @@ namespace Caro5D.Game
         void Tap(Spot spot)
         {
             var state = Session.State;
-            var isPlain = Session.Pending == null && Session.Wants == Card.None && !Session.IsComputersTurn && state.JumpCost(spot.Timeline, spot.Board) == 0
+            var isPlain = Session.Pending == null && Session.Wants == Card.None && !Session.IsComputersTurn && !state.IsOld(spot.Timeline, spot.Board)
                 && (lesson == null || lesson.Allows(spot)) && state.TryApply(new Move(spot.Timeline, spot.Board, spot.Cell)).Error == MoveError.None;
             if (!IsTouch || !isPlain || (aimed is (Spot Spot, GameState Game) first && first.Spot.Equals(spot) && first.Game == state))
             {

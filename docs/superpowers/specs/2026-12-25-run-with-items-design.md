@@ -82,14 +82,14 @@ RUN · opponent 3 of 8                                   coins 240
  Easy       Easy      Normal     Normal      Normal    Hard       Hard      Hard
  slips      slips     slips      slips now   slips now slips      slips     slips now
  a lot,     now and   a lot,     and then,   and then  a lot,     a lot     and then,
- no cards   then      3 energy,  you move              no cards             9 energy, two
- for anybody          no cards   second                                     of each card
+ no cards   then      no cards   you move              no cards             two of each
+ for anybody                     second                                     card
 ```
 
 - **Eight opponents**, harder each time, with a boss at 4 and at 8. Each is a level of the computer, the hand it gets, and at most one twist. Everything about the opponent is shown before the game.
 - Opponents 1 and 2 are the easy level with slips: about every third, then every tenth stone is a random one next to the stones on the board. Without that, a newcomer modelled by the easy level would lose the first game 4 times out of 10. A stone that wins at once is never slipped.
 - Any opponent may slip, and its card says how often. The lab sets these numbers (section 9): the sketch above shows the levels, not the final strength.
-- The player's hand is the usual one (6 energy, one Expand, one Rotate; no cards against opponent 1) plus what the items add.
+- The player's hand is the usual one (back in time once, one Expand, one Rotate; no cards against opponent 1), with two stones of each side on the board, plus what the items add.
 - **Win:** the points of that game become coins, and the shop opens.
 - **Lose once: the run is over.** The run's score is every coin earned in it.
 - **Taking back** works only inside the turn that goes on, as between two people. Otherwise no game of a run could be lost.
@@ -102,10 +102,10 @@ RUN · opponent 3 of 8                                   coins 240
 ```
 SHOP · before opponent 4 (BOSS: you move second)          coins 240
 
- ┌ Battery ────────┐  ┌ Highlighter ────┐  ┌ Hourglass ──────┐
- │ +2 energy in    │  │ Rows across two │  │ Going back costs│
- │ every game      │  │ boards pay x2   │  │ 1 energy, always│
- │        250 coins│  │        200 coins│  │        400 coins│
+ ┌ Stamp ──────────┐  ┌ Highlighter ────┐  ┌ Hourglass ──────┐
+ │ You start with  │  │ Rows across two │  │ Go back in time │
+ │ one more stone  │  │ boards pay x2   │  │ twice in a game │
+ │        300 coins│  │        200 coins│  │        400 coins│
  └─────────────────┘  └─────────────────┘  └─────────────────┘
 
  Yours (2 of 5):  [Tape]  [Time card]          [ Other three: 50 ]
@@ -124,10 +124,10 @@ Sixteen to begin with, in the language of the desk: things from a pencil case. E
 
 | Item | What it does | Kind |
 |---|---|---|
-| Battery | +2 energy in every game | hand |
+| Stamp | you start with one more stone on the board | hand |
 | Tape | one more Expand card | hand |
 | Compass | one more Rotate card | hand |
-| Old photo | the opponent starts with 2 energy less | hand |
+| Correction pen | the opponent starts with one stone less | hand |
 | Highlighter | rows across two boards pay double, as threats and as wins | points |
 | Time card | going back in time pays 40 more | points |
 | Red pen | a double threat pays +100 | points |
@@ -137,13 +137,13 @@ Sixteen to begin with, in the language of the desk: things from a pencil case. E
 | Sticker | the first item of every shop costs half | points |
 | Eraser | once per game, take back your last turn after the computer has answered, also when that answer won the game | help |
 | Magnifier | once per game, a hint: a stone that wins by force, or else one that holds | help |
-| Hourglass | go back in time twice in a game, for 1 energy each | rule |
+| Hourglass | go back in time twice in a game | rule |
 | Big sheet | games start on boards of 9 by 9, for both sides | rule |
 | Second notebook | games start with two timelines, for both sides | rule |
 
 - "Points" items need no change to the rules, and of the "hand" items only Tape and Compass do: a second card of a kind (section 10). "Help" items reuse the hint and the take-back that exist. "Rule" items need the small rule changes of section 10.
 - The Eraser is a second chance in every game. It does not save a game that was lost two turns before, and it is priced at the top of the range.
-- The first eight: Battery, Tape, Compass, Highlighter, Time card, Red pen, Stopwatch, Eraser.
+- The first eight: Stamp, Tape, Compass, Highlighter, Time card, Red pen, Stopwatch, Eraser.
 - Prices between 150 and 450 coins. A game pays roughly 250 to 450, so a win buys about one item, and items that raise points buy more later. The lab sets the prices.
 
 ## 8. What stays after a run
@@ -181,40 +181,41 @@ An earlier target, "no item is bought in fewer than 3% or more than 40% of shops
 
 These are stand-ins. No person has played yet, and the first playtest sets the real numbers.
 
-### Measured on 2026-12-25
+### Measured on 2026-12-26
 
-Measured again on 2026-12-26, with one board at the start and one jump for each player. The prices of section 7 did not have to change.
+One board, two stones of each side on it, one jump for each player and no energy. The Easy level goes back in time too. The new Stamp costs 300 and the new Correction pen 350; the other prices of section 7 did not have to change.
 
 | # | Level | Stones that are slips | Holds | |
 |---|---|---|---|---|
-| 1 | Easy | 30% | 6 energy | nobody has cards |
+| 1 | Easy | 30% | no cards | nobody has cards |
 | 2 | Easy | 10% | the usual hand | |
-| 3 | Normal | 25% | 3 energy, no cards | |
+| 3 | Normal | 25% | no cards | |
 | 4 | Normal | 20% | the usual hand | boss, you move second |
 | 5 | Normal | 15% | the usual hand | |
-| 6 | Hard | 30% | 6 energy, no cards | |
+| 6 | Hard | 8% | no cards | |
 | 7 | Hard | 22% | the usual hand | |
-| 8 | Hard | 15% | 9 energy, two of each card | boss |
+| 8 | Hard | 12% | two of each card | boss |
 
 | The player is modelled by | Target | Measured |
 |---|---|---|
-| the easy level (300 runs, first eight items) | beats opponent 1 at least 75%, opponent 2 at least 60% | 86%, 73% |
-| the normal level (200 runs) | reaches opponent 5 in at least half; clears 10 to 30% | 71%; 24% |
-| the hard level (60 runs) | clears 40 to 70% | 55% |
-| any level | can afford an item in 80% of the shops; a cleared run ends with 4 or 5 items | 91 to 98%; 5 |
+| the easy level (300 runs, first eight items) | beats opponent 1 at least 75%, opponent 2 at least 60% | 87%, 75% |
+| the normal level (100 runs) | reaches opponent 5 in at least half; clears 10 to 30% | 59%; 19% |
+| the hard level (40 runs) | clears 40 to 70% | 50% |
+| any level | can afford an item in 80% of the shops; a cleared run ends with 4 or 5 items | 98%; 5 |
 
-With one jump for each player the hard level was no stronger than the normal one (51% of 400 games). Looking further ahead for wins made it weaker (42%), because those plans count on an opponent who never goes back. Now it plays its best eight stones and two jumps to the end of the game twenty times each, with both sides playing like the easy level, and takes the one that wins most. That beats the normal level in 86% of 200 games, in about 0.1 s a stone on this Mac and 0.5 s at most. The normal level beats the easy one in 87%.
+Against each other, on the same start for both colours: Normal beats Easy in 86% of 400 games. Hard beats Normal in about 75% of 160 games, where it was 88% on an empty board: some starts are half decided before the first move, and games are shorter. More trials, more stones to try, and other margins did not change that, and trying only from the twelfth stone on made it worse (63%). Two Easy players no longer draw (18% before), and their longest tenth of games is 25 turns instead of 45.
 
-What one item from the first game on is worth was measured before this rule (19 to 27% cleared, against 25% with none), and not again. The Hourglass has changed since: it now gives a second jump.
+Held from the first game on, the Stamp clears 27% of 60 runs and the Correction pen 32%, against 19% with neither. The Battery and the Old photo, which they replace, changed nothing.
 
-With so few runs a share of 15% can be off by 3 to 4 points. The items that only pay points, and the Eraser and the Magnifier, do nothing for a computer that plays the player, so only people can say what they are worth. Again with `run 200 normal` and `run-with Battery 120 normal` in the lab, two to four minutes each.
+With so few runs a share of 20% can be off by 4 to 5 points. The items that only pay points, and the Eraser and the Magnifier, do nothing for a computer that plays the player, so only people can say what they are worth. Again with `run 200 normal` and `run-with Stamp 120 normal` in the lab, two to four minutes each.
 
 ## 10. How it is built
 
 - **Everything that decides is in `Caro5D.Play`**, pure C# with NUnit tests: the points of a game (worked out from the game itself, so taking back needs no special case), the run (opponents, coins, items, shop, what is unlocked, its saved text), and the advice for the Magnifier. Unity draws, plays sounds and stores text.
 - **Rules, small and exact** (`Caro5D.Rules`):
   - A player may hold up to 3 Expand and 3 Rotate cards (now 1 each).
-  - A player may have "going back always costs 1". The cost is asked in one place, `GameState.JumpCost`; `Threats.Past` works it out a second time today and will ask there instead.
+  - A player may go back in time twice.
+  - Stones may lie on the board before the first move.
   - A game may start with boards of 9 by 9, and with 3 timelines.
   - A board cannot grow beyond 11 by 11. With more Expand cards and larger boards this can now be tried, so it becomes a move that is not allowed, with its own text.
   - A saved game writes these, and old saved games still read.
@@ -273,3 +274,4 @@ Everything of sections 4 to 8 is built, in all three steps. Where the result dif
 Checked: 1,118 unit tests, and 67 runs of the app without a window, among them a run from the start screen through two games and two shops, closing the app in a game and in a shop, losing, giving up, the boss as O, the Eraser after a lost game, the Magnifier, five items, each in English and in Vietnamese in a small window.
 
 Not checked by anybody: how it plays for a person, and how it sounds.
+- **No energy, and stones at the start** (2026-12-26, after a review the user agreed to). Two items became new ones: the Battery is the Stamp now and the Old photo the Correction pen, and a saved run that holds the old ones has the new ones. A run that was saved before goes on, but a game that was going on in it starts again, because its stones do not fit the new board. The stones of a game belong to the run: closing the app does not change them.

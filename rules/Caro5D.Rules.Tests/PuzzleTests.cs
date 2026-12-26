@@ -80,7 +80,7 @@ namespace Caro5D.Rules.Tests
             var start = puzzle.Start;
             Assert.That(start.Timelines.Sum(t => t.Latest.Stones.Count()), Is.LessThanOrEqualTo(16));
             Assert.That(start.Timelines.Count, Is.LessThanOrEqualTo(2));
-            Assert.That((start.Energy(Side.O), start.ExpandCards(Side.O), start.RotateCards(Side.O)), Is.EqualTo((0, 0, 0)));
+            Assert.That((start.JumpsLeft(Side.O), start.ExpandCards(Side.O), start.RotateCards(Side.O)), Is.EqualTo((0, 0, 0)));
         }
 
         /// <summary>Following the hint, with O answering, ends in a win within the turns of the puzzle.</summary>
