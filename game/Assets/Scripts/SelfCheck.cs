@@ -89,8 +89,8 @@ namespace Caro5D.Game
         /// <summary>No check takes this long. One that waits for something that never comes must not wait forever.</summary>
         void Update()
         {
-            // Losing a whole game against the computer, and looking for where it slipped, takes longer than the rest.
-            var LongestSeconds = Has("-review") || Has("-strangers") ? 150 : 60;
+            // Losing a whole game against the computer, and looking for where it slipped, takes longer than the rest. So do whole games over the internet.
+            var LongestSeconds = Has("-review") || Has("-strangers") || Has("-online") ? 150 : 60;
             if (Time.realtimeSinceStartup < LongestSeconds || failed) return;
             Debug.LogError("this check does not come to an end");
             Application.Quit(1);
