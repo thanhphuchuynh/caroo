@@ -113,13 +113,13 @@ A seat is 0 for whoever made the room and 1 for whoever joined.
 
 | Request | Answer |
 |---|---|
-| `POST /rooms` with the rules version and which game | the code and a secret seat number |
-| `POST /rooms/{code}/join` with the rules version | a secret seat number |
-| `POST /find` with the rules version | the code and a secret seat number: of a room where a stranger waits right now, or of a new one to wait in |
+| `POST /rooms` with the rules version, which game and a secret | the code |
+| `POST /rooms/{code}/join` with the rules version and a secret | accepted, or why not |
+| `POST /find` with the rules version and a secret | the code and the seat: in a room where a stranger waits right now, or in a new one to wait in |
 | `GET /rooms/{code}?from=N` | the lines from N on; waits up to 25 seconds for a new one |
 | `POST /rooms/{code}` with one line | accepted, or why not |
 
-The seat number is 128 random bits and goes with every later request. Sending the same turn twice is harmless, so an app that did not hear the answer sends it again.
+The secret is 128 random bits that the app chooses. It goes with every later request and is what a seat belongs to. Asking twice for a seat, or sending the same turn twice, changes nothing, so an app that did not hear the answer simply asks again.
 
 **Rules version:** a number that goes up whenever the same moves could lead to a different game. Only apps with the same number meet, and otherwise the player reads "One of you has an older version." A test fixes the first stones of a few seeds and the end of a few games, and tells whoever breaks it to raise the number.
 
@@ -127,7 +127,7 @@ The seat number is 128 random bits and goes with every later request. Sending th
 
 - The server listens on this machine only. The outside reaches it over HTTPS, through what stands in front of it.
 - Limits: 4 KB for a request, 400 bytes for a line, 1,000 lines for a room before a new game is refused, 10,000 rooms, 10 new rooms and 30 wrong codes a minute from one address.
-- No names, no accounts, no addresses in files. A room holds moves and two seat numbers, and is deleted after seven days.
+- No names, no accounts, no addresses in files. A room holds moves and two secrets, and is deleted after seven days.
 - Everything an app reads from the server is checked like a file somebody else wrote.
 
 ### Where the code goes

@@ -58,8 +58,9 @@ const (
 )
 
 var (
-	codeShape = regexp.MustCompile("^[" + letters + "]{6}$")
-	turnShape = regexp.MustCompile(`^(turn|last) ([0-9]{1,4}) ([ -~]+)$`)
+	codeShape   = regexp.MustCompile("^[" + letters + "]{6}$")
+	secretShape = regexp.MustCompile("^[A-Za-z0-9]{20,64}$")
+	turnShape   = regexp.MustCompile(`^(turn|last) ([0-9]{1,4}) ([ -~]+)$`)
 )
 
 func newCode() string {
@@ -213,7 +214,7 @@ func (s *server) say(r *room, seat int, line string) error {
 }
 
 // open makes a room with one player in it.
-func (s *server) open(version int, kind string, stranger bool) (*room, error) {
+func (s *server) open(version int, kind string, stranger bool, secret string) (*room, error) {
 	if len(s.rooms) >= s.mostRooms {
 		return nil, refusal{429, "busy"}
 	}
@@ -230,12 +231,11 @@ func (s *server) open(version int, kind string, stranger bool) (*room, error) {
 		return nil, err
 	}
 	s.rooms[code] = r
-	return r, s.sit(r)
+	return r, s.sit(r, secret)
 }
 
 // sit gives the next seat of a room away. With the second one the game begins.
-func (s *server) sit(r *room) error {
-	token := rand.Text()
+func (s *server) sit(r *room, token string) error {
 	if err := s.write(r, "seat "+token); err != nil {
 		return err
 	}

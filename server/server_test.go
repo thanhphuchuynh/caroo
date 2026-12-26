@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/rand"
 	"fmt"
 	"io"
 	"net/http"
@@ -8,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -89,21 +89,26 @@ func (w *world) must(status int, text string, method, path, token, body string) 
 
 func (w *world) make(kind string) *player {
 	w.t.Helper()
-	parts := strings.Fields(w.must(200, "", "POST", "/rooms", "", "1 "+kind))
-	return &player{w: w, code: parts[0], token: parts[1]}
+	token := rand.Text()
+	return &player{w: w, code: w.must(200, "", "POST", "/rooms", "", "1 "+kind+" "+token), token: token}
 }
 
 func (w *world) join(code string) *player {
 	w.t.Helper()
-	return &player{w: w, code: code, token: w.must(200, "", "POST", "/rooms/"+code+"/join", "", "1"), seat: 1}
+	token := rand.Text()
+	w.must(200, "", "POST", "/rooms/"+code+"/join", "", "1 "+token)
+	return &player{w: w, code: code, token: token, seat: 1}
 }
 
 func (w *world) find(version string) *player {
 	w.t.Helper()
-	parts := strings.Fields(w.must(200, "", "POST", "/find", "", version))
-	seat, _ := strconv.Atoi(parts[2])
-	return &player{w: w, code: parts[0], token: parts[1], seat: seat}
+	token := rand.Text()
+	code, seat, _ := strings.Cut(w.must(200, "", "POST", "/find", "", version+" "+token), " ")
+	return &player{w: w, code: code, token: token, seat: map[string]int{"0": 0, "1": 1}[seat]}
 }
+
+// anybody is a secret that nobody used yet.
+func anybody() string { return " " + rand.Text() }
 
 func (p *player) read(from int) []string {
 	p.w.t.Helper()
@@ -153,8 +158,8 @@ func TestFriendGame(t *testing.T) {
 	if away, ok := a.headers()["X-Away"]; ok {
 		t.Fatalf("nobody else is there, and away for %q", away)
 	}
-	if !regexp.MustCompile("^[A-HJKMNP-Z2-9]{6}$").MatchString(a.code) || len(a.token) < 26 {
-		t.Fatalf("code %q, token of %d", a.code, len(a.token))
+	if !regexp.MustCompile("^[A-HJKMNP-Z2-9]{6}$").MatchString(a.code) {
+		t.Fatalf("code %q", a.code)
 	}
 	if lines := a.read(0); lines != nil {
 		t.Fatalf("alone in the room: %q", lines)
@@ -204,11 +209,30 @@ func TestSameTurnTwice(t *testing.T) {
 	w.expect(x, "turn 1 0 0 0 0", "last 2 0 1 0 1")
 }
 
+// The answer that opens a room can be lost on the way. Whoever asks again gets the same seat, and it is no new room.
+func TestAskingAgainForASeat(t *testing.T) {
+	w := newWorld(t)
+	w.server.newRooms = 1
+	a := w.make("full")
+	w.must(200, a.code, "POST", "/rooms", "", "1 full "+a.token)
+	b := w.join(a.code)
+	w.must(200, "", "POST", "/rooms/"+a.code+"/join", "", "1 "+b.token)
+	w.expect(b)
+	w.pass(time.Minute)
+	c := w.find("1")
+	w.must(200, c.code+" 0", "POST", "/find", "", "1 "+c.token)
+	w.pass(time.Minute)
+	c.read(0)
+	d := w.find("1")
+	w.must(200, c.code+" 1", "POST", "/find", "", "1 "+d.token)
+	w.expect(d)
+}
+
 func TestThirdPlayer(t *testing.T) {
 	w := newWorld(t)
 	x, _ := w.friends()
-	w.must(409, "full", "POST", "/rooms/"+x.code+"/join", "", "1")
-	w.must(404, "no-room", "POST", "/rooms/ABCDEF/join", "", "1")
+	w.must(409, "full", "POST", "/rooms/"+x.code+"/join", "", "1"+anybody())
+	w.must(404, "no-room", "POST", "/rooms/ABCDEF/join", "", "1"+anybody())
 	w.must(403, "seat", "GET", "/rooms/"+x.code+"?from=0", "", "")
 	w.must(403, "seat", "GET", "/rooms/"+x.code+"?from=0", "wrong", "")
 	w.must(403, "seat", "POST", "/rooms/"+x.code, "wrong", "resign")
@@ -221,12 +245,17 @@ func TestThirdPlayer(t *testing.T) {
 func TestVersion(t *testing.T) {
 	w := newWorld(t)
 	a := w.make("full")
-	w.must(409, "version", "POST", "/rooms/"+a.code+"/join", "", "2")
+	w.must(409, "version", "POST", "/rooms/"+a.code+"/join", "", "2"+anybody())
 	w.join(a.code)
 	for _, broken := range []string{"", "1", "1 other", "x full", "1 full more", "-1 full"} {
-		w.must(400, "bad", "POST", "/rooms", "", broken)
+		w.must(400, "bad", "POST", "/rooms", "", broken+anybody())
 	}
-	w.must(400, "bad", "POST", "/find", "", "x")
+	w.must(400, "bad", "POST", "/find", "", "x"+anybody())
+	for _, secret := range []string{"", " ", " short", " " + strings.Repeat("a", 65), anybody() + "\nseat x", anybody() + anybody()} {
+		w.must(400, "bad", "POST", "/rooms", "", "1 full"+secret)
+		w.must(400, "bad", "POST", "/find", "", "1"+secret)
+		w.must(400, "bad", "POST", "/rooms/"+a.code+"/join", "", "1"+secret)
+	}
 }
 
 func TestWaitingRead(t *testing.T) {
@@ -292,7 +321,7 @@ func TestResignAndStop(t *testing.T) {
 		alone := w.make("full")
 		alone.says(409, "over", word)
 		alone.says(200, "", "left")
-		w.must(404, "no-room", "POST", "/rooms/"+alone.code+"/join", "", "1")
+		w.must(404, "no-room", "POST", "/rooms/"+alone.code+"/join", "", "1"+anybody())
 	}
 }
 
@@ -384,7 +413,7 @@ func TestFind(t *testing.T) {
 		t.Fatal("met somebody who stopped asking")
 	}
 	// Nobody joins a search with its code.
-	w.must(404, "no-room", "POST", "/rooms/"+other.code+"/join", "", "2")
+	w.must(404, "no-room", "POST", "/rooms/"+other.code+"/join", "", "2"+anybody())
 }
 
 func TestFindTogether(t *testing.T) {
@@ -474,27 +503,27 @@ func TestLimits(t *testing.T) {
 		}
 	}
 	for range 10 {
-		from("1.1.1.1", "POST", "/rooms", "1 full", 200)
+		from("1.1.1.1", "POST", "/rooms", "1 full"+anybody(), 200)
 	}
-	from("1.1.1.1", "POST", "/rooms", "1 full", 429)
-	from("1.1.1.1", "POST", "/find", "1", 429)
+	from("1.1.1.1", "POST", "/rooms", "1 full"+anybody(), 429)
+	from("1.1.1.1", "POST", "/find", "1"+anybody(), 429)
 	// Only the last address was written by the proxy. The ones before it can be anything.
-	from("2.2.2.2, 1.1.1.1", "POST", "/rooms", "1 full", 429)
-	from("2.2.2.2", "POST", "/rooms", "1 full", 200)
+	from("2.2.2.2, 1.1.1.1", "POST", "/rooms", "1 full"+anybody(), 429)
+	from("2.2.2.2", "POST", "/rooms", "1 full"+anybody(), 200)
 	for i := range 11 {
 		// One home has very many addresses of the new kind.
-		from(fmt.Sprintf("2001:db8:0:1::%d", i), "POST", "/find", "1", map[bool]int{true: 200, false: 429}[i < 10])
+		from(fmt.Sprintf("2001:db8:0:1::%d", i), "POST", "/find", "1"+anybody(), map[bool]int{true: 200, false: 429}[i < 10])
 	}
 	for range 30 {
-		from("3.3.3.3", "POST", "/rooms/ABCDEF/join", "1", 404)
+		from("3.3.3.3", "POST", "/rooms/ABCDEF/join", "1"+anybody(), 404)
 	}
 	from("3.3.3.3", "GET", "/rooms/ABCDEF?from=0", "", 429)
 	w.pass(61 * time.Second)
-	from("1.1.1.1", "POST", "/rooms", "1 full", 200)
-	from("3.3.3.3", "POST", "/rooms/ABCDEF/join", "1", 404)
+	from("1.1.1.1", "POST", "/rooms", "1 full"+anybody(), 200)
+	from("3.3.3.3", "POST", "/rooms/ABCDEF/join", "1"+anybody(), 404)
 
 	w.server.mostRooms = len(w.server.rooms)
-	from("4.4.4.4", "POST", "/rooms", "1 full", 429)
+	from("4.4.4.4", "POST", "/rooms", "1 full"+anybody(), 429)
 
 	w.server.mostLines = 3
 	x.says(200, "", "turn 1 0 0 0 0")

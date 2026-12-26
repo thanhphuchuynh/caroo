@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/netip"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -85,34 +86,52 @@ func (s *server) handler() http.Handler {
 	return mux
 }
 
-func version(text string) (int, error) {
-	n, err := strconv.ParseUint(text, 10, 31)
-	if err != nil {
-		return 0, refusal{400, "bad"}
+// asked takes the body of a request for a seat apart: the version of the rules, a kind of game if there is one, and the
+// secret of the seat. The app chooses the secret, so that it can ask again when the answer was lost.
+func asked(body string, kinds ...string) (version int, kind, secret string, err error) {
+	words := strings.Split(body, " ")
+	if len(kinds) > 0 && len(words) == 3 && slices.Contains(kinds, words[1]) {
+		kind, words = words[1], []string{words[0], words[2]}
 	}
-	return int(n), nil
+	n, err := strconv.ParseUint(words[0], 10, 31)
+	if err != nil || len(words) != 2 || !secretShape.MatchString(words[1]) || (len(kinds) > 0 && kind == "") {
+		return 0, "", "", refusal{400, "bad"}
+	}
+	return int(n), kind, words[1], nil
+}
+
+// seatWith finds the seat that this secret has already.
+func (s *server) seatWith(secret string) (*room, int) {
+	for _, r := range s.rooms { // ponytail: looks at every room, a second map when there are far more than 10,000
+		if seat := slices.Index(r.tokens, secret); seat >= 0 {
+			return r, seat
+		}
+	}
+	return nil, 0
 }
 
 func (s *server) make(q *http.Request, body string, _ http.Header) (string, error) {
-	number, kind, _ := strings.Cut(body, " ")
-	v, err := version(number)
-	if err != nil || (kind != "first" && kind != "full") {
-		return "", refusal{400, "bad"}
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.count(q, "new") > s.newRooms {
-		return "", refusal{429, "busy"}
-	}
-	r, err := s.open(v, kind, false)
+	v, kind, secret, err := asked(body, "first", "full")
 	if err != nil {
 		return "", err
 	}
-	return r.code + " " + r.tokens[0], nil
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if r, _ := s.seatWith(secret); r != nil {
+		return r.code, nil
+	}
+	if s.count(q, "new") > s.newRooms {
+		return "", refusal{429, "busy"}
+	}
+	r, err := s.open(v, kind, false, secret)
+	if err != nil {
+		return "", err
+	}
+	return r.code, nil
 }
 
 func (s *server) join(q *http.Request, body string, _ http.Header) (string, error) {
-	v, err := version(body)
+	v, _, secret, err := asked(body)
 	if err != nil {
 		return "", err
 	}
@@ -125,38 +144,39 @@ func (s *server) join(q *http.Request, body string, _ http.Header) (string, erro
 	switch {
 	case r.stranger:
 		return "", s.wrongCode(q)
+	case slices.Contains(r.tokens, secret):
+		return "", nil
 	case len(r.tokens) == 2:
 		return "", refusal{409, "full"}
 	case r.version != v:
 		return "", refusal{409, "version"}
 	}
-	if err := s.sit(r); err != nil {
-		return "", err
-	}
-	return r.tokens[1], nil
+	return "", s.sit(r, secret)
 }
 
 func (s *server) find(q *http.Request, body string, _ http.Header) (string, error) {
-	v, err := version(body)
+	v, _, secret, err := asked(body)
 	if err != nil {
 		return "", err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if r, seat := s.seatWith(secret); r != nil {
+		return fmt.Sprint(r.code, " ", seat), nil
+	}
 	if s.count(q, "new") > s.newRooms {
 		return "", refusal{429, "busy"}
 	}
 	r := s.waiting(v)
 	if r != nil {
-		err = s.sit(r)
+		err = s.sit(r, secret)
 	} else {
-		r, err = s.open(v, "full", true)
+		r, err = s.open(v, "full", true, secret)
 	}
 	if err != nil {
 		return "", err
 	}
-	seat := len(r.tokens) - 1
-	return fmt.Sprintf("%s %s %d", r.code, r.tokens[seat], seat), nil
+	return fmt.Sprint(r.code, " ", len(r.tokens)-1), nil
 }
 
 func (s *server) read(q *http.Request, _ string, header http.Header) (string, error) {
