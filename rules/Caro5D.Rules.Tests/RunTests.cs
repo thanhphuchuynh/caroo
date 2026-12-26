@@ -35,14 +35,14 @@ namespace Caro5D.Rules.Tests
         public void TheLadder_HasEightOpponents_WithABossAtFourAndAtEight() =>
             Assert.That(Run.Ladder.Select(o => (o.Number, o.Level, o.Slips, Hand(o.Hand), o.Twist, o.IsBoss)), Is.EqualTo(new[]
             {
-                (1, Level.Easy, 0.30, (PlayerSetup.NoLimit, 0, 0), Twist.NobodyHasCards, false),
-                (2, Level.Easy, 0.10, (PlayerSetup.NoLimit, 1, 1), Twist.None, false),
-                (3, Level.Normal, 0.25, (PlayerSetup.NoLimit, 0, 0), Twist.None, false),
-                (4, Level.Normal, 0.20, (PlayerSetup.NoLimit, 1, 1), Twist.YouMoveSecond, true),
-                (5, Level.Normal, 0.15, (PlayerSetup.NoLimit, 1, 1), Twist.None, false),
-                (6, Level.Hard, 0.08, (PlayerSetup.NoLimit, 0, 0), Twist.None, false),
-                (7, Level.Hard, 0.22, (PlayerSetup.NoLimit, 1, 1), Twist.None, false),
-                (8, Level.Hard, 0.12, (PlayerSetup.NoLimit, 2, 2), Twist.None, true),
+                (1, Level.Easy, 0.25, (PlayerSetup.NoLimit, 0, 0), Twist.NobodyHasCards, false),
+                (2, Level.Easy, 0.05, (PlayerSetup.NoLimit, 1, 1), Twist.None, false),
+                (3, Level.Normal, 0.22, (PlayerSetup.NoLimit, 0, 0), Twist.None, false),
+                (4, Level.Normal, 0.14, (PlayerSetup.NoLimit, 1, 1), Twist.YouMoveSecond, true),
+                (5, Level.Normal, 0.08, (PlayerSetup.NoLimit, 1, 1), Twist.None, false),
+                (6, Level.Hard, 0.10, (PlayerSetup.NoLimit, 0, 0), Twist.None, false),
+                (7, Level.Hard, 0.05, (PlayerSetup.NoLimit, 1, 1), Twist.None, false),
+                (8, Level.Hard, 0.00, (PlayerSetup.NoLimit, 2, 2), Twist.None, true),
             }));
 
         /// <summary>What must stay true however the ladder is tuned: the player is told everything that an opponent holds.</summary>

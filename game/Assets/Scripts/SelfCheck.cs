@@ -303,9 +303,9 @@ namespace Caro5D.Game
                     // After a jump the board that was made is on another timeline, the first or the last one. When that is far away,
                     // both boards together would be too small to read.
                     var last = before.History[before.History.Count - 1];
-                    var isJump = before.Timelines.Single(t => t.Id == last.Timeline).Latest.Number != last.Board + 1;
+                    var isJump = before.Timelines.FirstOrDefault(t => t.Id == last.Timeline)?.Latest.Number != last.Board + 1;
                     var made = (player == Side.O ? before.Timelines.Last() : before.Timelines.First()).Id;
-                    if (isJump && Math.Abs(made - last.Timeline) == 1 && !app.Rig.Shows(app.View.CornersOf(last.Timeline, last.Board), 0))
+                    if (isJump && last.Timeline == 0 && !app.Rig.Shows(app.View.CornersOf(last.Timeline, last.Board), 0))
                         Debug.LogError($"the computer played {last}, and the board it went back to is not seen");
                 }
                 var watch = Stopwatch.StartNew();
@@ -454,7 +454,7 @@ namespace Caro5D.Game
             var got = string.Join(" ", new[] { setup.X, setup.O }.Select(p => $"{p.Jumps},{p.ExpandCards},{p.RotateCards},{p.Stones.Count}"));
             if (app.Level != Level.Normal) Debug.LogError($"the computer plays {app.Level}");
             // The button for two timelines was pressed once, and that turned them on.
-            if (got != "1,1,1,2 1,1,1,2" || setup.Timelines != 2) Debug.LogError($"the game starts with {got} and {setup.Timelines} timelines");
+            if (got != "99,1,1,2 99,1,1,2" || setup.Timelines != 2) Debug.LogError($"the game starts with {got} and {setup.Timelines} timelines");
             var turn = app.Rig.Surface.panel.visualTree.Q("turn").Q<Label>().text;
 
             // The ruler stays as low as the camera takes for granted, or it lies over the boards. The panel needs some frames for its layout.
@@ -1336,7 +1336,7 @@ namespace Caro5D.Game
         }
 
         /// <summary>
-        /// The three things that change the rules, all at once: two boards of 9 by 9 to play, and going back twice, however far.
+        /// The three things that change the rules, all at once: two boards of 9 by 9 to play, and going back again to before the last jump.
         /// </summary>
         IEnumerator RuleItems(App app)
         {
@@ -1346,7 +1346,7 @@ namespace Caro5D.Game
             app.Think = (seed, level, state) => FarAway(state);
             app.ContinueWith(run.LeaveShop());
             var state = app.Session.State;
-            if (state.Timelines.Count != 2 || state.Timelines.Any(t => t.Latest.Radius != 4) || (state.Setup.X.Jumps, state.Setup.O.Jumps) != (2, 1))
+            if (state.Timelines.Count != 2 || state.Timelines.Any(t => t.Latest.Radius != 4) || (state.Setup.X.GoesAnywhere, state.Setup.O.GoesAnywhere) != (true, false))
             {
                 Debug.LogError($"the game has {state.Timelines.Count} timelines and boards of radius {state.Timelines[0].Latest.Radius}");
                 yield break;
@@ -1364,14 +1364,14 @@ namespace Caro5D.Game
                 }
             if (root.Q("undo").enabledSelf) Debug.LogError("in a run a turn that the computer answered can be taken back");
 
-            // Back to the first board, and once more: three turns each time.
+            // Back to the first board, and once more. The first of the two new timelines drifts away.
             for (var jump = 1; jump <= 2; jump++)
             {
                 yield return Play(app, new Move(0, 0, new Cell(jump - 1, 0)));
                 yield return WaitUntil(() => !app.IsBusy && !app.Session.IsComputersTurn, "the computer");
                 state = app.Session.State;
-                if (state.Timelines.Count != 2 + jump || state.JumpsLeft(Side.X) != 2 - jump || root.Q<Label>("jumps-X").text != Texts.JumpsLeft(2 - jump))
-                    Debug.LogError($"after going back {jump} times: {state.JumpsLeft(Side.X)} left, {state.Timelines.Count} timelines, \"{root.Q<Label>("jumps-X").text}\", \"{app.Hud.Message}\"");
+                if (state.Timelines.Count != 3 || state.Timelines[2].Id != 1 + jump || root.Q<Label>("jumps-X").text != Texts.BackInTime(state, Side.X))
+                    Debug.LogError($"after going back {jump} times: {state.Timelines.Count} timelines, the last is {state.Timelines[2].Id}, \"{root.Q<Label>("jumps-X").text}\", \"{app.Hud.Message}\"");
             }
             foreach (var item in new[] { Item.Hourglass, Item.BigSheet, Item.SecondNotebook })
                 if (!IsShown(root.Q($"item-{item}"))) Debug.LogError($"{item} is not on the label of the player");
@@ -1572,7 +1572,7 @@ namespace Caro5D.Game
 
         /// <summary>
         /// Wins against a computer that cannot play, and looks at what the strip counts and offers afterwards: the tally, the
-        /// next game at once, a practice game that counts for nothing, and a harder level after three wins in a row.
+        /// next game at once, a practice game that counts for nothing, and a harder level after a win.
         /// </summary>
         IEnumerator Tally(App app)
         {
@@ -1605,7 +1605,8 @@ namespace Caro5D.Game
             yield return PlayToTheEnd(app);
             if (app.Session.State.Result != GameResult.XWins) Debug.LogError($"the mouse did not win: {app.Session.State.Result}");
             Expect(new Tally(1, 0, 1, 1), Texts.Of(Level.Easy, new Tally(1, 0, 1, 1)));
-            if (IsShown(root.Q("try-next"))) Debug.LogError("a harder level is offered after one win");
+            var offer = root.Q("try-next")?.Q<Label>().text;
+            if (!IsShown(root.Q("try-next")) || offer != Texts.Try(Level.Normal)) Debug.LogError($"after a win the offer is \"{offer}\"");
 
             yield return Again("play-again", Level.Easy);
             yield return PlayToTheEnd(app);
@@ -1620,8 +1621,6 @@ namespace Caro5D.Game
             yield return Again("play-again", Level.Easy);
             yield return PlayToTheEnd(app);
             Expect(new Tally(3, 0, 3, 3), Texts.Of(Level.Easy, new Tally(3, 0, 3, 3)));
-            var offer = root.Q("try-next")?.Q<Label>().text;
-            if (!IsShown(root.Q("try-next")) || offer != Texts.Try(Level.Normal)) Debug.LogError($"after three wins in a row the offer is \"{offer}\"");
             // A picture shows the strip with everything on it.
             if (Argument("-shot") == null) yield return Again("try-next", Level.Normal);
         }

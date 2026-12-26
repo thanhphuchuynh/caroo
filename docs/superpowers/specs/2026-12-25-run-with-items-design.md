@@ -181,33 +181,29 @@ An earlier target, "no item is bought in fewer than 3% or more than 40% of shops
 
 These are stand-ins. No person has played yet, and the first playtest sets the real numbers.
 
-### Measured on 2026-12-26
+### Measured on 2026-12-27
 
-One board, two stones of each side on it, one jump for each player and no energy. The Easy level goes back in time too. The new Stamp costs 300 and the new Correction pen 350; the other prices of section 7 did not have to change.
+With the time machine rule (`2026-12-27-co-may-thoi-gian-design.md`) and the computer that thinks ahead. The owner of the game had called every level and the run too easy, so the opponents from the third on slip less than before. The first two are for newcomers.
 
 | # | Level | Stones that are slips | Holds | |
 |---|---|---|---|---|
-| 1 | Easy | 30% | no cards | nobody has cards |
-| 2 | Easy | 10% | the usual hand | |
-| 3 | Normal | 25% | no cards | |
-| 4 | Normal | 20% | the usual hand | boss, you move second |
-| 5 | Normal | 15% | the usual hand | |
-| 6 | Hard | 8% | no cards | |
-| 7 | Hard | 22% | the usual hand | |
-| 8 | Hard | 12% | two of each card | boss |
+| 1 | Easy | 25% | no cards | nobody has cards |
+| 2 | Easy | 5% | the usual hand | |
+| 3 | Normal | 22% | no cards | |
+| 4 | Normal | 14% | the usual hand | boss, you move second |
+| 5 | Normal | 8% | the usual hand | |
+| 6 | Hard | 10% | no cards | |
+| 7 | Hard | 5% | the usual hand | |
+| 8 | Hard | never | two of each card | boss |
 
 | The player is modelled by | Target | Measured |
 |---|---|---|
-| the easy level (300 runs, first eight items) | beats opponent 1 at least 75%, opponent 2 at least 60% | 87%, 75% |
-| the normal level (100 runs) | reaches opponent 5 in at least half; clears 10 to 30% | 59%; 19% |
-| the hard level (40 runs) | clears 40 to 70% | 50% |
-| any level | can afford an item in 80% of the shops; a cleared run ends with 4 or 5 items | 98%; 5 |
+| the easy level (200 runs) | beats opponent 1 at least 75%, opponent 2 at least 60% | 86%, 66% |
+| the normal level (60 runs) | reaches opponent 5 in at least half; clears 10 to 30% | 80%; 13% |
+| the hard level (30 runs) | clears 40 to 70% | 50% |
+| any level | can afford an item in 80% of the shops | 97% |
 
-Against each other, on the same start for both colours: Normal beats Easy in 86% of 400 games. Hard beats Normal in about 75% of 160 games, where it was 88% on an empty board: some starts are half decided before the first move, and games are shorter. More trials, more stones to try, and other margins did not change that, and trying only from the twelfth stone on made it worse (63%). Two Easy players no longer draw (18% before), and their longest tenth of games is 25 turns instead of 45.
-
-Held from the first game on, the Stamp clears 27% of 60 runs and the Correction pen 32%, against 19% with neither. The Battery and the Old photo, which they replace, changed nothing.
-
-With so few runs a share of 20% can be off by 4 to 5 points. The items that only pay points, and the Eraser and the Magnifier, do nothing for a computer that plays the player, so only people can say what they are worth. Again with `run 200 normal` and `run-with Stamp 120 normal` in the lab, two to four minutes each.
+With so few runs a share can be off by 5 to 9 points. What single items are worth was measured on 2026-12-26 with the levels of that time and not again: held from the first game on, the Stamp cleared 27% of 60 runs and the Correction pen 32%, against 19% with neither. The new Hourglass has not been measured. The items that only pay points, and the Eraser and the Magnifier, do nothing for a computer that plays the player, so only people can say what they are worth. Again with `run 200 normal` and `run-with Stamp 120 normal` in the lab.
 
 ## 10. How it is built
 

@@ -5,7 +5,7 @@ Dành cho người tổ chức buổi chơi thử. Người chơi chỉ cần đ
 ## Chuẩn bị
 
 1. Gửi file `game/out/Caro5D-playtest.zip`. Chưa có thì chạy `game/build.sh`, rồi trong thư mục `game/out` chạy `ditto -c -k --keepParent "Caro 5D.app" Caro5D-playtest.zip`.
-2. Máy cần chạy macOS. Hai người ngồi chung một máy, dùng chung chuột. Chỉ có một người thì đấu với máy: app chọn sẵn mức "Easy" ("Dễ"). Thắng 3 ván liền thì tờ kết quả có nút lên "Normal" ("Thường"), rồi "Hard" ("Khó").
+2. Máy cần chạy macOS. Hai người ngồi chung một máy, dùng chung chuột. Chỉ có một người thì đấu với máy: app chọn sẵn mức "Easy" ("Dễ"). Thắng một ván thì tờ kết quả có nút lên "Normal" ("Thường"), rồi "Hard" ("Khó").
 3. App chưa có chữ ký của Apple, nên lần đầu macOS không cho mở:
    - Bấm đúp vào app, rồi đóng thông báo.
    - Vào **Cài đặt hệ thống**, **Quyền riêng tư & Bảo mật**, kéo xuống dưới và bấm **Vẫn mở**.
@@ -76,3 +76,5 @@ Mở thư mục này bằng Finder: menu **Đi**, **Đi tới thư mục**, dán
 **2026-12-26, người đặt hàng, bản một bàn không giới hạn nhảy:** "khá vui, khó chơi, hack não, cực thú vị". Cơ chế hơi khó hiểu nhưng ổn. Nhiều timeline quá thì tới lượt phải đánh n lần, không hay lắm. Đã sửa: mỗi người chỉ được về quá khứ một lần mỗi ván.
 
 **2026-12-26, sau khi review lại:** bỏ năng lượng (không còn ảnh hưởng gì từ khi mỗi người chỉ được về một lần), mức Dễ cũng biết về quá khứ, ván mở đầu với 4 quân có sẵn, trang đầu và trang luật ngắn lại. Chưa ai chơi thử bản này. Cần hỏi: luật đã dễ hiểu hơn chưa, và 4 quân có sẵn có làm ván vui hơn không?
+
+**2026-12-26, người đặt hàng, bản có chơi qua mạng:** "game dễ thắng quá", ở mọi mức kể cả Khó và Vượt ải, thường thắng bằng cách về quá khứ. Hỏi thêm vì sao không có hàng trăm timeline như 5D Chess. Đã sửa ngày 27/12: máy biết tính trước, và luật "cỗ máy thời gian" (`2026-12-27-co-may-thoi-gian-design.md`). Chưa ai chơi thử bản này. Cần hỏi: máy đã đủ khó chưa, ván có dài quá không, và có hiểu vì sao một bàn cũ không về được nữa không?
