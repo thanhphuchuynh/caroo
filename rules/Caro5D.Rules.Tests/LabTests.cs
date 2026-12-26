@@ -75,6 +75,18 @@ namespace Caro5D.Rules.Tests
             Assert.That(duel.Summary, Does.StartWith("Easy vs Easy | 8 games | A wins "));
         }
 
+        /// <summary>
+        /// Every level is clearly harder than the one before, in the game as people play it. Looking for wins further ahead
+        /// did not make the hard level stronger, playing promising stones to the end did.
+        /// </summary>
+        [TestCase(Level.Normal, Level.Easy)]
+        [TestCase(Level.Hard, Level.Normal)]
+        public void EveryLevel_IsHarderThanTheOneBefore(Level level, Level before)
+        {
+            var duel = Match.Duel(GameSetup.Default, level, before, 20, 5);
+            Assert.That(duel.WonByA, Is.GreaterThanOrEqualTo(28), duel.Summary);
+        }
+
         /// <summary>After a few jumps a turn has five or six boards. There are many ways to share out the stones, and one of them holds.</summary>
         [Test]
         public void Normal_RarelyLosesWithABlockAtHand() =>

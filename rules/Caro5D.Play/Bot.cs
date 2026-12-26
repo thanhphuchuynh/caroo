@@ -7,7 +7,8 @@ namespace Caro5D.Play
 {
     /// <summary>
     /// Easy wins, blocks and builds rows, but it plays each stone on its own, does not look ahead, never goes back in time and
-    /// plays no cards. Hard is Normal with less chance in it, and it gets away into the past when every ordinary turn loses.
+    /// plays no cards. Hard thinks like Normal and then plays the most promising stones to the end of the game many times, to
+    /// see which of them wins. It also gets away into the past when every ordinary turn loses.
     /// </summary>
     public enum Level { Easy, Normal, Hard }
 
@@ -29,6 +30,21 @@ namespace Caro5D.Play
 
         /// <summary>How many of the best jumps the hard level tries to get away with.</summary>
         const int EscapeOptions = 12;
+
+        /// <summary>
+        /// The hard level plays this many stones to the end, and up to this many jumps with them, each so many times. A game
+        /// that takes longer than this many stones more counts as half won.
+        /// </summary>
+        const int TrialOptions = 8, TrialJumps = 2, Trials = 20, TrialStones = 40;
+
+        /// <summary>From these stones on there is something to try.</summary>
+        const int TrialsFrom = 2;
+
+        /// <summary>
+        /// How many of the trials a stone has to win more than one with a better score, and a jump or a card more than a plain
+        /// stone. Without it the trials, which have chance in them, would spend what does not come back for nothing.
+        /// </summary>
+        const double OrderMargin = 0.2, JumpMargin = 2, CardTrialMargin = 1;
 
         /// <summary>How much of the chance in a score the hard level keeps.</summary>
         const double HardNoise = 0.3;
@@ -97,6 +113,8 @@ namespace Caro5D.Play
                 options = BestFirst(options);
             }
 
+            if (level == Level.Hard && played >= TrialsFrom && Tried() is Move winner) return winner;
+
             var looked = 0;
             foreach (var option in options)
             {
@@ -113,6 +131,34 @@ namespace Caro5D.Play
                     if (jump.Next.ToMove == opponent && IsSafe(jump)) return jump.Move;
             }
             return options[0].Move;
+
+            // The stone that wins the most games when both sides go on like the easy level. That level wins, blocks and builds
+            // rows, and it is quick, so this says more about a position than any look at its lines. Null when nothing is safe.
+            Move? Tried()
+            {
+                var candidates = options.Take(3 * TrialOptions).Where(IsSafe).Take(TrialOptions).ToList();
+                var past = new List<Option>();
+                foreach (var (timeline, board) in Threats.Past(state, side)) AddAll(past, timeline, board);
+                candidates.AddRange(BestFirst(past).Take(EscapeOptions).Where(jump => jump.Next.ToMove == opponent && IsSafe(jump)).Take(TrialJumps));
+
+                Move? best = null;
+                var most = double.NegativeInfinity;
+                for (var c = 0; c < candidates.Count; c++)
+                {
+                    var move = candidates[c].Move;
+                    var won = -OrderMargin * c - (state.JumpCost(move.Timeline, move.Board) > 0 ? JumpMargin : 0) - (move.Card != Card.None ? CardTrialMargin : 0);
+                    for (var trial = 0; trial < Trials; trial++) won += Trial(candidates[c].Next);
+                    if (won > most) (best, most) = (move, won);
+                }
+                return best;
+            }
+
+            double Trial(GameState at)
+            {
+                var both = new Bot(random.Next(), Level.Easy);
+                for (var stone = 0; stone < TrialStones && at.Result == GameResult.InProgress; stone++) at = at.TryApply(both.Choose(at)).State;
+                return at.WinningLine == null ? 0.5 : at.WinningLine.Side == side ? 1 : 0;
+            }
 
             bool IsSafe(Option option)
             {

@@ -328,9 +328,8 @@ namespace Caro5D.Game
                     }
                     Pen(At(3.5f, 3.5f), At(20.5f, 3.5f), At(20.5f, 20.5f), At(3.5f, 20.5f), At(3.5f, 3.5f));
                     break;
-                case Item.ThirdNotebook:
-                    Shape(yellow, At(9.5f, 3), At(21, 3), At(21, 12.5f), At(9.5f, 12.5f));
-                    Shape(pink, At(6.2f, 7), At(17.7f, 7), At(17.7f, 16.5f), At(6.2f, 16.5f));
+                case Item.SecondNotebook:
+                    Shape(yellow, At(8, 4), At(20.5f, 4), At(20.5f, 14.5f), At(8, 14.5f));
                     Shape(sky, At(3, 11), At(14.5f, 11), At(14.5f, 20.5f), At(3, 20.5f));
                     Thin(At(5.2f, 11), At(5.2f, 20.5f));
                     break;

@@ -136,6 +136,8 @@ namespace Caro5D.Lab
         /// <summary>How many games ended although ordinary stones could have stopped the last win.</summary>
         public int LostWithABlockAtHand => games.Count(g => g.LostWithABlockAtHand);
 
+        public int WonByA => games.Count(g => g.End.WinningLine?.Side == g.A);
+
         public string Summary
         {
             get

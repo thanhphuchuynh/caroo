@@ -22,7 +22,7 @@ namespace Caro5D.Play
             (3, Item.OldPhoto, Item.CleanSheet),
             (4, Item.PiggyBank, Item.Sticker),
             (7, Item.Magnifier, Item.Hourglass),
-            (8, Item.BigSheet, Item.ThirdNotebook),
+            (8, Item.BigSheet, Item.SecondNotebook),
         };
 
         /// <summary>The eight items of the start, and no records.</summary>

@@ -58,3 +58,7 @@ App tự ghi mỗi ván vào một file chữ, sau từng nước đi:
 `~/Library/Application Support/Caro5D/Caro 5D/games/`
 
 Mở thư mục này bằng Finder: menu **Đi**, **Đi tới thư mục**, dán đường dẫn trên. Muốn xem lại ván thì xin người chơi gửi file. App chỉ ghi vào máy, không gửi gì đi. Bản này chưa mở lại được ván cũ, nên thoát app là bỏ ván đang chơi.
+
+## Kết quả chơi thử
+
+**2026-12-26, người đặt hàng, bản một bàn không giới hạn nhảy:** "khá vui, khó chơi, hack não, cực thú vị". Cơ chế hơi khó hiểu nhưng ổn. Nhiều timeline quá thì tới lượt phải đánh n lần, không hay lắm. Đã sửa: mỗi người chỉ được về quá khứ một lần mỗi ván.

@@ -12,12 +12,19 @@ namespace Caro5D.Rules
         /// <summary>Going back in time costs this player 1 energy, however far.</summary>
         public bool FlatJumps { get; }
 
-        public PlayerSetup(int energy, int expandCards, int rotateCards, bool flatJumps = false)
+        /// <summary>No limit but the energy, as in the games that were saved before there was one.</summary>
+        public const int AnyNumber = 99;
+
+        /// <summary>How often this player can go back in time in one game.</summary>
+        public int Jumps { get; }
+
+        public PlayerSetup(int energy, int expandCards, int rotateCards, bool flatJumps = false, int jumps = AnyNumber)
         {
             Energy = InRange(energy, 99, nameof(energy));
             ExpandCards = InRange(expandCards, 3, nameof(expandCards));
             RotateCards = InRange(rotateCards, 3, nameof(rotateCards));
             FlatJumps = flatJumps;
+            Jumps = InRange(jumps, AnyNumber, nameof(jumps));
         }
 
         static int InRange(int value, int max, string name) => Limits.InRange(value, 0, max, name);
@@ -33,11 +40,11 @@ namespace Caro5D.Rules
 
     public sealed class GameSetup
     {
-        /// <summary>The full game: all cards, and one board. A second one is there when somebody goes back in time.</summary>
-        public static GameSetup Default { get; } = new GameSetup(new PlayerSetup(6, 1, 1), new PlayerSetup(6, 1, 1));
+        /// <summary>The full game: all cards, and one board. Each player can go back in time once, so there are never more than three.</summary>
+        public static GameSetup Default { get; } = new GameSetup(new PlayerSetup(6, 1, 1, jumps: 1), new PlayerSetup(6, 1, 1, jumps: 1));
 
         /// <summary>The first game of somebody new: no cards yet.</summary>
-        public static GameSetup First { get; } = new GameSetup(new PlayerSetup(6, 0, 0), new PlayerSetup(6, 0, 0));
+        public static GameSetup First { get; } = new GameSetup(new PlayerSetup(6, 0, 0, jumps: 1), new PlayerSetup(6, 0, 0, jumps: 1));
 
         public PlayerSetup X { get; }
         public PlayerSetup O { get; }

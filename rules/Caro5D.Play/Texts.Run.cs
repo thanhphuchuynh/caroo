@@ -24,7 +24,7 @@ namespace Caro5D.Play
             Item.Magnifier => Say("Magnifier", "Kính lúp"),
             Item.Hourglass => Say("Hourglass", "Đồng hồ cát"),
             Item.BigSheet => Say("Big sheet", "Tờ giấy lớn"),
-            Item.ThirdNotebook => Say("Third notebook", "Quyển vở thứ ba"),
+            Item.SecondNotebook => Say("Second notebook", "Quyển vở thứ hai"),
             _ => throw new ArgumentOutOfRangeException(nameof(item), item, null),
         };
 
@@ -44,9 +44,9 @@ namespace Caro5D.Play
             Item.Sticker => Say("The first item of every shop costs half", "Món đầu tiên của mỗi cửa hàng giảm nửa giá"),
             Item.Eraser => Say("Once per game: take back your last turn, also after the computer has answered", "Mỗi ván một lần: xóa lượt vừa đi, kể cả khi máy đã đáp lại"),
             Item.Magnifier => Say("Once per game: a hint for your turn", "Mỗi ván một lần: gợi ý cho lượt của bạn"),
-            Item.Hourglass => Say("Going back costs you 1 energy, however far", "Nhảy về quá khứ chỉ tốn 1 năng lượng, xa mấy cũng vậy"),
+            Item.Hourglass => Say("Go back in time twice in a game, for 1 energy each", "Được về quá khứ hai lần mỗi ván, mỗi lần tốn 1 năng lượng"),
             Item.BigSheet => Say("Games start on boards of 9 by 9", "Ván bắt đầu với bàn 9x9"),
-            Item.ThirdNotebook => Say("Games start with three timelines", "Ván bắt đầu với ba timeline"),
+            Item.SecondNotebook => Say("Games start with two timelines", "Ván bắt đầu với hai timeline"),
             _ => throw new ArgumentOutOfRangeException(nameof(item), item, null),
         };
 

@@ -45,6 +45,16 @@ Game caro có du hành thời gian và nhiều timeline, lấy cảm hứng từ
 - Một bàn 7x7 trống. Bàn thứ hai chỉ có khi có người nhảy về quá khứ. **[Bạn chọn, tối 2026-12-25]** Lý do: chính bạn hỏi "tại sao lại có luật đánh 2 bàn cùng lúc". Áp dụng cho mọi ván: đấu với máy, hai người, ván đầu, vượt ải.
 - Trước đó, từ 2026-12-24, ván mở bằng hai timeline (số liệu ở mục 3.10). Nút "Start with two timelines" ở màn bắt đầu vẫn còn, và tắt sẵn. Món "Third notebook" của lượt vượt ải vẫn mở ván bằng ba timeline.
 - Đo bằng máy với một bàn, đủ thẻ: Normal đấu Normal 120 ván, không ván nào hoà, mỗi bên nhảy khoảng 1,5 lần một ván, 28% số ván thắng có nước nhảy trong hai lượt cuối, ván dài 21 lượt ở giữa bảng xếp (hai timeline: 13). Easy đấu Easy hoà 16%, vì mức Dễ không bao giờ nhảy.
+- **Mỗi người chỉ được về quá khứ một lần mỗi ván**, nên một lượt không bao giờ quá 3 bàn. **[Bạn giao tôi chọn, ngày 2026-12-26]** Lý do: bạn chơi thử và thấy có n timeline thì phải đánh n lần là không hay. Đo bằng máy Normal và Hard, bốn cách:
+
+  | Cách | Bàn trong một lượt, nhiều nhất | Vì sao chọn hoặc bỏ |
+  |---|---|---|
+  | Không giới hạn (luật cũ) | 13 | 90% số ván Hard có lượt từ 4 bàn trở lên |
+  | Tối đa 3 timeline, dùng chung | 3 | tới 64% số ván Hard một người dùng hết cả hai lần nhảy |
+  | **Mỗi người một lần** | **3** | công bằng, một câu là hiểu, 25% ván Hard thắng bằng hàng xuyên bàn |
+  | Đóng một timeline khi có cái thứ tư | 5 | hàng xuyên bàn gần như biến mất (1–5% ở Hard), ván dài tới 95 lượt |
+
+  File ván ghi `jumps 1` sau tay bài. File cũ không có chữ đó thì không giới hạn, nên vẫn đọc được. Bài học và câu đố cũng không giới hạn.
 - Mỗi người có 6 năng lượng, không hồi. **[Bạn chọn]**
 - Mỗi người có 1 thẻ mở rộng. **[Bạn chọn]**
 - Mỗi người có 1 thẻ xoay. **[Bạn chọn có thẻ, số lượng là đề xuất]**

@@ -73,7 +73,7 @@ namespace Caro5D.Rules.Tests
         public static string[] AfterARun() => new[]
         {
             Texts.RunOver(5), Texts.RunCleared, Texts.RunScore(1180, 1640), Texts.RunScore(2310, 1640), Texts.RunScore(1640, 1640), Texts.RunScore(0, 0), Texts.RunScore(240, 0),
-            Texts.Furthest(6), Texts.RunsCleared(1), Texts.RunsCleared(1200), Texts.NewItem(Item.Hourglass), Texts.NewItem(Item.ThirdNotebook), Texts.NewRun,
+            Texts.Furthest(6), Texts.RunsCleared(1), Texts.RunsCleared(1200), Texts.NewItem(Item.Hourglass), Texts.NewItem(Item.SecondNotebook), Texts.NewRun,
         };
 
         /// <summary>However the ladder is tuned, the player is told what every opponent holds and does.</summary>
@@ -109,7 +109,7 @@ namespace Caro5D.Rules.Tests
                 "Battery", "Tape", "Compass", "Old photo",
                 "Highlighter", "Time card", "Red pen", "Stopwatch", "Clean sheet", "Piggy bank", "Sticker",
                 "Eraser", "Magnifier",
-                "Hourglass", "Big sheet", "Third notebook",
+                "Hourglass", "Big sheet", "Second notebook",
             }));
             Assert.That(RunTexts.Items.Select(Texts.About), Is.EqualTo(new[]
             {
@@ -126,9 +126,9 @@ namespace Caro5D.Rules.Tests
                 "The first item of every shop costs half",
                 "Once per game: take back your last turn, also after the computer has answered",
                 "Once per game: a hint for your turn",
-                "Going back costs you 1 energy, however far",
+                "Go back in time twice in a game, for 1 energy each",
                 "Games start on boards of 9 by 9",
-                "Games start with three timelines",
+                "Games start with two timelines",
             }));
         }
 
@@ -188,7 +188,7 @@ namespace Caro5D.Rules.Tests
         public void AfterARun() => Assert.That(RunTexts.AfterARun(), Is.EqualTo(new[]
         {
             "Run over at opponent 5", "Run cleared", "Score 1,180 · best 1,640", "Score 2,310 · new best", "Score 1,640 · best 1,640", "Score 0 · best 0", "Score 240 · new best",
-            "Furthest: opponent 6", "Runs cleared: 1", "Runs cleared: 1,200", "New item for later runs: Hourglass", "New item for later runs: Third notebook", "New run",
+            "Furthest: opponent 6", "Runs cleared: 1", "Runs cleared: 1,200", "New item for later runs: Hourglass", "New item for later runs: Second notebook", "New run",
         }));
     }
 
@@ -211,7 +211,7 @@ namespace Caro5D.Rules.Tests
                 "Pin", "Băng dính", "Com-pa", "Ảnh cũ",
                 "Bút dạ quang", "Thẻ thời gian", "Bút đỏ", "Đồng hồ bấm giờ", "Tờ giấy trắng", "Heo đất", "Nhãn dán",
                 "Cục tẩy", "Kính lúp",
-                "Đồng hồ cát", "Tờ giấy lớn", "Quyển vở thứ ba",
+                "Đồng hồ cát", "Tờ giấy lớn", "Quyển vở thứ hai",
             }));
             Assert.That(RunTexts.Items.Select(Texts.About), Is.EqualTo(new[]
             {
@@ -228,9 +228,9 @@ namespace Caro5D.Rules.Tests
                 "Món đầu tiên của mỗi cửa hàng giảm nửa giá",
                 "Mỗi ván một lần: xóa lượt vừa đi, kể cả khi máy đã đáp lại",
                 "Mỗi ván một lần: gợi ý cho lượt của bạn",
-                "Nhảy về quá khứ chỉ tốn 1 năng lượng, xa mấy cũng vậy",
+                "Được về quá khứ hai lần mỗi ván, mỗi lần tốn 1 năng lượng",
                 "Ván bắt đầu với bàn 9x9",
-                "Ván bắt đầu với ba timeline",
+                "Ván bắt đầu với hai timeline",
             }));
         }
 
@@ -290,7 +290,7 @@ namespace Caro5D.Rules.Tests
         public void AfterARun() => Assert.That(RunTexts.AfterARun(), Is.EqualTo(new[]
         {
             "Dừng ở đối thủ 5", "Vượt ải thành công", "Điểm 1.180 · cao nhất 1.640", "Điểm 2.310 · kỷ lục mới", "Điểm 1.640 · cao nhất 1.640", "Điểm 0 · cao nhất 0", "Điểm 240 · kỷ lục mới",
-            "Xa nhất: đối thủ 6", "Số lần vượt ải: 1", "Số lần vượt ải: 1.200", "Món mới cho các lượt sau: Đồng hồ cát", "Món mới cho các lượt sau: Quyển vở thứ ba", "Vượt ải mới",
+            "Xa nhất: đối thủ 6", "Số lần vượt ải: 1", "Số lần vượt ải: 1.200", "Món mới cho các lượt sau: Đồng hồ cát", "Món mới cho các lượt sau: Quyển vở thứ hai", "Vượt ải mới",
         }));
     }
 }

@@ -92,12 +92,12 @@ namespace Caro5D.Play
         {
             new Opponent(1, Level.Easy, 0.30, new PlayerSetup(6, 0, 0), Twist.NobodyHasCards),
             new Opponent(2, Level.Easy, 0.10, new PlayerSetup(6, 1, 1)),
-            new Opponent(3, Level.Normal, 0.30, new PlayerSetup(3, 0, 0)),
-            new Opponent(4, Level.Normal, 0.25, new PlayerSetup(6, 1, 1), Twist.YouMoveSecond, isBoss: true),
+            new Opponent(3, Level.Normal, 0.25, new PlayerSetup(3, 0, 0)),
+            new Opponent(4, Level.Normal, 0.20, new PlayerSetup(6, 1, 1), Twist.YouMoveSecond, isBoss: true),
             new Opponent(5, Level.Normal, 0.15, new PlayerSetup(6, 1, 1)),
-            new Opponent(6, Level.Hard, 0.40, new PlayerSetup(6, 0, 0)),
-            new Opponent(7, Level.Hard, 0.30, new PlayerSetup(6, 1, 1)),
-            new Opponent(8, Level.Hard, 0.20, new PlayerSetup(9, 2, 2), isBoss: true),
+            new Opponent(6, Level.Hard, 0.30, new PlayerSetup(6, 0, 0)),
+            new Opponent(7, Level.Hard, 0.22, new PlayerSetup(6, 1, 1)),
+            new Opponent(8, Level.Hard, 0.15, new PlayerSetup(9, 2, 2), isBoss: true),
         };
 
         /// <summary>What an item costs in the shop. A game pays about as much as one item costs. The lab tunes these.</summary>
@@ -118,7 +118,7 @@ namespace Caro5D.Play
             Item.Magnifier => 150,
             Item.Hourglass => 400,
             Item.BigSheet => 300,
-            Item.ThirdNotebook => 350,
+            Item.SecondNotebook => 350,
             _ => throw new ArgumentOutOfRangeException(nameof(item), item, null),
         };
 
@@ -186,10 +186,10 @@ namespace Caro5D.Play
                     Holds(Item.Battery) ? 8 : 6,
                     !cards ? 0 : Holds(Item.Tape) ? 2 : 1,
                     !cards ? 0 : Holds(Item.Compass) ? 2 : 1,
-                    Holds(Item.Hourglass));
+                    Holds(Item.Hourglass), jumps: Holds(Item.Hourglass) ? 2 : 1);
                 var hand = opponent.Hand;
-                var computer = Holds(Item.OldPhoto) ? new PlayerSetup(Math.Max(0, hand.Energy - 2), hand.ExpandCards, hand.RotateCards, hand.FlatJumps) : hand;
-                var (timelines, radius) = (Holds(Item.ThirdNotebook) ? 3 : 1, Holds(Item.BigSheet) ? 4 : 3);
+                var computer = new PlayerSetup(Holds(Item.OldPhoto) ? Math.Max(0, hand.Energy - 2) : hand.Energy, hand.ExpandCards, hand.RotateCards, hand.FlatJumps, jumps: 1);
+                var (timelines, radius) = (Holds(Item.SecondNotebook) ? 2 : 1, Holds(Item.BigSheet) ? 4 : 3);
                 return Player == Side.X ? new GameSetup(player, computer, timelines, radius) : new GameSetup(computer, player, timelines, radius);
             }
         }
@@ -488,6 +488,8 @@ namespace Caro5D.Play
         /// </summary>
         public static T Named<T>(string name) where T : struct, Enum
         {
+            // What it was called when a game began with three, in texts that were saved then.
+            if (name == "ThirdNotebook") name = nameof(Item.SecondNotebook);
             var index = Array.IndexOf(Enum.GetNames(typeof(T)), name);
             Check(index >= 0, $"\"{name}\" is not a {typeof(T).Name}.");
             return ((T[])Enum.GetValues(typeof(T)))[index];

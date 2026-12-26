@@ -52,7 +52,7 @@ They are worked out when a turn of the player ends, from the game before and aft
 | Stopped a row of the computer that it could have finished next turn | +5 | 3 per turn, 6 per game |
 | Made a row that can be finished next turn (what the app marks as a near win) | +10 | 2 per turn, 6 per game; each row once per game |
 | Made a double threat: ordinary stones cannot stop every row | +50 | once per turn |
-| Went back in time | +30 | per jump, 3 per game |
+| Went back in time | +30 | once per game, by the rule of the game |
 | Played a card | +20 | per card |
 | Won with a row on one board | +100 | |
 | Won with a row across two boards | +250 | |
@@ -61,7 +61,6 @@ They are worked out when a turn of the player ends, from the game before and aft
 - A lost game pays nothing.
 - **Once a win is passed up, only the win pays.** When a stone would have won at the start of a turn, an ordinary one or one that goes back, and the player did not win in that turn, that turn and every later one pay nothing for blocks, threats, double threats, going back or cards. The win itself still pays, with its bonus for speed.
 - That rule, "each row once per game" and the limits per game are what keeps stalling from paying. Without them a new double threat every turn (+50) would beat finishing the game (10 lost for a slower win). The builder check found this, and the builder of the points found three ways around a weaker rule; with this one, in all three, stalling pays less than winning at once (210 against 240, 340 against 360, 230 against 240).
-- **Going back pays three times in a game.** Measured without the limit: a normal level that went back as often as its energy allowed won as often as before, earned 483 coins in a won game instead of 309, and took twice as many stones.
 - **Exactly, as built:**
   - A turn is every run of the player's stones with no stone of the other side between them. A win in turn N under 12 pays 10 x (12 - N).
   - A threat is a row of five cells with no enemy stone that needs one more stone on one board, or one on each of two neighbouring boards, on boards the player can play next turn. The same five cells on the same timelines are one row, whatever the board numbers.
@@ -138,9 +137,9 @@ Sixteen to begin with, in the language of the desk: things from a pencil case. E
 | Sticker | the first item of every shop costs half | points |
 | Eraser | once per game, take back your last turn after the computer has answered, also when that answer won the game | help |
 | Magnifier | once per game, a hint: a stone that wins by force, or else one that holds | help |
-| Hourglass | going back costs you 1 energy, however far | rule |
+| Hourglass | go back in time twice in a game, for 1 energy each | rule |
 | Big sheet | games start on boards of 9 by 9, for both sides | rule |
-| Third notebook | games start with three timelines, for both sides | rule |
+| Second notebook | games start with two timelines, for both sides | rule |
 
 - "Points" items need no change to the rules, and of the "hand" items only Tape and Compass do: a second card of a kind (section 10). "Help" items reuse the hint and the take-back that exist. "Rule" items need the small rule changes of section 10.
 - The Eraser is a second chance in every game. It does not save a game that was lost two turns before, and it is priced at the top of the range.
@@ -184,30 +183,29 @@ These are stand-ins. No person has played yet, and the first playtest sets the r
 
 ### Measured on 2026-12-25
 
-The final ladder. The prices of section 7 did not have to change.
+Measured again on 2026-12-26, with one board at the start and one jump for each player. The prices of section 7 did not have to change.
 
 | # | Level | Stones that are slips | Holds | |
 |---|---|---|---|---|
 | 1 | Easy | 30% | 6 energy | nobody has cards |
 | 2 | Easy | 10% | the usual hand | |
-| 3 | Normal | 30% | 3 energy, no cards | |
-| 4 | Normal | 25% | the usual hand | boss, you move second |
+| 3 | Normal | 25% | 3 energy, no cards | |
+| 4 | Normal | 20% | the usual hand | boss, you move second |
 | 5 | Normal | 15% | the usual hand | |
-| 6 | Hard | 40% | 6 energy, no cards | |
-| 7 | Hard | 30% | the usual hand | |
-| 8 | Hard | 20% | 9 energy, two of each card | boss |
+| 6 | Hard | 30% | 6 energy, no cards | |
+| 7 | Hard | 22% | the usual hand | |
+| 8 | Hard | 15% | 9 energy, two of each card | boss |
 
-Every game begins with one board (since the evening of 2026-12-25). The ladder was tuned for two, and did not have to change.
+| The player is modelled by | Target | Measured |
+|---|---|---|
+| the easy level (300 runs, first eight items) | beats opponent 1 at least 75%, opponent 2 at least 60% | 86%, 73% |
+| the normal level (200 runs) | reaches opponent 5 in at least half; clears 10 to 30% | 71%; 24% |
+| the hard level (60 runs) | clears 40 to 70% | 55% |
+| any level | can afford an item in 80% of the shops; a cleared run ends with 4 or 5 items | 91 to 98%; 5 |
 
-| The player is modelled by | Target | First ladder, two boards | Final ladder, two boards | Final ladder, one board |
-|---|---|---|---|---|
-| the easy level (300 runs) | beats opponent 1 at least 75%, opponent 2 at least 60% | 80%, 71% | 81%, 71% | 86%, 73% |
-| the normal level (200 runs) | reaches opponent 5 in at least half; clears 10 to 30% | 23%; 0.3% | 52%; 14% | 78%; 25% |
-| the hard level (150 runs, 100 for one board) | clears 40 to 70% | 11% | 59% | 59% |
-| any level | can afford an item in 80% of the shops; a cleared run ends with 4 or 5 items | 97 to 99%; 5 | 98 to 100%; 5 | 94 to 97%; 5 |
-| the normal level (100 to 120 runs each) | with any one item from the first game on, clears less than twice as often as with none | | 16 to 23% against 14% | 19 to 27% against 25% |
+With one jump for each player the hard level was no stronger than the normal one (51% of 400 games). Looking further ahead for wins made it weaker (42%), because those plans count on an opponent who never goes back. Now it plays its best eight stones and two jumps to the end of the game twenty times each, with both sides playing like the easy level, and takes the one that wins most. That beats the normal level in 86% of 200 games, in about 0.1 s a stone on this Mac and 0.5 s at most. The normal level beats the easy one in 87%.
 
-On one board none of the seven items that change a game for the computer makes a measurable difference to it.
+What one item from the first game on is worth was measured before this rule (19 to 27% cleared, against 25% with none), and not again. The Hourglass has changed since: it now gives a second jump.
 
 With so few runs a share of 15% can be off by 3 to 4 points. The items that only pay points, and the Eraser and the Magnifier, do nothing for a computer that plays the player, so only people can say what they are worth. Again with `run 200 normal` and `run-with Battery 120 normal` in the lab, two to four minutes each.
 
@@ -265,13 +263,13 @@ Everything of sections 4 to 8 is built, in all three steps. Where the result dif
 - **The start screen and the end of a run** say what unlocks the next two items ("Reach opponent 4 for two new items"). Not in the design; it gives the next run a reason.
 - **A hand with two or three cards of a kind** counts them down on its button ("Expand x2").
 - **The shop is left with its button only.** Enter leads into it, and pressed twice it would leave it again unseen.
-- **Every game begins with one board**, in a run and outside it. A second one is there when somebody goes back in time. Decided by the user on 2026-12-25, after "why do I have to play two boards at once?". The Third notebook still starts a game with three. The rules page says why all boards that are due have to be played.
+- **Every game begins with one board**, in a run and outside it. A second one is there when somebody goes back in time. Decided by the user on 2026-12-25, after "why do I have to play two boards at once?". The Second notebook starts a game with two (it was a Third notebook with three until 2026-12-26). The rules page says why all boards that are due have to be played.
 - **Taking something back never pops anything.** The points change on the label.
 - **A drawn game** of a run is played again.
 - **The rules page** has a paragraph on points and one on runs.
 - **Kept between sessions:** the run as text under `run` (with the game that goes on as one line, and what help was used), the records and unlocked items under `run-book`. A text that cannot be read counts as none.
 - **Not built:** a page that shows all sixteen items with the locked ones. An idea for later.
 
-Checked: 1,100 unit tests, and 62 runs of the app without a window, among them a run from the start screen through two games and two shops, closing the app in a game and in a shop, losing, giving up, the boss as O, the Eraser after a lost game, the Magnifier, five items, each in English and in Vietnamese in a small window.
+Checked: 1,118 unit tests, and 67 runs of the app without a window, among them a run from the start screen through two games and two shops, closing the app in a game and in a shop, losing, giving up, the boss as O, the Eraser after a lost game, the Magnifier, five items, each in English and in Vietnamese in a small window.
 
 Not checked by anybody: how it plays for a person, and how it sounds.

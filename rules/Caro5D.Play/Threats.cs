@@ -189,7 +189,7 @@ namespace Caro5D.Play
         {
             var past = new List<(Timeline, Board)>();
             var energy = state.Energy(side);
-            if (energy == 0) return past;
+            if (energy == 0 || state.JumpsLeft(side) == 0) return past;
             foreach (var timeline in state.Timelines)
                 for (var number = timeline.Latest.Number - 1; number >= timeline.FirstNumber; number--)
                 {

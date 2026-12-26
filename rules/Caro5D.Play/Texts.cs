@@ -32,6 +32,7 @@ namespace Caro5D.Play
             MoveError.CellOutside => Say("This cell is outside the board.", "Ô nằm ngoài bàn."),
             MoveError.CellOccupied => Say("This cell is taken.", "Ô này đã có quân."),
             MoveError.CellAlreadyPlayed => Say("This cell was already played from this board. Choose another one.", "Từ bàn này đã đánh ô này rồi. Chọn ô khác."),
+            MoveError.NoJumpLeft => OnlySoOften(GameState.MoverOf(move.Board) == Side.X ? state.Setup.X.Jumps : state.Setup.O.Jumps),
             MoveError.NotEnoughEnergy => NotEnough(state.JumpCost(move.Timeline, move.Board), state.Energy(GameState.MoverOf(move.Board))),
             MoveError.NoCardLeft => Say("No card left.", "Hết thẻ này."),
             MoveError.BoardAtMax => Say("The board cannot grow any more.", "Bàn không to thêm được nữa."),
@@ -115,11 +116,19 @@ namespace Caro5D.Play
             return lines;
         }
 
+        /// <summary>On the label of a player.</summary>
+        public static string JumpsLeft(int left) => left > 0
+            ? Say($"Back in time: {left} left", $"Về quá khứ: còn {left} lần") : Say("Back in time: used", "Về quá khứ: đã dùng");
+
+        static string OnlySoOften(int jumps) => jumps == 1 ? Say("You can go back in time once in a game.", "Mỗi ván chỉ được về quá khứ một lần.")
+            : Say($"You can go back in time {jumps} times in a game.", $"Mỗi ván chỉ được về quá khứ {jumps} lần.");
+
         /// <summary>What a jump to this board costs, or null when it is not an old board of the side to move.</summary>
         public static string? Price(GameState state, int timeline, int board)
         {
             if (!(state.ToMove is Side side) || GameState.MoverOf(board) != side) return null;
             if (!(state.JumpCost(timeline, board) is int cost) || cost == 0) return null;
+            if (state.JumpsLeft(side) == 0) return Say("already went back", "đã về quá khứ rồi");
             var energy = state.Energy(side);
             return cost <= energy ? Say($"{cost} energy", $"{cost} năng lượng") : Say($"costs {cost}, you have {energy}", $"cần {cost}, còn {energy}");
         }
@@ -366,7 +375,7 @@ namespace Caro5D.Play
             "A game begins with one board. Once somebody goes back in time there are more timelines, " +
             "and when several boards are due you play all of them in that turn. Otherwise everybody would leave the board alone where they are losing.\n\n" +
             "On your turn, play every board with a frame in your color, in the NOW column. Gray boards are waiting.\n\n" +
-            "Back in time: click an old board of your own turn. Each turn back costs 1 energy. " +
+            "Back in time: click an old board of your own turn. Each player can go back once in a game. Each turn back costs 1 energy. " +
             "The stone starts a new timeline, and the old one stays as it is. Do it to start a row that ends on the other timeline. Threats do not go away, they only wait. " +
             "Energy does not come back.\n\n" +
             "Cards: take a card, click a cell, look at the preview, then confirm. At most one card per move.\n\n" +
@@ -394,7 +403,7 @@ namespace Caro5D.Play
             "Ván đấu mở đầu bằng một bàn. Khi có người nhảy về quá khứ thì có thêm timeline, " +
             "và nhiều bàn cùng tới lượt thì phải đánh hết trong lượt đó. Nếu không, ai cũng sẽ bỏ mặc bàn mình đang thua.\n\n" +
             "Tới lượt, đánh vào mọi bàn có viền màu của bạn, ở cột Hiện tại. Bàn xám đang chờ.\n\n" +
-            "Nhảy về quá khứ: bấm vào một bàn cũ của lượt mình. Lùi 1 lượt tốn 1 năng lượng. " +
+            "Nhảy về quá khứ: bấm vào một bàn cũ của lượt mình. Mỗi người chỉ được về một lần mỗi ván. Lùi 1 lượt tốn 1 năng lượng. " +
             "Quân đó mở ra một timeline mới, timeline cũ giữ nguyên. Làm vậy để mở một hàng nối sang timeline kia. Đòn của đối thủ không mất, chỉ phải chờ. " +
             "Năng lượng không hồi.\n\n" +
             "Dùng thẻ: bấm thẻ, bấm ô, xem trước rồi xác nhận. Mỗi nước tối đa một thẻ.\n\n" +

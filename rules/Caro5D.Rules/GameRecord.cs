@@ -18,6 +18,7 @@ namespace Caro5D.Rules
 
         /// <summary>Ends the line of a player whose jumps cost one energy, however far.</summary>
         const string FlatWord = "flat";
+        const string JumpsWord = "jumps";
 
         // These lines come before the first move, in this order, and only when the number is not the usual one. So a
         // game without them is written as it was before they existed, and the games saved back then still read.
@@ -63,17 +64,22 @@ namespace Caro5D.Rules
         }
 
         static string PlayerLine(Side side, PlayerSetup setup) => string.Format(CultureInfo.InvariantCulture,
-            "{0} {1} {2} {3}{4}", side, setup.Energy, setup.ExpandCards, setup.RotateCards, setup.FlatJumps ? " " + FlatWord : "");
+            "{0} {1} {2} {3}{4}{5}", side, setup.Energy, setup.ExpandCards, setup.RotateCards, setup.FlatJumps ? " " + FlatWord : "",
+            setup.Jumps == PlayerSetup.AnyNumber ? "" : $" {JumpsWord} {setup.Jumps.ToString(CultureInfo.InvariantCulture)}");
 
         static PlayerSetup ReadPlayer(string[] lines, int index, Side side)
         {
             var parts = index < lines.Length ? lines[index].Split(' ') : new string[0];
-            var isFlat = parts.Length == 5 && parts[4] == FlatWord;
-            if ((parts.Length != 4 && !isFlat) || parts[0] != side.ToString())
-                throw Bad(index, $"expected \"{side} energy expandCards rotateCards [{FlatWord}]\".");
+            var isFlat = parts.Length > 4 && parts[4] == FlatWord;
+            var rest = isFlat ? 5 : 4;
+            // Without the word there is no limit: so were the games that were saved before there was one.
+            var isLimited = parts.Length == rest + 2 && parts[rest] == JumpsWord;
+            if ((parts.Length != rest && !isLimited) || parts[0] != side.ToString())
+                throw Bad(index, $"expected \"{side} energy expandCards rotateCards [{FlatWord}] [{JumpsWord} number]\".");
             try
             {
-                return new PlayerSetup(Move.Number(parts[1]), Move.Number(parts[2]), Move.Number(parts[3]), isFlat);
+                return new PlayerSetup(Move.Number(parts[1]), Move.Number(parts[2]), Move.Number(parts[3]), isFlat,
+                    isLimited ? Move.Number(parts[rest + 1]) : PlayerSetup.AnyNumber);
             }
             catch (Exception e) when (e is FormatException || e is ArgumentOutOfRangeException)
             {

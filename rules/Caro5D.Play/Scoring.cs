@@ -36,12 +36,7 @@ namespace Caro5D.Play
 
         public const int DoubleThreat = 50;
 
-        /// <summary>
-        /// For going back in time, and how often one game pays it. Without the limit a player who goes back to no end earns
-        /// half as much again, in a game twice as long.
-        /// </summary>
-        public const int BackInTime = 30, MostJumps = 3;
-
+        public const int BackInTime = 30;
         public const int Card = 20;
         public const int Win = 100;
         public const int WinAcross = 250;
@@ -172,8 +167,7 @@ namespace Caro5D.Play
                 for (var i = 0; i < blocks; i++) Add(PointKind.Block, Scoring.Block);
 
                 // Only the player moved, so every new timeline is one that it made, and every card that is gone is one that it played.
-                var jumps = Math.Min(end.Timelines.Count - start.Timelines.Count, Left(PointKind.BackInTime, Scoring.MostJumps));
-                for (var i = 0; i < jumps; i++)
+                for (var i = start.Timelines.Count; i < end.Timelines.Count; i++)
                     Add(PointKind.BackInTime, Scoring.BackInTime + (Has(Item.TimeCard) ? Scoring.TimeCardMore : 0));
                 for (var i = Cards(end); i < Cards(start); i++) Add(PointKind.Card, Scoring.Card);
 

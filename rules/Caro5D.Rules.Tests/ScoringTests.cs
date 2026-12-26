@@ -182,24 +182,6 @@ namespace Caro5D.Rules.Tests
 
         // Back in time, and cards
 
-        /// <summary>
-        /// X goes back as often as its energy allows, to no end. A player who does that makes a game twice as long, so it
-        /// pays three times and no more.
-        /// </summary>
-        [Test]
-        public void GoingBackInTime_IsPaidThreeTimesInAGame()
-        {
-            var state = GameState.Start(new GameSetup(new PlayerSetup(6, 0, 0, flatJumps: true), new PlayerSetup(0, 0, 0)));
-            foreach (var move in new[] { "0 0 -3 -3", "0 1 3 3", "0 2 3 -3", "0 3 -3 3" }) state = TestGame.Play(state, move);
-            for (var jump = 0; jump < 5; jump++)
-            {
-                state = TestGame.Play(state, $"0 0 {jump - 2} 0");
-                while (state.ToMove == Side.O) state = TestGame.Play(state, state.LegalMoves().First(m => m.Card == Card.None).ToString());
-            }
-            Assert.That(state.Energy(Side.X), Is.EqualTo(1), "five times back");
-            Assert.That(Scoring.Of(state, Side.X).Count(p => p.Kind == PointKind.BackInTime), Is.EqualTo(3));
-        }
-
         [Test]
         public void AMoveThatGoesBackInTime_IsPaid()
         {

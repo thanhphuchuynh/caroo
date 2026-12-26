@@ -20,7 +20,7 @@ namespace Caro5D.Game
             readonly Label number;
             readonly Drawing dots;
             readonly Button less, more, expand, rotate;
-            int energy;
+            int energy, jumps = 1;
             bool hasExpand, hasRotate;
 
             public VisualElement Element { get; } = new VisualElement();
@@ -58,8 +58,13 @@ namespace Caro5D.Game
 
             public PlayerSetup Value
             {
-                get => new PlayerSetup(energy, hasExpand ? 1 : 0, hasRotate ? 1 : 0);
-                set => Set(value.Energy, value.ExpandCards > 0, value.RotateCards > 0);
+                get => new PlayerSetup(energy, hasExpand ? 1 : 0, hasRotate ? 1 : 0, jumps: jumps);
+                set
+                {
+                    // Not on the page, but a game that is played again keeps it.
+                    jumps = value.Jumps;
+                    Set(value.Energy, value.ExpandCards > 0, value.RotateCards > 0);
+                }
             }
         }
 
@@ -70,7 +75,7 @@ namespace Caro5D.Game
             readonly App app;
             readonly VisualElement box;
             readonly Drawing dots;
-            readonly Label energy, score, opponent;
+            readonly Label energy, jumps, score, opponent;
             readonly VisualElement items;
             readonly Button expand, rotate;
             int atStart, left, after;
@@ -91,6 +96,8 @@ namespace Caro5D.Game
                 energy = Text(right, "", "small");
                 dots = new Drawing("dots", (p, r) => Drawings.Energy(p, r, side, atStart, left, after));
                 right.Add(dots);
+                jumps = Text(right, "", "small");
+                jumps.name = $"jumps-{side}";
                 var cards = Box(box, "cards", "row");
                 expand = CardButton(cards, $"expand-{side}", Card.Expand, Texts.Expand, "E", () => app.Act(() => app.Session.Want(Card.Expand)));
                 rotate = CardButton(cards, $"rotate-{side}", Card.Rotate90, Texts.Rotate, "R", () => app.Act(() => app.Session.Want(Card.Rotate90)));
@@ -137,6 +144,9 @@ namespace Caro5D.Game
                 energy.text = $"{(who != "" ? who + " · " : "")}{Texts.Energy} {state.Energy(side)}/{setup.Energy}";
                 (atStart, left) = (setup.Energy, state.Energy(side));
                 after = session.Pending != null && isMoving ? session.Shown.Energy(side) : left;
+                // The lesson and the puzzles have no limit, and say nothing of one.
+                Show(jumps, setup.Jumps != PlayerSetup.AnyNumber);
+                jumps.text = Texts.JumpsLeft(state.JumpsLeft(side));
                 dots.EnableInClassList("two-rows", atStart > 6);
                 dots.MarkDirtyRepaint();
 

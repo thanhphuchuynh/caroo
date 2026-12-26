@@ -18,6 +18,9 @@ namespace Caro5D.Rules
         CellOutside,
         CellOccupied,
         CellAlreadyPlayed,
+
+        /// <summary>This player has gone back in time as often as one game allows.</summary>
+        NoJumpLeft,
         NotEnoughEnergy,
         NoCardLeft,
 
@@ -100,6 +103,16 @@ namespace Caro5D.Rules
         /// <summary>X plays on even boards, O on odd ones.</summary>
         public static Side MoverOf(int boardNumber) => boardNumber % 2 == 0 ? Side.X : Side.O;
 
+        /// <summary>How often this side can still go back in time. Every timeline that was not there from the start is one jump.</summary>
+        public int JumpsLeft(Side side)
+        {
+            var allowed = (side == Side.X ? Setup.X : Setup.O).Jumps;
+            if (allowed == PlayerSetup.AnyNumber) return allowed;
+            for (var i = 0; i < Timelines.Count; i++)
+                if (side == Side.X ? Timelines[i].Id >= Setup.Timelines : Timelines[i].Id < 0) allowed--;
+            return allowed;
+        }
+
         /// <summary>What playing on this board costs its mover: 0 on a latest board, null when there is no such board.</summary>
         public int? JumpCost(int timeline, int board)
         {
@@ -126,6 +139,7 @@ namespace Caro5D.Rules
             if ((board.Taken & Bits.Of(move.Cell)).Any) return Fail(MoveError.CellOccupied);
             if ((source.PlayedFrom(move.Board) & Bits.Of(move.Cell)).Any) return Fail(MoveError.CellAlreadyPlayed);
 
+            if (isJump && JumpsLeft(side) == 0) return Fail(MoveError.NoJumpLeft);
             var cost = CostOf(source, move.Board);
             var hand = HandOf(side);
             if (cost > hand.Energy) return Fail(MoveError.NotEnoughEnergy);
@@ -162,7 +176,7 @@ namespace Caro5D.Rules
             MoveResult Succeed(IReadOnlyList<Timeline> next, Line? winningLine, bool usedRotation)
             {
                 var left = new PlayerSetup(hand.Energy - cost,
-                    hand.ExpandCards - (expands ? 1 : 0), hand.RotateCards - (usedRotation ? 1 : 0), hand.FlatJumps);
+                    hand.ExpandCards - (expands ? 1 : 0), hand.RotateCards - (usedRotation ? 1 : 0), hand.FlatJumps, hand.Jumps);
                 return new MoveResult(MoveError.None, new GameState(Setup,
                     side == Side.X ? left : x, side == Side.O ? left : o, next, HistoryWith(move), winningLine));
             }

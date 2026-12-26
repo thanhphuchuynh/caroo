@@ -37,12 +37,12 @@ namespace Caro5D.Rules.Tests
             {
                 (1, Level.Easy, 0.30, (6, 0, 0), Twist.NobodyHasCards, false),
                 (2, Level.Easy, 0.10, (6, 1, 1), Twist.None, false),
-                (3, Level.Normal, 0.30, (3, 0, 0), Twist.None, false),
-                (4, Level.Normal, 0.25, (6, 1, 1), Twist.YouMoveSecond, true),
+                (3, Level.Normal, 0.25, (3, 0, 0), Twist.None, false),
+                (4, Level.Normal, 0.20, (6, 1, 1), Twist.YouMoveSecond, true),
                 (5, Level.Normal, 0.15, (6, 1, 1), Twist.None, false),
-                (6, Level.Hard, 0.40, (6, 0, 0), Twist.None, false),
-                (7, Level.Hard, 0.30, (6, 1, 1), Twist.None, false),
-                (8, Level.Hard, 0.20, (9, 2, 2), Twist.None, true),
+                (6, Level.Hard, 0.30, (6, 0, 0), Twist.None, false),
+                (7, Level.Hard, 0.22, (6, 1, 1), Twist.None, false),
+                (8, Level.Hard, 0.15, (9, 2, 2), Twist.None, true),
             }));
 
         /// <summary>What must stay true however the ladder is tuned: the player is told everything that an opponent holds.</summary>
@@ -203,7 +203,7 @@ namespace Caro5D.Rules.Tests
                 (Item.Battery, 250), (Item.Tape, 200), (Item.Compass, 200), (Item.OldPhoto, 300),
                 (Item.Highlighter, 200), (Item.TimeCard, 150), (Item.RedPen, 200), (Item.Stopwatch, 150),
                 (Item.CleanSheet, 150), (Item.PiggyBank, 250), (Item.Sticker, 200), (Item.Eraser, 450),
-                (Item.Magnifier, 150), (Item.Hourglass, 400), (Item.BigSheet, 300), (Item.ThirdNotebook, 350),
+                (Item.Magnifier, 150), (Item.Hourglass, 400), (Item.BigSheet, 300), (Item.SecondNotebook, 350),
             };
             Assert.That(prices.Select(p => p.Item1), Is.EqualTo(All));
             foreach (var (item, price) in prices) Assert.That(Run.PriceOf(item), Is.EqualTo(price), $"{item}");
@@ -716,7 +716,7 @@ namespace Caro5D.Rules.Tests
             $"items={string.Join(",", items)}", "offers=,,", "rerolls=0", "game=", "end",
         }));
 
-        static string Held(PlayerSetup hand) => $"{hand.Energy},{hand.ExpandCards},{hand.RotateCards}" + (hand.FlatJumps ? ",flat" : "");
+        static string Held(PlayerSetup hand) => $"{hand.Energy},{hand.ExpandCards},{hand.RotateCards}" + (hand.FlatJumps ? ",flat" : "") + (hand.Jumps == 2 ? ",jumps 2" : "");
 
         /// <summary>The game of a run in a few words: what the player holds, what the computer holds, and on what they play.</summary>
         static string Game(Run run)
@@ -748,9 +748,9 @@ namespace Caro5D.Rules.Tests
         [TestCase(Item.Tape, "6,2,1 against 6,1,1, 1 timelines, radius 3")]
         [TestCase(Item.Compass, "6,1,2 against 6,1,1, 1 timelines, radius 3")]
         [TestCase(Item.OldPhoto, "6,1,1 against 4,1,1, 1 timelines, radius 3")]
-        [TestCase(Item.Hourglass, "6,1,1,flat against 6,1,1, 1 timelines, radius 3")]
+        [TestCase(Item.Hourglass, "6,1,1,flat,jumps 2 against 6,1,1, 1 timelines, radius 3")]
         [TestCase(Item.BigSheet, "6,1,1 against 6,1,1, 1 timelines, radius 4")]
-        [TestCase(Item.ThirdNotebook, "6,1,1 against 6,1,1, 3 timelines, radius 3")]
+        [TestCase(Item.SecondNotebook, "6,1,1 against 6,1,1, 2 timelines, radius 3")]
         [TestCase(Item.Highlighter, UsualGame)]
         [TestCase(Item.TimeCard, UsualGame)]
         [TestCase(Item.RedPen, UsualGame)]
@@ -765,9 +765,9 @@ namespace Caro5D.Rules.Tests
 
         /// <summary>All seven at once are more than a player can hold, so these are the hand, the rules, and two mixed hands of five.</summary>
         [TestCase("Battery,Tape,Compass,OldPhoto", "8,2,2 against 4,1,1, 1 timelines, radius 3")]
-        [TestCase("Hourglass,BigSheet,ThirdNotebook", "6,1,1,flat against 6,1,1, 3 timelines, radius 4")]
-        [TestCase("Battery,Tape,Compass,OldPhoto,Hourglass", "8,2,2,flat against 4,1,1, 1 timelines, radius 3")]
-        [TestCase("ThirdNotebook,BigSheet,Hourglass,OldPhoto,Battery", "8,1,1,flat against 4,1,1, 3 timelines, radius 4")]
+        [TestCase("Hourglass,BigSheet,SecondNotebook", "6,1,1,flat,jumps 2 against 6,1,1, 2 timelines, radius 4")]
+        [TestCase("Battery,Tape,Compass,OldPhoto,Hourglass", "8,2,2,flat,jumps 2 against 4,1,1, 1 timelines, radius 3")]
+        [TestCase("SecondNotebook,BigSheet,Hourglass,OldPhoto,Battery", "8,1,1,flat,jumps 2 against 4,1,1, 2 timelines, radius 4")]
         public void Items_ChangeTheGameTogether(string items, string game) =>
             Assert.That(Game(Holding(Usual.Number - 1, items.Split(',').Select(Enum.Parse<Item>).ToArray())), Is.EqualTo(game));
 
@@ -794,7 +794,7 @@ namespace Caro5D.Rules.Tests
         {
             var second = Run.Ladder.First(o => o.Twist == Twist.YouMoveSecond);
             var setup = Holding(second.Number - 1, Item.Battery, Item.Hourglass).Setup;
-            Assert.That((Held(setup.X), Held(setup.O)), Is.EqualTo((Held(second.Hand), "8,1,1,flat")));
+            Assert.That((Held(setup.X), Held(setup.O)), Is.EqualTo((Held(second.Hand), "8,1,1,flat,jumps 2")));
 
             setup = Holding(second.Number - 1, Item.OldPhoto).Setup;
             Assert.That((setup.X.Energy, setup.O.Energy), Is.EqualTo((second.Hand.Energy - 2, 6)), "and the computer's hand is the one of X");
@@ -932,7 +932,7 @@ namespace Caro5D.Rules.Tests
         {
             new Item[0],
             new[] { Item.Battery, Item.Tape, Item.Compass, Item.OldPhoto },
-            new[] { Item.Hourglass, Item.BigSheet, Item.ThirdNotebook },
+            new[] { Item.Hourglass, Item.BigSheet, Item.SecondNotebook },
         };
 
         /// <summary>

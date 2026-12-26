@@ -49,7 +49,7 @@ namespace Caro5D.Rules.Tests
         [TestCase(4, "OldPhoto,CleanSheet,PiggyBank,Sticker", Description = "the boss at 4 beaten")]
         [TestCase(6, "OldPhoto,CleanSheet,PiggyBank,Sticker")]
         [TestCase(7, "OldPhoto,CleanSheet,PiggyBank,Sticker,Magnifier,Hourglass", Description = "opponent 8 reached")]
-        [TestCase(8, "OldPhoto,CleanSheet,PiggyBank,Sticker,Magnifier,Hourglass,BigSheet,ThirdNotebook", Description = "cleared")]
+        [TestCase(8, "OldPhoto,CleanSheet,PiggyBank,Sticker,Magnifier,Hourglass,BigSheet,SecondNotebook", Description = "cleared")]
         public void ARun_UnlocksTwoItemsForEveryPlaceItGotTo(int wins, string items)
         {
             var book = RunBook.New.After(Ended(wins), out var newItems);

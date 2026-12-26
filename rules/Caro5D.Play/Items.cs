@@ -16,6 +16,6 @@ namespace Caro5D.Play
         Eraser, Magnifier,
 
         // A rule.
-        Hourglass, BigSheet, ThirdNotebook,
+        Hourglass, BigSheet, SecondNotebook,
     }
 }
