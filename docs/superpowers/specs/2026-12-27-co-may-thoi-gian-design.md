@@ -47,10 +47,13 @@ Trước đó mỗi người chỉ được nhảy một lần, vì để tự d
 
 | | Trước | Sau |
 |---|---|---|
-| Khó cũ gặp Khó mới | | Khó mới thắng 75% (59 ván) |
-| Khó thua người tấn công cũ | 38% (40 ván) | 19% (162 ván) |
+| Khó cũ gặp Khó mới (bản nháp) | | Khó mới thắng 75% (59 ván) |
+| Khó thua người tấn công cũ (bản nháp) | 29% (152 ván) | 19% (162 ván) |
+| Khó thua người tấn công mới (bản cuối) | chưa đo | 30% (100 ván) |
 | Thường thắng Dễ | 84% (300 ván) | 89% (120 ván) |
 | Khó thắng Thường | 68% (120 ván) | 65% (60 ván), vì Thường cũng mạnh lên |
+
+Con số 38% ở trên là 40 ván, khi người tấn công được tính nhiều hơn; so cùng mức tính thì là 29%. Người tấn công mới đánh theo mức Thường mới nên mạnh hơn người cũ: 30% và 19% không so với nhau được.
 
 Tính 5 hay 6 lượt không thấy mạnh hơn mà chậm hơn nhiều. Ván dài hơn: Khó gặp Thường trung vị 23 lượt (trước 14). Không phải do nhảy trốn: cấm nhảy trốn thì vẫn 24.
 
