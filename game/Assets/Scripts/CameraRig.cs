@@ -284,6 +284,15 @@ namespace Caro5D.Game
 
         public void Shift(Vector2 way) => now.Focus += way;
 
+        /// <summary>For a film: the camera is here, whatever it was doing.</summary>
+        /// <param name="size">Half the height of the picture, in cells.</param>
+        public void Put(Vector2 focus, float size, float pitch, float yaw, float boardYaw)
+        {
+            (glide, zoomTo, facing) = (1, null, Mathf.Round(boardYaw / 90) * 90);
+            now = new Pose { Focus = focus, Size = size, Pitch = pitch, Yaw = yaw, BoardYaw = boardYaw };
+            Apply();
+        }
+
         /// <summary>Keeps where the camera is, or is going to, for <see cref="GoBack"/>.</summary>
         public void Remember() => remembered = glide < 1 ? to : now;
 
@@ -358,15 +367,15 @@ namespace Caro5D.Game
         void Update()
         {
             if (App.IsStill) return;
-            if (zoomTo != null) ZoomBy(1 - Mathf.Exp(-Eagerness * Time.unscaledDeltaTime));
+            if (zoomTo != null) ZoomBy(1 - Mathf.Exp(-Eagerness * Clock.Delta));
             if (glide >= 1)
             {
                 if (now.BoardYaw == facing) return;
-                now.BoardYaw = Mathf.Abs(now.BoardYaw - facing) < .1f ? facing : Mathf.Lerp(now.BoardYaw, facing, 1 - Mathf.Exp(-Eagerness * Time.unscaledDeltaTime));
+                now.BoardYaw = Mathf.Abs(now.BoardYaw - facing) < .1f ? facing : Mathf.Lerp(now.BoardYaw, facing, 1 - Mathf.Exp(-Eagerness * Clock.Delta));
                 Apply();
                 return;
             }
-            glide = Mathf.Min(1, glide + Time.unscaledDeltaTime / GlideSeconds);
+            glide = Mathf.Min(1, glide + Clock.Delta / GlideSeconds);
             now = Pose.Between(from, to, Mathf.SmoothStep(0, 1, glide));
             Apply();
         }

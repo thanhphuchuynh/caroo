@@ -78,7 +78,7 @@ namespace Caro5D.Game
         {
             LeaveOnline();
             Online = new OnlinePlay(server);
-            (opened, resumes, searchedFrom) = (0, false, Time.unscaledTime);
+            (opened, resumes, searchedFrom) = (0, false, Clock.Now);
             ask(Online);
             FollowOnline();
         }
@@ -124,7 +124,7 @@ namespace Caro5D.Game
             if (Online == null) return;
             var hadNote = OnlineNote != "";
             Online.Tick();
-            cutFrom = Online.IsCut ? cutFrom ?? Time.unscaledTime : (float?)null;
+            cutFrom = Online.IsCut ? cutFrom ?? Clock.Now : (float?)null;
             if (Online.Problem != problemLogged) Debug.LogWarning(problemLogged = Online.Problem);
             if (Online.Error != OnlineError.None)
             {
@@ -148,10 +148,10 @@ namespace Caro5D.Game
             {
                 if (opensAt == null)
                 {
-                    opensAt = table != null || Hud.IsAtStart ? Time.unscaledTime : Time.unscaledTime + OpensAfter;
+                    opensAt = table != null || Hud.IsAtStart ? Clock.Now : Clock.Now + OpensAfter;
                     Speaker.Play(Sound.Alert);
                 }
-                if (Time.unscaledTime >= opensAt) OpenOnline();
+                if (Clock.Now >= opensAt) OpenOnline();
             }
             if (table == null || Session.IsOver || room.End == OnlineEnd.None || room.End == OnlineEnd.Played) return;
             // What was played before the end is shown first.
@@ -177,7 +177,7 @@ namespace Caro5D.Game
             Refresh();
 
             // Behind a page nothing goes on, so the time to look begins now.
-            void MayBePlanned() => plannedAt = Mathf.Max(plannedAt, Time.unscaledTime + .3f);
+            void MayBePlanned() => plannedAt = Mathf.Max(plannedAt, Clock.Now + .3f);
         }
 
         /// <summary>The game is over, and not by its rules.</summary>
@@ -242,11 +242,11 @@ namespace Caro5D.Game
             get
             {
                 if (Online == null) return "";
-                if (Time.unscaledTime - cutFrom > CutFrom) return Texts.NoConnection;
+                if (Clock.Now - cutFrom > CutFrom) return Texts.NoConnection;
                 var room = Online.Room;
                 if (room == null) return Texts.Connecting;
-                if (room.Number == 0) return Online.IsStranger ? Texts.Searching((int)(Time.unscaledTime - searchedFrom)) : Texts.InRoom(Online.Code);
-                if (opensAt is float at) return Texts.Here(OnlineRival, Mathf.Max(0, Mathf.CeilToInt(at - Time.unscaledTime)));
+                if (room.Number == 0) return Online.IsStranger ? Texts.Searching((int)(Clock.Now - searchedFrom)) : Texts.InRoom(Online.Code);
+                if (opensAt is float at) return Texts.Here(OnlineRival, Mathf.Max(0, Mathf.CeilToInt(at - Clock.Now)));
                 if (table == null) return Texts.ContinueOnline(IsMyOnlineTurn);
                 if (!Session.IsOver) return Online.SecondsAway >= AwayFrom ? Texts.OtherIsAway(OnlineRival, Online.SecondsAway) : "";
                 return room.OtherLeft ? Texts.OtherLeft : asksAgain || room.WantsAgain ? Texts.WaitForAgain : room.OtherWantsAgain ? Texts.OtherWantsAgain : "";

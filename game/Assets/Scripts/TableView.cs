@@ -395,6 +395,9 @@ namespace Caro5D.Game
         /// <summary>The board that the last move made is drawn on its own, because it moves.</summary>
         bool IsNewest(Timeline timeline, Board board) => motion != null && motion.Stone.Timeline == timeline.Id && motion.Stone.Board == board.Number;
 
+        /// <summary>How many times faster than usual the boards move.</summary>
+        public float Pace { get; set; } = 1;
+
         public bool IsMoving => motion != null && clock < motion.Length;
 
         /// <summary>How many cells of the row that won are drawn by now: none without a win, all five when nothing moves.</summary>
@@ -1013,7 +1016,7 @@ namespace Caro5D.Game
         void DrawTargets()
         {
             var sketch = new Sketch { Sheet = Sheet.Pointer };
-            var breath = App.IsStill ? 0 : .1f * Mathf.Sin(Time.unscaledTime * 5);
+            var breath = App.IsStill ? 0 : .1f * Mathf.Sin(Clock.Now * 5);
             foreach (var spot in pointedAt)
             {
                 sketch.OnBoard(CentreOf(spot)).Square(At(spot.Cell), 1, Palette.Gold.Fade(.45f));
@@ -1050,7 +1053,7 @@ namespace Caro5D.Game
         void DrawFrames()
         {
             var sketch = new Sketch();
-            var breath = App.IsStill ? 0 : .07f * Mathf.Sin(Time.unscaledTime * 3.2f);
+            var breath = App.IsStill ? 0 : .07f * Mathf.Sin(Clock.Now * 3.2f);
             foreach (var timeline in shown.Timelines)
             {
                 if (IsNewest(timeline, timeline.Latest) && IsMoving || !IsPreviewed(timeline) && !IsDue(timeline)) continue;
@@ -1144,23 +1147,23 @@ namespace Caro5D.Game
             if (shown == null || App.IsStill) return;
             if (lit != null && lightClock < 1)
             {
-                lightClock += Time.unscaledDeltaTime;
+                lightClock += Clock.Delta;
                 DrawLightTable();
             }
             if (!IsWinDrawn)
             {
-                winClock += Time.unscaledDeltaTime;
+                winClock += Clock.Delta;
                 if (WinCells != winCellsDrawn) DrawMarks(marksNearWins);
             }
             if (leaving != null && shown == before)
             {
-                leavingClock += Time.unscaledDeltaTime;
+                leavingClock += Pace * Clock.Delta;
                 if (leavingClock >= (leavingFrom == 0 ? LeavingSeconds : LeavingRestSeconds)) leaving = null;
                 DrawLeaving();
             }
             if (IsMoving)
             {
-                clock += Time.unscaledDeltaTime;
+                clock += Pace * Clock.Delta;
                 Animate();
             }
             else
@@ -1198,6 +1201,8 @@ namespace Caro5D.Game
             if (!(size.x > 0)) return;
             foreach (var (at, up) in new[] { (above, 1f), (below, 0f) })
             {
+                // Boards that stand have others in front of them, and the word would lie on one of those.
+                if (up == 0 && rig.Standing > 0) break;
                 pin.At = at;
                 var point = ToPanel(pin) + new Vector2(0, up == 1 ? 0 : size.y);
                 var place = new Rect(point.x - size.x / 2, point.y - size.y, size.x, size.y);

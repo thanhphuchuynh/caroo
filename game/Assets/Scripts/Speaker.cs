@@ -35,6 +35,9 @@ namespace Caro5D.Game
         /// <summary>How many of them were given to the source so far.</summary>
         public int Started { get; private set; }
 
+        /// <summary>Told about every sound as it starts, with its step. A film writes them down.</summary>
+        public System.Action<Sound, int>? OnStart { get; set; }
+
         /// <summary>True while the source plays something. A check asks, because it cannot listen.</summary>
         public bool IsPlaying => sources.Any(source => source.isPlaying);
 
@@ -63,8 +66,8 @@ namespace Caro5D.Game
         public void Play(Sound sound, float delay = 0, int step = 0)
         {
             if (!IsOn) return;
-            var at = Time.unscaledTime + delay;
-            starts.RemoveAll(start => start < Time.unscaledTime - 1);
+            var at = Clock.Now + delay;
+            starts.RemoveAll(start => start < Clock.Now - 1);
             if (starts.Count(start => Mathf.Abs(start - at) < Moment) >= MostAtOnce) return;
             starts.Add(at);
             heard.Add(sound);
@@ -87,11 +90,12 @@ namespace Caro5D.Game
         {
             for (var i = waiting.Count - 1; i >= 0; i--)
             {
-                if (waiting[i].At > Time.unscaledTime) continue;
+                if (waiting[i].At > Clock.Now) continue;
                 if (IsOn)
                 {
                     sources[waiting[i].Step].PlayOneShot(clips[waiting[i].Sound], Loudness);
                     Started++;
+                    OnStart?.Invoke(waiting[i].Sound, waiting[i].Step);
                 }
                 waiting.RemoveAt(i);
             }

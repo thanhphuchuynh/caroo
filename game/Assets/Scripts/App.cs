@@ -1035,7 +1035,7 @@ namespace Caro5D.Game
             }
 
             // Time to see what was played before, and the row that won.
-            plannedAt = Time.unscaledTime + View.TimeLeft + View.WinTimeLeft + (isAnswer ? .7f : 1.1f);
+            plannedAt = Clock.Now + View.TimeLeft + View.WinTimeLeft + (isAnswer ? .7f : 1.1f);
             if (planned == null) LookAtTargets();
             else if (IsStill && !Session.IsRemote) DoPlanned();
         }
@@ -1077,7 +1077,7 @@ namespace Caro5D.Game
         /// The computer is ready, and the player can see what it does: no page covers the table, the light table is off, and
         /// nobody is moving the camera.
         /// </summary>
-        bool MayGoOn => Time.unscaledTime >= plannedAt && !Hud.IsCovering && !View.IsLit && pressedAt == null
+        bool MayGoOn => Clock.Now >= plannedAt && !Hud.IsCovering && !View.IsLit && pressedAt == null
             && (!Session.IsComputersTurn || (thinking != null && thinking.IsCompleted));
 
         void LookAtTargets()
@@ -1091,12 +1091,15 @@ namespace Caro5D.Game
 
         static string SpotOf(Pending pending) => new Move(pending.Move.Timeline, pending.Move.Board, pending.Move.Cell).ToString();
 
+        /// <summary>For a film of two sides: the one whose way back is shown all the time.</summary>
+        public Side? Traveller { get; set; }
+
         public void Refresh(MotionStart start = MotionStart.Skip)
         {
             var old = View.Table?.Centre(1, 1).ToUnity();
             // The lesson marks one thing at a time, and a puzzle nothing that gives the answer away.
             // Against the computer the way back is always that of the player, also while the computer thinks, so nothing flickers.
-            var traveller = Session.IsOver ? null : Session.Computer?.Opponent() ?? (lesson != null ? Side.X : Session.State.ToMove);
+            var traveller = Session.IsOver ? null : Traveller ?? Session.Computer?.Opponent() ?? (lesson != null ? Side.X : Session.State.ToMove);
             View.Show(Session.Shown, Session.State, ShowNearWins && lesson == null && Puzzle == null, start, traveller);
             View.Point(lesson != null && Session.Pending == null ? lesson.Targets : hinted);
             if (old is Vector2 step) Rig.Stretch(View.Table!.Centre(1, 1).ToUnity() / step);
@@ -1446,8 +1449,8 @@ namespace Caro5D.Game
             {
                 var at = (Vector2)e.position;
                 // A finger never plays with one tap, so a second one that comes soon is meant.
-                isSecondPress = !IsTouch && Time.unscaledTime - lastPress.Time < DoubleClickSeconds && (at - lastPress.At).magnitude < DragFrom;
-                lastPress = (Time.unscaledTime, at);
+                isSecondPress = !IsTouch && Clock.Now - lastPress.Time < DoubleClickSeconds && (at - lastPress.At).magnitude < DragFrom;
+                lastPress = (Clock.Now, at);
             }, TrickleDown.TrickleDown);
             surface.RegisterCallback<PointerDownEvent>(e =>
             {

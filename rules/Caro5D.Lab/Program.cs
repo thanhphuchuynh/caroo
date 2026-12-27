@@ -21,6 +21,8 @@ namespace Caro5D.Lab
             "attack <games> <level>                      how often a level loses against somebody who looks for forced wins and goes\n" +
             "                                            back in time for them\n" +
             "sounds <folder>                             writes every sound of the game as a file to listen to\n" +
+            "film <cues> <wav>                           the music of the trailer, with the sounds of the game where the film\n" +
+            "                                            wrote them down. See game/film.sh\n" +
             "puzzles <games> <group>                     looks for puzzles of a group (join, force, past, cards) in games of the\n" +
             "                                            easy level against itself\n" +
             "openings <quiet> <turns> <X hand> <O hand>  looks for forced wins from the first move:\n" +
@@ -91,6 +93,11 @@ namespace Caro5D.Lab
                         + $"  \"{string.Join(", ", position.History)}\"\n{Mine.Show(position)}");
                 }
                 Console.WriteLine($"{candidates.Count} positions fit the group {group}. The first {Shown} are shown.");
+                return 0;
+            }
+            if (args.Length == 3 && args[0] == "film")
+            {
+                Film.Write(args[1], args[2]);
                 return 0;
             }
             if (args.Length == 2 && args[0] == "sounds")

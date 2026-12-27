@@ -90,7 +90,7 @@ namespace Caro5D.Game
         void Update()
         {
             // Losing a whole game against the computer, and looking for where it slipped, takes longer than the rest. So do whole games over the internet.
-            var LongestSeconds = Has("-review") || Has("-strangers") || Has("-online") ? 150 : 60;
+            var LongestSeconds = Has("-film") ? 1500 : Has("-review") || Has("-strangers") || Has("-online") ? 150 : 60;
             if (Time.realtimeSinceStartup < LongestSeconds || failed) return;
             Debug.LogError("this check does not come to an end");
             Application.Quit(1);
@@ -110,6 +110,12 @@ namespace Caro5D.Game
 
         public IEnumerator Run(App app)
         {
+            if (Argument("-film") is string film)
+            {
+                yield return Film(app, film);
+                Application.Quit(failed ? 1 : 0);
+                yield break;
+            }
             if (Argument("-look") is string look) app.LookFrom(Enum.Parse<Look>(look, true));
             if (Argument("-turn") is string turned) TurnTo(app, turned.Split(' ').Select(int.Parse).ToArray());
             if (Argument("-replay") is string record) yield return Replay(app, File.ReadAllText(record));
