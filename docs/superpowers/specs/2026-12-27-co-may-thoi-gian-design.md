@@ -57,7 +57,19 @@ Con số 38% ở trên là 40 ván, khi người tấn công được tính nhi�
 
 Tính 5 hay 6 lượt không thấy mạnh hơn mà chậm hơn nhiều. Ván dài hơn: Khó gặp Thường trung vị 23 lượt (trước 14). Không phải do nhảy trốn: cấm nhảy trốn thì vẫn 24.
 
-## 5. Chưa biết
+## 5. Nhìn thấy luật (2026-12-27)
+
+Xem lại giao diện theo luật này, bảy chỗ đã sửa:
+
+1. **Bàn nào về được:** bàn về được sáng và có viền màu rộng, mọi bàn cũ khác tối (`GameState.IsOpen`, `Past` trong `TableView.cs`). Đấu với máy thì luôn chỉ đường về của người chơi, nên không nhấp nháy khi máy nghĩ.
+2. **Timeline trôi đi:** xem trước thì timeline sắp mất bị đẩy ra ngoài, mờ một nửa, dán nhãn "trôi đi". Đánh thật thì nó trôi tiếp rồi mất (`Table.Leaving`, `DrawLeaving`). Cửa sổ nhỏ và điện thoại không đủ chỗ cho cả ba hàng: ở đó chỉ còn dòng chữ đỏ trong trang xem trước, và một phần chuyển động.
+3. **Tên timeline** dán ở cuối dải băng, cạnh bàn đang đánh, thay cho đầu dải.
+4. **Bài học** nhảy hai lần. Trang luật chia sáu phần, tên phần bên trái.
+5. **Điểm** bật lên tại quân vừa đánh, số trên nhãn nảy theo.
+6. **Trang đầu** còn 8 nút thay vì 17. Một dòng nói "Chơi" mở ván gì, các lựa chọn nằm sau nút "Đổi".
+7. **Dễ đọc hơn:** nhãn đối thủ có tương phản khoảng 5:1 (trước 2:1). Chữ "Hiện tại" không nằm nửa kín nửa hở sau tờ khác nữa: nó xuống dưới cột, hoặc ẩn. "Toàn cảnh" của ván dài hiện các bàn gần đây, bấm lần nữa mới ra cả ván.
+
+## 6. Chưa biết
 
 - Người chơi có thấy khó hơn và sâu hơn không. Mọi con số là máy đấu máy.
 - Mức Khó nghĩ bao lâu trên điện thoại. Trên máy Mac này, chạy riêng, lâu nhất khoảng 0,6 giây.

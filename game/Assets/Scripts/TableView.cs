@@ -17,6 +17,9 @@ namespace Caro5D.Game
         public static readonly Color32 Shadow = new Color32(22, 14, 9, 130);
         public static readonly Color32 Paper = new Color32(253, 251, 244, 255);
         public static readonly Color32 OldPaper = new Color32(226, 222, 209, 255);
+
+        /// <summary>An old board that the player can go back to, and one that nobody can use any more.</summary>
+        public static readonly Color32 OpenPaper = new Color32(243, 240, 230, 255), ShutPaper = new Color32(150, 137, 122, 255);
         public static readonly Color32 Grid = new Color32(172, 194, 226, 255);
         public static readonly Color32 Played = new Color32(250, 226, 150, 255);
         public static readonly Color32 Gold = new Color32(246, 184, 44, 255);
@@ -36,7 +39,10 @@ namespace Caro5D.Game
         public static Color32 Light(Side side) => side == Side.X ? xOnDesk : oOnDesk;
 
         /// <summary>The highlighter for a timeline: yellow when it was there from the start, else the colour of the side that made it.</summary>
-        public static Color32 Marker(Side? maker) => (maker == null ? yellow : maker == Side.X ? pink : sky).Fade(.8f);
+        public static Color32 Marker(Side? maker) => Tag(maker).Fade(.8f);
+
+        /// <summary>The same as a label with writing on it.</summary>
+        public static Color32 Tag(Side? maker) => maker == null ? yellow : maker == Side.X ? pink : sky;
 
         public static Color32 Fade(this Color32 color, float alpha) => new Color32(color.r, color.g, color.b, (byte)(color.a * alpha));
         public static Color32 Over(this Color32 color, Color32 below, float alpha) => Color32.Lerp(below, color, alpha);
@@ -63,6 +69,12 @@ namespace Caro5D.Game
         const float PaperEdge = .3f, HoleStrip = 1.05f;
 
         const float MarkerWidth = 1.7f, JumpWidth = .75f;
+
+        /// <summary>How far the tape goes on behind the last board. The name of the timeline sticks to its end.</summary>
+        const float TapeEnd = 3.1f;
+
+        /// <summary>How much is seen of a timeline that a preview would send away.</summary>
+        const float HeldBack = .5f;
 
         /// <summary>The ink is just above the wood.</summary>
         const float InkHeight = .05f;
@@ -94,10 +106,13 @@ namespace Caro5D.Game
         VisualElement names = null!;
 
         // Drawn in this order. Only the small ones are drawn again in every frame.
-        Mesh desk = null!, present = null!, ribbons = null!, newRibbon = null!, shadows = null!, newShadow = null!;
+        Mesh desk = null!, present = null!, ribbons = null!, newRibbon = null!, leavingRibbon = null!, shadows = null!, newShadow = null!;
 
         // On these, what is closer to the viewer hides the rest.
-        Mesh boards = null!, frames = null!, newBoard = null!, returns = null!, marks = null!, pointer = null!;
+        Mesh boards = null!, leavingBoards = null!, frames = null!, newBoard = null!, returns = null!, marks = null!, pointer = null!;
+
+        /// <summary>Both of the timeline that drifts away. It gets paler as it goes.</summary>
+        readonly List<Material> leavingInks = new List<Material>();
         GameObject[] restingLayers = null!;
         Mesh targets = null!;
         IReadOnlyList<Spot> pointedAt = new Spot[0];
@@ -111,10 +126,33 @@ namespace Caro5D.Game
         readonly List<Pin> pins = new List<Pin>();
 
         /// <summary>A board that is not the latest one any more always looks the same, so it is drawn only once in a game. Only those on the table are kept.</summary>
-        Dictionary<(Board Board, bool IsInReach), (Sketch.Part Board, Sketch.Part Shadow)> oldBoards = new Dictionary<(Board, bool), (Sketch.Part, Sketch.Part)>();
+        Dictionary<(Board Board, Past Past), (Sketch.Part Board, Sketch.Part Shadow)> oldBoards = new Dictionary<(Board, Past), (Sketch.Part, Sketch.Part)>();
+
+        /// <summary>How an old board looks: as it is, or lit up because the player can go back to it, or dark because not.</summary>
+        enum Past { Plain, Open, Shut }
+
+        /// <summary>The side that the table shows the way back for, or null when nobody can go back any more.</summary>
+        Side? traveller;
+
+        /// <summary>
+        /// The timeline that drifts away with the last move, or with the previewed one. A preview holds it half gone, so that
+        /// the player sees what the jump costs before it is played.
+        /// </summary>
+        Timeline? leaving;
+        readonly List<(int Number, Sketch.Part Board)> leavingParts = new List<(int, Sketch.Part)>();
+        float leavingClock, leavingFrom;
+
+        /// <summary>How long it takes to go, from where it was and from where the preview held it.</summary>
+        const float LeavingSeconds = 1.1f, LeavingRestSeconds = .7f;
 
         /// <summary>How many of them are kept.</summary>
         public int KeptBoards => oldBoards.Count;
+
+        /// <summary>The word NOW, and where it goes when something covers it above the boards.</summary>
+        (Pin Pin, Vector2 Above, Vector2 Below)? nowPin;
+
+        /// <summary>Whether something of the interface lies over this part of the panel.</summary>
+        public Func<Rect, bool> IsCovered { get; set; } = _ => false;
 
         readonly List<(Arrow Jump, Pin Name)> returnNames = new List<(Arrow, Pin)>();
         float returnsStanding;
@@ -148,9 +186,15 @@ namespace Caro5D.Game
             desk = Layer("Desk", material => deskMaterial = material);
             present = Layer("Present");
             ribbons = Layer("Ribbons");
+            leavingRibbon = Layer("Leaving ribbon", leavingInks.Add);
             newRibbon = Layer("New ribbon");
             shadows = Layer("Shadows", Cast);
             newShadow = Layer("New shadow", Cast);
+            leavingBoards = Layer("Leaving boards", material =>
+            {
+                Solid(material);
+                leavingInks.Add(material);
+            });
             boards = Layer("Boards", Solid);
             frames = Layer("Frames", Solid);
             newBoard = Layer("New board", Solid);
@@ -216,8 +260,11 @@ namespace Caro5D.Game
         /// <param name="before">The game before the previewed move; the same one when nothing is previewed.</param>
         /// <param name="nearWins">Whether to mark the lines that can be finished next turn.</param>
         /// <param name="start">Which part of the last move to show as a movement.</param>
-        public void Show(GameState shown, GameState before, bool nearWins, MotionStart start)
+        /// <param name="traveller">The side whose way back is shown: the boards that it can go back to are bright, all others dark. Null after the game.</param>
+        public void Show(GameState shown, GameState before, bool nearWins, MotionStart start, Side? traveller)
         {
+            this.traveller = traveller;
+            var isAtRest = start == MotionStart.Skip || start == MotionStart.Confirm;
             presentFrom = Table == null || this.shown.ToMove == null ? float.NaN : this.shown.PresentNumber!.Value;
             this.shown = shown;
             this.before = before;
@@ -226,15 +273,15 @@ namespace Caro5D.Game
             rig.Limit(min.ToUnity(), max.ToUnity(), Table.BoardSize);
             motion = shown.History.Count == 0 ? null : new MoveMotion(shown, Table);
             Light(null);
-            clock = motion == null || start == MotionStart.Skip ? float.MaxValue : start == MotionStart.Card ? motion.CardStart : 0;
-            if (start == MotionStart.Skip) presentFrom = float.NaN;
+            clock = motion == null || isAtRest ? float.MaxValue : start == MotionStart.Card ? motion.CardStart : 0;
+            if (isAtRest) presentFrom = float.NaN;
 
             // A game that was just won draws its row. One that is shown again, or was opened as it is, has it already.
             if (shown.WinningLine == null) won = null;
             else if (shown != won)
             {
                 won = shown;
-                winClock = start == MotionStart.Skip || App.IsStill || motion == null ? float.MaxValue : -motion.Length;
+                winClock = isAtRest || App.IsStill || motion == null ? float.MaxValue : -motion.Length;
             }
             marksNearWins = nearWins;
 
@@ -243,20 +290,21 @@ namespace Caro5D.Game
             DrawDesk();
             DrawRibbons();
 
-            var kept = new Dictionary<(Board, bool), (Sketch.Part, Sketch.Part)>();
+            var kept = new Dictionary<(Board, Past), (Sketch.Part, Sketch.Part)>();
             var (sketch, dark) = (new Sketch(), new Sketch());
             var played = Table.Arrows.ToDictionary(a => (a.Stone.Timeline, a.Stone.Board), a => a.Stone.Cell);
             foreach (var timeline in shown.Timelines)
             {
-                var half = Half(timeline.Boards[0]);
-                AddPin(Centre(timeline.Id, timeline.FirstNumber), new Vector2(-half - 1.9f, half + 1.4f), Texts.Timeline(timeline.Id), "timeline", 0,
-                    MakerOf(timeline.Id) is Side maker ? Palette.Light(maker) : (Color32)Color.white);
+                // At the end where it is played on, because that is where the player looks, and the strip speaks of it by this name.
+                if (shown.Timelines.Count > 1)
+                    AddPin(null, Centre(timeline.Id, timeline.Latest.Number) + new Vector2(Half(timeline.Latest) + TapeEnd, 0), Texts.Timeline(timeline.Id), "timeline", 0)
+                        .Element.Q<Label>().style.backgroundColor = (Color)Palette.Tag(MakerOf(timeline.Id));
                 foreach (var board in timeline.Boards)
                 {
                     var centre = Centre(timeline.Id, board.Number);
                     AddPin(centre, new Vector2(0, -Half(board) - TextGap), board.Number.ToString(), "number", NumbersFrom);
                     if (IsNewest(timeline, board)) continue;
-                    var key = (board, IsInReach(board));
+                    var key = (board, PastOf(timeline, board));
                     if (board == timeline.Latest || !oldBoards.TryGetValue(key, out var parts))
                     {
                         var (one, itsShadow) = (new Sketch().OnBoard(Vector2.zero), new Sketch().OnBoard(Vector2.zero));
@@ -278,18 +326,70 @@ namespace Caro5D.Game
             foreach (var jump in Table.Arrows.Where(a => a.Jumper != null && !a.IsFromAfar))
                 returnNames.Add((jump, AddPin(Vector2.zero, Vector2.zero, Texts.WentBack, "returned", 80, Palette.Light(jump.Jumper!.Value))));
             DrawReturns();
+            StartLeaving(start);
+            nowPin = null;
             if (shown.ToMove is Side mover)
             {
                 // Right above the highest board of the column, so that it is seen together with the boards to play.
                 var now = shown.PresentNumber!.Value;
                 var top = shown.Timelines.Where(t => t.BoardAt(now) != null).Max(t => t.Id);
-                AddPin(null, Centre(top, now) + new Vector2(0, Table.BoardSize / 2 + 1.9f), Texts.Present, "present", 0, Palette.Of(mover)).Behind = Table.BoardSize;
+                var bottom = shown.Timelines.Where(t => t.BoardAt(now) != null).Min(t => t.Id);
+                var pin = AddPin(null, Centre(top, now) + new Vector2(0, Table.BoardSize / 2 + 1.9f), Texts.Present, "present", 0, Palette.Of(mover));
+                pin.Behind = Table.BoardSize;
+                nowPin = (pin, pin.At, Centre(bottom, now) - new Vector2(0, Table.BoardSize / 2 + 2.4f));
             }
 
             DrawMarks(nearWins);
             Hover(null);
             placedVersion = -1;
             Animate();
+        }
+
+        Past PastOf(Timeline timeline, Board board) => traveller == null || board == timeline.Latest ? Past.Plain
+            : before.IsOpen(traveller.Value, timeline.Id, board.Number) ? Past.Open : Past.Shut;
+
+        /// <summary>The timeline that is seen drifting away right now, or that a preview would send away.</summary>
+        public int? Leaving => leaving?.Id;
+
+        void StartLeaving(MotionStart start)
+        {
+            leaving = null;
+            leavingParts.Clear();
+            var isPreview = shown != before;
+            if (Table.Leaving is Timeline gone && (isPreview || !App.IsStill && (start == MotionStart.Move || start == MotionStart.Confirm)))
+            {
+                (leaving, leavingClock, leavingFrom) = (gone, 0, isPreview || start == MotionStart.Confirm ? 1 : 0);
+                foreach (var board in gone.Boards)
+                {
+                    var sketch = new Sketch().OnBoard(Vector2.zero);
+                    DrawBoard(sketch, Half(board), gone, board, null, 1);
+                    leavingParts.Add((board.Number, sketch.ToPart()));
+                }
+                if (isPreview) AddPin(Centre(gone.Id, gone.Latest.Number), Vector2.zero, Texts.DriftsAway(gone.Id), "leaving", 0);
+            }
+            DrawLeaving();
+        }
+
+        /// <summary>From where it was, which is the place of the new timeline, over the place beyond, where a preview holds it, and out of sight.</summary>
+        void DrawLeaving()
+        {
+            if (leaving == null)
+            {
+                leavingBoards.Clear();
+                leavingRibbon.Clear();
+                return;
+            }
+            var taken = shown.History.Count > 0 ? Table.Arrows[Table.Arrows.Count - 1].Stone.Timeline : leaving.Id;
+            var way = shown != before ? motion!.WayAt(clock)
+                : Mathf.Lerp(leavingFrom, 2, Mathf.SmoothStep(0, 1, leavingClock / (leavingFrom == 0 ? LeavingSeconds : LeavingRestSeconds)));
+            Vector2 Place(int board) => Vector2.LerpUnclamped(Centre(taken, board), Centre(leaving.Id, board), way);
+
+            var (sketch, ink) = (new Sketch(), new Sketch().OnDesk(InkHeight));
+            foreach (var (number, part) in leavingParts) sketch.Add(part, Place(number));
+            DrawTime(ink, leaving, Place(leaving.FirstNumber), Place(leaving.Latest.Number), true);
+            sketch.CopyTo(leavingBoards);
+            ink.CopyTo(leavingRibbon);
+            foreach (var material in leavingInks) material.SetFloat("_Alpha", way <= 1 ? Mathf.Lerp(1, HeldBack, way) : Mathf.Lerp(HeldBack, 0, way - 1));
         }
 
         /// <summary>The board that the last move made is drawn on its own, because it moves.</summary>
@@ -327,6 +427,12 @@ namespace Caro5D.Game
                 winClock = float.MaxValue;
                 DrawMarks(marksNearWins);
             }
+            // A preview keeps it where it is, until the move is played or taken back.
+            if (leaving != null && shown == before)
+            {
+                leaving = null;
+                DrawLeaving();
+            }
             if (!IsMoving) return;
             clock = float.MaxValue;
             Animate();
@@ -358,6 +464,10 @@ namespace Caro5D.Game
             foreach (var corner in new[] { new Vector2(-half, -half), new Vector2(-half, half + .4f), new Vector2(half, -half), new Vector2(half, half + .4f) })
                 yield return rig.OnBoard(Centre(timeline, board), corner);
         }
+
+        /// <summary>Where the names of the timelines end, for a picture of the whole table.</summary>
+        public IEnumerable<Vector3> EndsOfNames() => shown.Timelines.Count == 1 ? new Vector3[0]
+            : shown.Timelines.Select(t => CameraRig.OnDesk(Centre(t.Id, t.Latest.Number) + new Vector2(Half(t.Latest) + TapeEnd + 3, 0)));
 
         /// <summary>The cell that is seen at this point of the panel.</summary>
         public Spot? SpotAt(Vector2 panelPoint)
@@ -406,7 +516,7 @@ namespace Caro5D.Game
         {
             var color = Palette.Marker(MakerOf(timeline.Id));
             var step = Centre(0, 1).x;
-            var end = isEnd && timeline.IsOpen ? to + new Vector2(Half(timeline.Latest) + 3.1f, 0) : to;
+            var end = isEnd && timeline.IsOpen ? to + new Vector2(Half(timeline.Latest) + TapeEnd, 0) : to;
             if (end != from)
             {
                 // The hand is never quite steady. It is at the same place again when the line gets longer.
@@ -484,7 +594,9 @@ namespace Caro5D.Game
                 var way = (before.Centre + before.At - tip.Centre - tip.At).normalized;
                 sketch.OnBoard(tip.Centre);
                 foreach (var side in new[] { -1, 1 }) sketch.Line(tip.At, tip.At + way * .75f + Vector2.Perpendicular(way) * (.42f * side), .2f, color);
-                (name.Board, name.At) = Point(.5f);
+                // Between two columns: under the boards of the row above are their numbers.
+                var columns = jump.LatestThen - jump.FromBoard;
+                (name.Board, name.At) = Point(columns % 2 == 0 ? .5f + .5f / columns : .5f);
             }
             sketch.CopyTo(returns);
         }
@@ -511,22 +623,22 @@ namespace Caro5D.Game
 
         bool IsDue(Timeline timeline) => shown.ToMove != null && shown.PlayableTimelines.Contains(timeline.Id);
 
-        /// <summary>False for a board that came before the last jump of the side whose turn it was. Its time machine does not go back that far.</summary>
-        bool IsInReach(Board board) => shown.Reaches(GameState.MoverOf(board.Number), board);
-
         /// <param name="stoneDrawn">How much of the played stone is drawn, from 0 to 1.</param>
         void DrawBoard(Sketch sketch, float half, Timeline timeline, Board board, Cell? played, float stoneDrawn)
         {
             var isLatest = board == timeline.Latest;
             var isBright = isLatest && (IsDue(timeline) || IsPreviewed(timeline) || shown.WinningLine is Line win && win.Cells.Any(c => c.Timeline == timeline.Id));
 
-            // The boards that wait for others are the darkest: a click there does nothing. Old ones can be jumped to.
-            var paper = isBright ? Palette.Paper : isLatest && shown.ToMove != null ? Palette.OldPaper.Over(Palette.Desk, .7f) : Palette.OldPaper;
+            // Where a click does something is bright: on the boards to play, and on the old ones that the player can go back to.
+            var past = PastOf(timeline, board);
+            var paper = isBright ? Palette.Paper : past == Past.Open ? Palette.OpenPaper : past == Past.Shut ? Palette.ShutPaper
+                : isLatest && shown.ToMove != null ? Palette.OldPaper.Over(Palette.Desk, .7f) : Palette.OldPaper;
 
-            // A thin edge in the colour of the side whose turn it was, or is. An old board that nobody can go back to has none.
+            // An edge in the colour of the side whose turn it was, or is. It is wider where the player can go back to, and a dark board has none.
             var axes = Table.AxesOf(timeline.Id, board.Number);
             sketch.Sheet = Sheet.Edge;
-            DrawPaper(sketch, half, axes, .1f, .2f, isLatest || IsInReach(board) ? Palette.Of(GameState.MoverOf(board.Number)).Over(paper, .6f) : Palette.Grey.Over(paper, .35f));
+            var edge = Palette.Of(GameState.MoverOf(board.Number));
+            DrawPaper(sketch, half, axes, past == Past.Open ? .26f : .1f, .2f, past == Past.Open ? edge.Over(paper, .85f) : past == Past.Shut ? Palette.Desk.Over(paper, .5f) : edge.Over(paper, .6f));
             sketch.Sheet = Sheet.Paper;
             DrawPaper(sketch, half, axes, 0, .12f, paper);
             DrawHoles(sketch, half, axes, paper);
@@ -735,6 +847,7 @@ namespace Caro5D.Game
         {
             DrawPresent();
             DrawFrames();
+            if (leaving != null) DrawLeaving();
             foreach (var layer in restingLayers) layer.SetActive(!IsMoving);
             if (IsMoving) targets.Clear();
             if (motion == null)
@@ -1039,6 +1152,12 @@ namespace Caro5D.Game
                 winClock += Time.unscaledDeltaTime;
                 if (WinCells != winCellsDrawn) DrawMarks(marksNearWins);
             }
+            if (leaving != null && shown == before)
+            {
+                leavingClock += Time.unscaledDeltaTime;
+                if (leavingClock >= (leavingFrom == 0 ? LeavingSeconds : LeavingRestSeconds)) leaving = null;
+                DrawLeaving();
+            }
             if (IsMoving)
             {
                 clock += Time.unscaledDeltaTime;
@@ -1059,7 +1178,7 @@ namespace Caro5D.Game
             var width = 7 * rig.CellWidth;
 
             // The names of the timelines are always there, so they shrink with the space between two rows.
-            names.style.fontSize = Mathf.Clamp(2.2f * rig.CellWidth, 11, 22);
+            names.style.fontSize = Mathf.Clamp(1.4f * rig.CellWidth, 12, 24);
             var isAcross = rig.IsAcross;
             foreach (var pin in pins)
             {
@@ -1067,7 +1186,27 @@ namespace Caro5D.Game
                 pin.Element.style.display = isShown ? DisplayStyle.Flex : DisplayStyle.None;
                 Place(pin);
             }
+            PlaceNow();
             PlaceTip();
+        }
+
+        /// <summary>Above the boards of the column, or below them when something covers it there, or nowhere: half a word helps nobody.</summary>
+        void PlaceNow()
+        {
+            if (!(nowPin is (Pin pin, Vector2 above, Vector2 below))) return;
+            var size = pin.Element.Q<Label>().layout.size;
+            if (!(size.x > 0)) return;
+            foreach (var (at, up) in new[] { (above, 1f), (below, 0f) })
+            {
+                pin.At = at;
+                var point = ToPanel(pin) + new Vector2(0, up == 1 ? 0 : size.y);
+                var place = new Rect(point.x - size.x / 2, point.y - size.y, size.x, size.y);
+                if (IsCovered(place)) continue;
+                pin.Element.style.translate = new Translate(point.x, point.y);
+                pin.Element.style.display = DisplayStyle.Flex;
+                return;
+            }
+            pin.Element.style.display = DisplayStyle.None;
         }
     }
 }

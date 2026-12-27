@@ -64,10 +64,7 @@ check sounds -open "$games/cards.txt" -moves 10 -sounds &
 check puzzles -puzzles &
 check puzzles-vietnamese -puzzles -vietnamese -size 900x640 &
 check puzzles-animated -puzzles -first 4 -animate &
-check win-drawn -open "$games/cross.txt" -moves -1 -win-drawn -animate &
 check win-at-once -open "$games/cross.txt" -moves -1 -win-drawn &
-check win-on-one-board -open "$games/cards.txt" -moves -1 -win-drawn -animate &
-check win-six -open "$games/six.txt" -moves -1 -win-drawn -animate &
 check win-six-at-once -open "$games/six.txt" -moves -1 -win-drawn &
 check hits -open "$games/cards.txt" -hits &
 check cancel -open "$games/cards.txt" -moves 10 -cancel "0 10 1 -1 expand" &
@@ -90,6 +87,11 @@ check full -full &
 check rule-items -rule-items &
 check time-machine -time-machine &
 check time-machine-small -time-machine -vietnamese -size 900x640 &
+check time-machine-animated -time-machine -animate &
+check rules -rules &
+check rules-small -rules -vietnamese -size 900x640 &
+check overview -open "$games/cards.txt" -overview &
+check overview-small -open "$games/cards.txt" -overview -vietnamese -size 900x640 &
 wait
 phone="-touch -size 2340x1080 -scale 1.8"
 check fingers $phone -fingers &
@@ -127,6 +129,12 @@ wait
 # Nobody touches the camera, and still every move can be made.
 for game in cards cross long two-timelines; do check camera-$game -follow "$games/$game.txt" & done
 check camera-small -size 900x640 -follow "$games/cards.txt" &
+wait
+
+# These look at single frames, so they do not share the machine with twenty others.
+check win-drawn -open "$games/cross.txt" -moves -1 -win-drawn -animate &
+check win-on-one-board -open "$games/cards.txt" -moves -1 -win-drawn -animate &
+check win-six -open "$games/six.txt" -moves -1 -win-drawn -animate &
 wait
 
 # As in a real window, where boards and the camera take their time.

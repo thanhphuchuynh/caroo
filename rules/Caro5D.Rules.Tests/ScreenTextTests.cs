@@ -41,6 +41,15 @@ namespace Caro5D.Rules.Tests
             Assert.That(RunBook.New.After(EndedAt(8), out _).NextMilestone, Is.Null);
         }
 
+        /// <summary>The start screen says in one line what Play begins, instead of showing every choice.</summary>
+        [Test]
+        public void TheStartScreen_SaysWhatPlayBegins()
+        {
+            Assert.That(Texts.Summary(GameSetup.First, Side.O, Level.Easy), Is.EqualTo("You play X · Easy · First game (no cards)"));
+            Assert.That(Texts.Summary(new GameSetup(GameSetup.Default.X, GameSetup.Default.O, 2), Side.X, Level.Hard), Is.EqualTo("You play O · Hard · Full game · Start with two timelines"));
+            Assert.That(Texts.Summary(GameSetup.Default, null, Level.Hard), Is.EqualTo("Two players · Full game"));
+        }
+
         [Test]
         public void OtherThingsOnTheScreens() => Assert.That(
             (Texts.CoinsAnd(240, 120), Texts.CoinsAnd(240, 0), Texts.Earned(380), Texts.BestRun(1640), Texts.DropSure, Texts.UseEraser, Texts.Looking),

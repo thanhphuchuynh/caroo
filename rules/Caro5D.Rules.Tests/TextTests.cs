@@ -42,12 +42,25 @@ namespace Caro5D.Rules.Tests
             Assert.That(Texts.Rules, Has.Length.LessThan(1700));
             foreach (var part in new[]
             {
-                "Win: 5 stones in a row on one board.",
+                "Win\n5 of your stones in a row on one board.",
+                "Dark ones are too old, or not yours.",
                 "When several boards are due you play them all, or everybody would walk away from the board they are losing.",
                 "Go back as often as you like, but only to boards that came after your last jump.",
                 "Pass up a win, and from then on only the win pays.",
                 "Lose once, and the run is over.",
             }) Assert.That(Texts.Rules, Does.Contain(part));
+        }
+
+        /// <summary>Each part has a name and at least two short lines, so that somebody finds what they look for.</summary>
+        [Test]
+        public void TheRules_AreInParts()
+        {
+            Assert.That(Texts.RuleParts.Select(p => p.Title), Is.EqualTo(new[] { "Win", "Your turn", "Back in time", "Cards", "Controls", "Points and runs" }));
+            foreach (var (title, lines) in Texts.RuleParts)
+            {
+                Assert.That(lines, Has.Count.InRange(2, 5), title);
+                foreach (var line in lines) Assert.That(line, Has.Length.LessThan(200), title);
+            }
         }
 
         static void IsEnglish(string text)

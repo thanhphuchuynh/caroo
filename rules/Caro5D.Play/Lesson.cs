@@ -5,13 +5,19 @@ using Caro5D.Rules;
 namespace Caro5D.Play
 {
     /// <summary>
-    /// The first minute: a short game against an opponent whose moves are fixed. It shows why anybody would go back in time,
-    /// namely to start a row on a new timeline that ends on the old one.
+    /// The first two minutes: a short game against an opponent whose moves are fixed. It shows why anybody would go back in
+    /// time, namely to start a row on a new timeline that ends on the old one, and what the time machine does the second time:
+    /// some boards are too old, and the learner's timeline of before drifts away.
     /// </summary>
     public sealed class Lesson
     {
-        /// <summary>The learner is X. The last two stones can be played in any order.</summary>
-        static readonly Move[] script = new[] { "0 0 0 0", "0 1 0 1", "0 2 1 0", "0 3 1 1", "0 2 -2 0", "1 3 3 3", "0 4 2 0", "1 4 -1 0" }.Select(Move.Parse).ToArray();
+        /// <summary>The learner is X. Stones of one turn can be played in any order.</summary>
+        static readonly Move[] script = new[]
+        {
+            "0 0 0 0", "0 1 0 1", "0 2 1 0", "0 3 1 1",
+            "0 2 -2 0", "1 3 -1 0", "0 4 1 -1", "1 4 -2 -2", "0 5 2 0", "1 5 -2 -1",
+            "1 4 -1 1", "2 5 3 3", "0 6 2 -2", "2 6 -2 2",
+        }.Select(Move.Parse).ToArray();
 
         public static GameSetup Setup { get; } = GameSetup.First;
 
@@ -26,15 +32,19 @@ namespace Caro5D.Play
             get
             {
                 if (IsOver || Reply != null) return new Spot[0];
-                var last = Played < script.Length - 2 ? Played : script.Length - 1;
-                var done = Session.State.History.Select(m => m.ToString()).ToList();
-                return script.Take(last + 1).Skip(Played < script.Length - 2 ? Played : script.Length - 2)
-                    .Where(m => !done.Contains(m.ToString())).Select(m => new Spot(m.Timeline, m.Board, m.Cell)).ToList();
+                // The whole turn, without what is played of it.
+                var (from, to) = (Played, Played);
+                while (from > 0 && IsLearners(from - 1)) from--;
+                while (to < script.Length && IsLearners(to)) to++;
+                var done = Session.State.History.Skip(from).Select(m => m.ToString()).ToList();
+                return script.Skip(from).Take(to - from).Where(m => !done.Contains(m.ToString())).Select(m => new Spot(m.Timeline, m.Board, m.Cell)).ToList();
             }
         }
 
         /// <summary>The move of the opponent when it is the opponent's turn, else null.</summary>
-        public Move? Reply => !IsOver && GameState.MoverOf(script[Played].Board) == Side.O ? script[Played] : null;
+        public Move? Reply => !IsOver && !IsLearners(Played) ? script[Played] : null;
+
+        static bool IsLearners(int move) => GameState.MoverOf(script[move].Board) == Side.X;
 
         public bool Allows(Spot spot) => Targets.Contains(spot);
 

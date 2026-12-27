@@ -15,9 +15,9 @@ Dành cho người tổ chức buổi chơi thử. Người chơi chỉ cần đ
 ## Cách làm
 
 1. **Ngôn ngữ:** app mở ra bằng tiếng Anh. Người chơi muốn tiếng Việt thì bấm "Tiếng Việt" ở cuối màn bắt đầu. App nhớ lựa chọn này cho lần sau.
-2. **Bài học 1 phút:** bấm "Learn it" ("Học chơi"). Bài này dạy chiêu chính: về quá khứ để nối một hàng qua hai timeline. Ghi lại nếu người chơi vẫn không hiểu sau bài này.
+2. **Bài học 2 phút:** bấm "Learn it" ("Học chơi"). Bài này dạy chiêu chính: về quá khứ để nối một hàng qua hai timeline. Lần nhảy thứ hai trong bài cho thấy bàn nào về được (bàn sáng), bàn nào không (bàn tối), và timeline cũ trôi đi. Ghi lại nếu người chơi vẫn không hiểu sau bài này.
 3. **Ba câu đố đầu:** ở màn bắt đầu bấm "Puzzles" ("Câu đố"), giải câu 1 tới 3. Ba câu này dạy cách nhìn ra hàng nối hai bàn. Ghi lại câu nào phải bấm "Hint" ("Gợi ý").
-4. **Ván đầu:** bấm "Two players" ("2 người"), vì app chọn sẵn đấu với máy. Rồi bấm "First game (no cards)" ("Ván đầu (không thẻ)") và "Play" ("Chơi"). Ván này không có thẻ và chỉ có một bàn, cho tới khi có người nhảy về quá khứ. Ghi lại: người chơi có tự nhảy không, ở lượt thứ mấy, và có hiểu vì sao lúc đó phải đánh hai bàn không.
+4. **Ván đầu:** dòng dưới các nút lớn nói "Play" ("Chơi") sẽ mở ván gì. Bấm "Change" ("Đổi") cạnh đó, chọn "Two players" ("2 người") vì app chọn sẵn đấu với máy, và "First game (no cards)" ("Ván đầu (không thẻ)"). Rồi bấm "Play" ("Chơi"). Ván này không có thẻ và chỉ có một bàn, cho tới khi có người nhảy về quá khứ. Ghi lại: người chơi có tự nhảy không, ở lượt thứ mấy, và có hiểu vì sao lúc đó phải đánh hai bàn không.
 5. **Ván sau:** bấm "Full game" ("Đầy đủ"), rồi "Play" ("Chơi"). Ván này có đủ thẻ.
 6. **So hai cách mở đầu:** sau ván "Full game" ("Đầy đủ"), chơi thêm một ván đủ thẻ và bật "Start with two timelines" ("Mở đầu bằng 2 timeline"). Hỏi ván nào vui hơn và ván nào rối hơn.
 7. Chỉ đưa trang "Rules" ("Luật") trong app. Không giải thích thêm.
@@ -25,7 +25,7 @@ Dành cho người tổ chức buổi chơi thử. Người chơi chỉ cần đ
 
 9. **Vượt ải:** sau vài ván, ở màn bắt đầu bấm "Run" ("Vượt ải"). Đó là tám đối thủ liên tiếp. Thắng một ván thì điểm của ván thành xu, và cửa hàng mở ra với ba món để mua. Thua một ván là hết lượt. Thoát app giữa chừng thì lượt vẫn còn: bấm "Continue run" ("Chơi tiếp"). Ghi lại: tới đối thủ thứ mấy, mua những món gì, có hiểu mỗi món làm gì không, và có bấm "New run" ("Vượt ải mới") ngay sau khi thua không.
 
-Trong ván đấu với máy, lượt đi hay được điểm: tờ giấy vàng nhỏ hiện dưới nhãn của người chơi ("+10 Threat"), kèm một tiếng tách. Ghi lại người chơi có để ý không, và có hiểu vì sao được điểm không. Trang "Rules" ("Luật") có một đoạn về điểm.
+Trong ván đấu với máy, lượt đi hay được điểm: tờ giấy vàng nhỏ bật lên ngay chỗ quân vừa đánh ("+10 Threat"), kèm một tiếng tách, và số điểm trên nhãn nảy lên. Ghi lại người chơi có để ý không, và có hiểu vì sao được điểm không. Trang "Rules" ("Luật") có một đoạn về điểm.
 
 Hết ván, tờ kết quả có "Play again" ("Chơi lại", cũng là phím Enter) và số ván thắng thua với mức máy đó. Thua máy thì có thêm "Back to board N" ("Về lại bàn N"): ván quay về bàn mà từ đó máy ép thắng được, và nút "Hint" ("Gợi ý") đánh dấu một nước giữ được ván. Ghi lại người chơi có bấm hai nút này không.
 
@@ -78,3 +78,5 @@ Mở thư mục này bằng Finder: menu **Đi**, **Đi tới thư mục**, dán
 **2026-12-26, sau khi review lại:** bỏ năng lượng (không còn ảnh hưởng gì từ khi mỗi người chỉ được về một lần), mức Dễ cũng biết về quá khứ, ván mở đầu với 4 quân có sẵn, trang đầu và trang luật ngắn lại. Chưa ai chơi thử bản này. Cần hỏi: luật đã dễ hiểu hơn chưa, và 4 quân có sẵn có làm ván vui hơn không?
 
 **2026-12-26, người đặt hàng, bản có chơi qua mạng:** "game dễ thắng quá", ở mọi mức kể cả Khó và Vượt ải, thường thắng bằng cách về quá khứ. Hỏi thêm vì sao không có hàng trăm timeline như 5D Chess. Đã sửa ngày 27/12: máy biết tính trước, và luật "cỗ máy thời gian" (`2026-12-27-co-may-thoi-gian-design.md`). Chưa ai chơi thử bản này. Cần hỏi: máy đã đủ khó chưa, ván có dài quá không, và có hiểu vì sao một bàn cũ không về được nữa không?
+
+**2026-12-27, sau khi xem lại giao diện theo luật mới:** bàn về được sáng lên, bàn còn lại tối. Timeline sắp mất được báo trước rồi trôi ra xa. Tên timeline dán ở cuối dải băng. Trang đầu còn 8 nút, trang luật chia thành sáu phần. "Overview" ("Toàn cảnh") của ván dài chỉ hiện các bàn gần đây, bấm lần nữa mới ra cả ván. Chưa ai chơi thử bản này. Cần hỏi: nhìn vào có biết ngay bàn nào về được không, và bàn tối có làm khó đọc quân cũ không?

@@ -22,8 +22,14 @@ namespace Caro5D.Game
             readonly Button expand, rotate;
             Run? shown;
 
-            /// <summary>Where the label ends, on the panel.</summary>
-            public float Bottom => box.layout.yMax;
+            public Rect Place => box.worldBound;
+
+            /// <summary>The number jumps a little, once for every payment that adds to it.</summary>
+            public void Bump(long after)
+            {
+                score.schedule.Execute(() => score.AddToClassList("bump")).StartingIn(after);
+                score.schedule.Execute(() => score.RemoveFromClassList("bump")).StartingIn(after + 90);
+            }
 
             public Hand(VisualElement parent, Side side, App app)
             {
@@ -106,14 +112,19 @@ namespace Caro5D.Game
 
         readonly App app;
         readonly Hand[] hands;
-        readonly VisualElement game, turn, preview, start, rules, leave;
+        readonly VisualElement game, turn, preview, start, rules, leave, ruler;
         readonly Label status, todo, message, tally, score, levelTally;
         readonly VisualElement pops;
         int popped;
+
+        /// <summary>The stone that the points on the table are for.</summary>
+        Spot? paidFor;
         readonly VisualElement results;
         readonly Button playAgain, tryNext, backToSlip, hint, retry, nextPuzzle, toShop, endRun, eraser;
         readonly Button run, giveUp, reroll;
         readonly Label runGoal, endGoal;
+        readonly Label summary;
+        readonly VisualElement setup;
         readonly Label runRecords, shopTitle, shopOpponent, shopCoins, yours, shopFull, endTitle, endScore, endFurthest, endCleared;
         readonly VisualElement shop, offers, held, runEnd, newItems;
         readonly VisualElement puzzleList;
@@ -190,11 +201,11 @@ namespace Caro5D.Game
 
             var tools = Box(game, "tools", "row");
             tools.pickingMode = PickingMode.Ignore;
-            var ruler = Box(tools, "ruler", "row");
+            ruler = Box(tools, "ruler", "row");
             Drawings.Ruler(ruler);
             Tool(ruler, "due", Icon.Pencil, Texts.BoardsToPlay, "Space", app.LookAtDueBoards);
             undo = Tool(ruler, "undo", Icon.Undo, Texts.Undo, "Z", app.Undo);
-            Tool(ruler, "everything", Icon.Everything, Texts.Everything, "F", app.LookAtEverything);
+            Tool(ruler, "everything", Icon.Everything, Texts.Everything, "F", app.Overview);
             look = Tool(ruler, "look", Icon.Look, Texts.NextLook, "T", app.NextLook);
             light = Tool(ruler, "light", Icon.Lamp, Texts.LightTable, "S", app.NextLight);
             nearWins = Tool(ruler, "near-wins", Icon.Row, Texts.MarkNearWins, "H", app.ToggleNearWins);
@@ -215,15 +226,25 @@ namespace Caro5D.Game
             var card = start.Q("card");
             Text(card, Texts.Title, "title");
             Text(card, Texts.Subtitle, "subtitle");
-            // The run comes first: it is what the game is played for. Somebody new learns the game before.
-            var runs = Box(card, "runs", "row");
-            run = Button(runs, "run", Texts.Run, app.StartRun, App.IsNew ? null : "main");
-            giveUp = Button(runs, "give-up", Texts.GiveUp, AskGiveUp, "quiet");
-            online = Button(runs, "online", Texts.PlayOnline, PressOnline);
-            runRecords = Text(card, "", "small");
-            runRecords.name = "run-records";
-            runGoal = Named(Text(card, "", "small"), "run-goal");
-            var who = Box(card, "who", "row");
+            // What most people come for, large: a run, or a game as it was set the last time. Somebody new learns the game before.
+            var go = Box(card, "go", "row");
+            if (App.IsNew) Button(go, "learn", Texts.Learn, Learn, "main");
+            run = Button(go, "run", Texts.Run, app.StartRun, App.IsNew ? null : "main");
+            Button(go, "play", Texts.Play, Play);
+            var ofRuns = Box(card, "of-runs", "row");
+            var words = Box(ofRuns, "of-runs-words", "column");
+            runRecords = Named(Text(words, "", "small"), "run-records");
+            runGoal = Named(Text(words, "", "small"), "run-goal");
+            giveUp = Button(ofRuns, "give-up", Texts.GiveUp, AskGiveUp, "quiet");
+
+            // What Play begins, in one line. The choices behind it are out of the way until somebody asks for them.
+            var now = Box(card, "now", "row");
+            summary = Named(Text(now, "", "summary"), "summary");
+            Button(now, "change", Texts.Change, () => Show(setup!, !IsShown(setup!)), "quiet");
+            levelTally = Named(Text(card, "", "small"), "level-tally");
+            setup = Box(card, "setup", "column");
+            Show(setup, false);
+            var who = Box(setup, "who", "row");
             Opponent("two-players", Texts.TwoPlayers, null);
             Opponent("play-X", Texts.AgainstComputer(Side.X), Side.O);
             Opponent("play-O", Texts.AgainstComputer(Side.O), Side.X);
@@ -231,27 +252,24 @@ namespace Caro5D.Game
 
             levels = Box(who, "levels", "row");
             foreach (Level level in Enum.GetValues(typeof(Level))) Button(levels, $"level-{level}", Texts.NameOf(level), () => ChooseLevel(level));
-            levelTally = Text(card, "", "small");
-            levelTally.name = "level-tally";
 
             // Somebody who opens the game is mostly alone.
             ChooseOpponent(Side.O);
             ChooseLevel(App.RememberedLevel());
-            var sets = Box(card, "sets", "row");
+            var sets = Box(setup, "sets", "row");
             firstGame = Button(sets, "first-game", Texts.FirstGame, () => Choose(With(GameSetup.First, Chosen.Timelines)));
             fullGame = Button(sets, "full-game", Texts.FullGame, () => Choose(With(GameSetup.Default, Chosen.Timelines)));
             twoTimelines = Button(sets, "two-timelines", Texts.TwoTimelines, () => Choose(With(Chosen, 3 - Chosen.Timelines)));
             static GameSetup With(GameSetup hands, int timelines) => new GameSetup(hands.X, hands.O, timelines);
-            var go = Box(card, "go", "row");
-            Button(go, "play", Texts.Play, Play);
-            Button(go, "learn", Texts.Learn, Learn, App.IsNew ? "main" : null);
-            Button(go, "start-rules", Texts.ShowRules, ShowRules);
-            Button(go, "puzzles", Texts.Puzzles, ShowPuzzles);
+            var more = Box(card, "more", "row");
+            online = Button(more, "online", Texts.PlayOnline, PressOnline);
+            Button(more, "puzzles", Texts.Puzzles, ShowPuzzles);
+            if (!App.IsNew) Button(more, "learn", Texts.Learn, Learn);
+            Button(more, "start-rules", Texts.ShowRules, ShowRules);
             Choose(App.IsNew ? GameSetup.First : GameSetup.Default);
-            var languages = Box(card, "languages", "row");
-            foreach (Language language in Enum.GetValues(typeof(Language)))
-                Button(languages, $"language-{language}", Texts.NameOf(language), () => app.Speak(language), "language")
-                    .EnableInClassList("on", language == Texts.Language);
+            // The page is in one language already, so only the other one is offered, by its own name.
+            var other = Texts.Language == Language.English ? Language.Vietnamese : Language.English;
+            Button(card, $"language-{other}", Texts.NameOf(other), () => app.Speak(other), "quiet").AddToClassList("language");
 
             leave = Overlay(root, "leave", true);
             Text(leave.Q("card"), Texts.LeaveGame, "big");
@@ -327,7 +345,13 @@ namespace Caro5D.Game
             Text(rules.Q("card"), Texts.RulesTitle, "big");
             var scroll = new ScrollView { focusable = false };
             rules.Q("card").Add(scroll);
-            Text(scroll, Texts.Rules, "rules-text");
+            foreach (var (title, lines) in Texts.RuleParts)
+            {
+                var part = Box(scroll.contentContainer, "part", "rule");
+                Text(part, title, "group-name");
+                var column = Box(part, "lines", "rule-lines");
+                foreach (var line in lines) Text(column, line, "rules-text");
+            }
             Key(Button(rules.Q("card"), "close-rules", Texts.Close, () => Show(rules!, false), "main"), "Esc");
 
             Show(rules, false);
@@ -340,7 +364,7 @@ namespace Caro5D.Game
                 [KeyCode.R] = () => TakeCard(Card.Rotate90),
                 [KeyCode.Z] = app.Undo,
                 [KeyCode.Space] = app.LookAtDueBoards,
-                [KeyCode.F] = app.LookAtEverything,
+                [KeyCode.F] = app.Overview,
                 [KeyCode.S] = app.NextLight,
                 [KeyCode.T] = app.NextLook,
                 [KeyCode.H] = app.ToggleNearWins,
@@ -560,12 +584,14 @@ namespace Caro5D.Game
             Show(runGoal, runGoal.text != "");
         }
 
-        /// <summary>Under the levels: what the player has won and lost against the chosen one, once there is something to say.</summary>
+        void Summarize() => summary.text = Texts.Summary(Chosen, Computer, Level);
+
+        /// <summary>Under what Play begins: what the player has won and lost against the chosen one, once there is something to say.</summary>
         void ShowLevelTally()
         {
             var counted = app.TallyOf(Level);
             levelTally.text = Computer != null && counted.Wins + counted.Losses > 0 ? Texts.Of(Level, counted) : "";
-            levelTally.style.visibility = levelTally.text != "" ? Visibility.Visible : Visibility.Hidden;
+            Show(levelTally, levelTally.text != "");
         }
 
         public void ShowRules() => Show(rules, true);
@@ -586,6 +612,7 @@ namespace Caro5D.Game
             firstGame.EnableInClassList("on", setup.X.ExpandCards == 0);
             fullGame.EnableInClassList("on", setup.X.ExpandCards > 0);
             twoTimelines.EnableInClassList("on", setup.Timelines == 2);
+            Summarize();
         }
 
         /// <summary>The side that the computer is going to play, or null for two people.</summary>
@@ -596,6 +623,7 @@ namespace Caro5D.Game
             Computer = computer;
             foreach (var opponent in opponents) opponent.Button.EnableInClassList("on", opponent.Computer == computer);
             levels.style.visibility = computer != null ? Visibility.Visible : Visibility.Hidden;
+            Summarize();
             ShowLevelTally();
         }
 
@@ -606,6 +634,7 @@ namespace Caro5D.Game
         {
             Level = level;
             foreach (Level other in Enum.GetValues(typeof(Level))) levels.Q($"level-{other}").EnableInClassList("on", other == level);
+            Summarize();
             ShowLevelTally();
         }
 
@@ -719,28 +748,51 @@ namespace Caro5D.Game
         }
 
         /// <summary>
-        /// What was just paid: a little note for each payment under the label of the player, one after the other. They go
-        /// again by themselves, and at once when there is nothing to show.
+        /// What was just paid: a little note for each payment, right where the stone was played, because the player looks there.
+        /// They come one after the other, the number on the label jumps with each, and they go again by themselves.
         /// </summary>
         /// <param name="delay">Seconds until the first one comes.</param>
-        public void Pop(IReadOnlyList<Payment> payments, float delay)
+        /// <param name="stone">The stone that it was paid for.</param>
+        public void Pop(IReadOnlyList<Payment> payments, float delay, Spot? stone)
         {
             pops.Clear();
+            paidFor = stone;
             var version = ++popped;
             for (var i = 0; i < payments.Count; i++)
             {
                 var note = Text(pops, Texts.Pop(payments[i]), "pop");
                 if (App.IsStill) continue;
+                var after = (long)(1000 * (delay + App.PopGap * i)) + 20;
                 note.AddToClassList("new");
-                note.schedule.Execute(() => note.RemoveFromClassList("new")).StartingIn((long)(1000 * (delay + App.PopGap * i)) + 20);
+                note.schedule.Execute(() => note.RemoveFromClassList("new")).StartingIn(after);
+                if (app.Session.Computer is Side machine) hands[(int)machine.Opponent()].Bump(after);
             }
+            PlacePops();
             if (App.IsStill || payments.Count == 0) return;
             pops.schedule.Execute(() =>
             {
                 if (version != popped) return;
                 foreach (var note in pops.Children()) note.AddToClassList("gone");
-            }).StartingIn((long)(1000 * (delay + App.PopGap * payments.Count + 2.4f)));
+            }).StartingIn((long)(1000 * (delay + App.PopGap * payments.Count + (app.Session.IsOver ? 3 : 1.6f))));
         }
+
+        /// <summary>The notes stay with their stone while the camera moves: over it, but never under the strip or outside the window.</summary>
+        public void PlacePops()
+        {
+            if (pops.childCount == 0 || !(paidFor is Spot stone)) return;
+            var (at, size, area) = (app.PlaceOf(stone), pops.layout.size, game.layout.size);
+            if (!(size.x > 0) || float.IsNaN(at.x)) return;
+            var top = new VisualElement[] { turn, message, legend }.Where(IsShown).Max(e => e.worldBound.yMax) + 6;
+            at.y = Mathf.Max(at.y - .75f * app.Rig.CellWidth, top + size.y);
+            at.x = Mathf.Clamp(at.x, size.x / 2 + 8, area.x - size.x / 2 - 8);
+            foreach (var hand in hands)
+                if (hand.Place.Overlaps(new Rect(at.x - size.x / 2, at.y - size.y, size.x, size.y))) at.y = hand.Place.yMax + 6 + size.y;
+            pops.style.translate = new Translate(at.x - size.x / 2, Mathf.Min(at.y, app.Rig.Bottom) - size.y);
+        }
+
+        /// <summary>True when something here lies over this part of the panel.</summary>
+        public bool Covers(Rect place) => IsShown(game)
+            && (hands.Any(h => h.Place.Overlaps(place)) || new[] { turn, message, note, legend, preview, ruler }.Any(e => IsShown(e) && e.worldBound.Overlaps(place)));
 
         /// <param name="notice">Something the player should know that is not about the last move, or nothing.</param>
         /// <param name="lesson">The lesson that is going on, or null. What it says is always there.</param>
@@ -750,12 +802,6 @@ namespace Caro5D.Game
             var session = app.Session;
             var state = session.State;
             foreach (var hand in hands) hand.Refresh(session);
-            if (session.Computer is Side machine)
-            {
-                pops.EnableInClassList("right", machine == Side.X);
-                pops.style.top = hands[(int)machine.Opponent()].Bottom + 10;
-            }
-
             // The row that won is drawn first. Until then the strip keeps what it said, without the hints for a turn.
             if (!app.IsResultShown)
             {
@@ -841,7 +887,8 @@ namespace Caro5D.Game
         void ShowPreview(GameState state, Pending pending)
         {
             Text(preview, Texts.PreviewTitle, "big");
-            foreach (var line in Texts.Preview(state, pending)) Text(preview, line, "line");
+            var goes = app.View.Leaving is int leaving ? Texts.DriftsAway(leaving) : "";
+            foreach (var line in Texts.Preview(state, pending)) Text(preview, line, "line").EnableInClassList("cost", line == goes);
 
             var plain = Box(preview, "plain", "row");
             var turns = Box(preview, "turns", "row");

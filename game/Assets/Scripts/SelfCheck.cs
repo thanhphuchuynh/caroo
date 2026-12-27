@@ -118,7 +118,7 @@ namespace Caro5D.Game
             if (Has("-lesson")) yield return Learn(app);
             if (Has("-undo")) yield return Undo(app);
             if (Argument("-computer") is string player) yield return AgainstComputer(app, Enum.Parse<Side>(player));
-            if (Argument("-follow") is string followed) Follow(app, GameRecord.Read(File.ReadAllText(followed)));
+            if (Argument("-follow") is string followed) yield return Follow(app, GameRecord.Read(File.ReadAllText(followed)));
             if (Has("-orbit")) yield return Orbit(app);
             if (Has("-double")) yield return DoubleClick(app);
             if (Has("-hits")) Hits(app);
@@ -138,6 +138,7 @@ namespace Caro5D.Game
             if (Has("-full")) yield return FullOfThings(app);
             if (Has("-rule-items")) yield return RuleItems(app);
             if (Has("-time-machine")) yield return TimeMachine(app);
+            if (Has("-overview")) yield return LookOver(app);
             if (Has("-online")) yield return WithAFriend(app);
             if (Has("-strangers")) yield return WithStrangers(app);
             if (Has("-no-server")) yield return WithoutAServer(app);
@@ -161,7 +162,13 @@ namespace Caro5D.Game
             }
             if (Has("-puzzle-list")) app.Hud.ShowPuzzles();
             if (Has("-plain")) app.ToggleNearWins();
-            if (Has("-rules")) app.Hud.ShowRules();
+            if (Has("-rules"))
+            {
+                app.Hud.ShowRules();
+                for (var i = 0; i < 4; i++) yield return null;
+                var page = app.Rig.Surface.panel.visualTree.Q("rules").Q("card").worldBound;
+                if (page.width < 640) Debug.LogError($"the page with the rules is only {page.width} wide");
+            }
             var preview = Argument("-preview");
             if (preview != null)
             {
@@ -171,7 +178,7 @@ namespace Caro5D.Game
                 app.Session.ChooseCard(move.Card);
                 if (app.Session.Pending == null || app.Session.Message != "") Debug.LogError($"cannot preview {preview}: {app.Session.Message}");
             }
-            if (Argument("-puzzle") != null || Has("-puzzle-list") || Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds") || Has("-win-drawn") || Has("-puzzles") || Has("-points") || Has("-run") || Has("-help") || Has("-boss") || Has("-full") || Has("-rule-items") || Has("-time-machine") || Has("-online") || Has("-strangers") || Has("-no-server") || Has("-fingers") || Argument("-against") != null)
+            if (Argument("-puzzle") != null || Has("-puzzle-list") || Argument("-follow") != null || Has("-lesson") || Has("-near-wins") || Argument("-computer") != null || Has("-tally") || Has("-review") || Has("-sounds") || Has("-win-drawn") || Has("-puzzles") || Has("-points") || Has("-run") || Has("-help") || Has("-boss") || Has("-full") || Has("-rule-items") || Has("-time-machine") || Has("-overview") || Has("-online") || Has("-strangers") || Has("-no-server") || Has("-fingers") || Argument("-against") != null)
             {
                 app.View.Finish();
                 if (Argument("-shot") is string picture) yield return Shoot(picture);
@@ -195,7 +202,7 @@ namespace Caro5D.Game
 
             if (Argument("-freeze") is string seconds)
             {
-                app.View.Show(app.Session.Shown, app.Session.State, app.ShowNearWins, MotionStart.Move);
+                app.Refresh(MotionStart.Move);
                 app.View.Freeze(float.Parse(seconds, CultureInfo.InvariantCulture));
             }
             if (Has("-time")) Measure(app);
@@ -400,6 +407,13 @@ namespace Caro5D.Game
             yield return null;
             var root = app.Rig.Surface.panel.visualTree;
             var target = root.Q(button);
+            // What kind of game Play begins is behind one more button.
+            if (target != null && !IsShown(target) && root.Q("setup").Q(button) != null)
+            {
+                yield return Click(app, "change");
+                yield return null;
+                yield return null;
+            }
             if (target == null) Debug.LogError($"there is no {button}");
             else if (root.panel.Pick(target.worldBound.center) != target) Debug.LogError($"{button} is covered or outside the window");
             else yield return Click(app, target.worldBound.center);
@@ -440,6 +454,12 @@ namespace Caro5D.Game
         /// <summary>The game gets what was chosen on the start screen, also when the language changes in between.</summary>
         IEnumerator StartScreen(App app)
         {
+            // Few things to choose from at first. What Play begins is said in one line, and the choices behind it are one click away.
+            var root = app.Rig.Surface.panel.visualTree;
+            var buttons = root.Q("start").Query<Button>().ToList().Where(IsShown).Select(b => b.name).ToList();
+            if (buttons.Count > 8 || !buttons.Contains("play") || !buttons.Contains("learn") || !buttons.Contains("run")) Debug.LogError($"the start screen shows {string.Join(", ", buttons)}");
+            string Summary() => root.Q<Label>("summary").text;
+            if (Summary() != Texts.Summary(GameSetup.First, Side.O, Level.Easy)) Debug.LogError($"Play begins \"{Summary()}\"");
             // Every game begins with one board, unless the player asks for two.
             if ((app.Hud.Chosen.Timelines, app.Hud.Chosen.X.ExpandCards) != (1, 0)) Debug.LogError($"somebody new starts with {app.Hud.Chosen.Timelines} timelines and {app.Hud.Chosen.X.ExpandCards} cards");
             foreach (var (button, timelines, cards) in new[] { ("full-game", 1, 1), ("first-game", 1, 0) })
@@ -449,7 +469,12 @@ namespace Caro5D.Game
                 if ((chosen.Timelines, chosen.X.ExpandCards, chosen.O.RotateCards) != (timelines, cards, cards) || !app.Rig.Surface.panel.visualTree.Q(button).ClassListContains("on"))
                     Debug.LogError($"{button} has {chosen.Timelines} timelines and {chosen.X.ExpandCards} cards");
             }
-            foreach (var button in new[] { "full-game", "play-O", "two-timelines", "level-Normal", "language-Vietnamese", "play" }) yield return Click(app, button);
+            foreach (var button in new[] { "full-game", "play-O", "two-timelines", "level-Normal" }) yield return Click(app, button);
+            // For a picture of the page with all its choices.
+            if (Argument("-stop") == "choices") yield break;
+            var chosenNow = Texts.Summary(app.Hud.Chosen, Side.X, Level.Normal);
+            if (Summary() != chosenNow || app.Hud.Chosen.Timelines != 2) Debug.LogError($"Play begins \"{Summary()}\" and not \"{chosenNow}\"");
+            foreach (var button in new[] { "language-Vietnamese", "play" }) yield return Click(app, button);
             var setup = app.Session.State.Setup;
             var got = string.Join(" ", new[] { setup.X, setup.O }.Select(p => $"{p.Jumps},{p.ExpandCards},{p.RotateCards},{p.Stones.Count}"));
             if (app.Level != Level.Normal) Debug.LogError($"the computer plays {app.Level}");
@@ -797,6 +822,16 @@ namespace Caro5D.Game
             yield return Click(app, "play");
             if (Label() != Texts.ScoreOf(0) || Pops().Count != 0) Debug.LogError($"a game begins with \"{Label()}\" and {Pops().Count} pops");
 
+            // The points come where the stone was played, and stay in the window.
+            void NearTheStone(string when)
+            {
+                var stone = app.View.Table.Arrows.Last(a => GameState.MoverOf(a.FromBoard) == Side.X).Stone;
+                var (pops, at) = (root.Q("pops").worldBound, app.PlaceOf(stone));
+                var gap = new Vector2(Mathf.Max(pops.xMin - at.x, at.x - pops.xMax, 0), Mathf.Max(pops.yMin - at.y, at.y - pops.yMax, 0));
+                if (gap.magnitude > 1.5f * app.Rig.CellWidth) Debug.LogError($"{when}: the points are at {pops}, and the stone is at {at}");
+                if (pops.xMin < 0 || pops.xMax > app.Rig.PanelSize.x || pops.Overlaps(root.Q("turn").worldBound)) Debug.LogError($"{when}: the points at {pops} are outside or under the strip");
+            }
+
             // Three stones on one timeline and two on the other make a row over both. Every turn is one stone on each.
             var paidInAll = 0;
             foreach (var (first, second) in new[] { ((-1, 0), (2, 0)), ((0, 0), (3, 0)) })
@@ -811,6 +846,7 @@ namespace Caro5D.Game
                 var fresh = Fresh(before);
                 paidInAll += fresh.Count;
                 Compare($"after the turn that ends with {second}", fresh, count);
+                if (fresh.Count > 0) NearTheStone($"after the turn that ends with {second}");
             }
             if (paidInAll == 0) Debug.LogError("two turns that make a row over two timelines paid nothing");
             // For a picture: -stop turn ends here, -stop win after the game.
@@ -1229,7 +1265,6 @@ namespace Caro5D.Game
                 Debug.LogError($"the label of O says \"{Caption("score-O")}\"");
             if (!Caption("opponent-X").Contains(Texts.OpponentOf(run)) || !Caption("opponent-X").Contains(Texts.About(run.Opponent!)) || IsShown(root.Q("opponent-O")))
                 Debug.LogError($"the label of the computer says \"{Caption("opponent-X")}\"");
-            if (!root.Q("pops").ClassListContains("right")) Debug.LogError("the pops are not on the side of O");
 
             // Two Expand cards: the label counts them down.
             if (CardOf("expand-O") != $"{Texts.Expand} ×2" || CardOf("expand-X") != Texts.Expand || CardOf("rotate-O") != Texts.Rotate)
@@ -1378,8 +1413,8 @@ namespace Caro5D.Game
         }
 
         /// <summary>
-        /// Going back in time in the app: the label says how far, an older board says why not, its edge loses its colour, and with
-        /// the second jump the timeline of the first one is gone from the table.
+        /// Going back in time in the app: the label says how far, an older board says why not and is dark, and with the second jump the
+        /// timeline of the first one goes: the preview says so and still shows it, and then it drifts out of sight.
         /// </summary>
         IEnumerator TimeMachine(App app)
         {
@@ -1395,6 +1430,7 @@ namespace Caro5D.Game
                 yield return Play(app, choose(app.Session.State));
                 yield return WaitUntil(() => !app.IsBusy && !app.Session.IsComputersTurn, "the computer");
             }
+            IEnumerator BrightWhereItCanGo(string when) => BrightWhereItCanGoIn(app, when);
             app.Think = (seed, level, state) => FarAway(state);
             app.WithoutStones = true;
             yield return Click(app, "full-game");
@@ -1404,6 +1440,7 @@ namespace Caro5D.Game
             var any = Says(Side.X);
             yield return Turn(_ => new Move(0, 4, new Cell(0, 1)));
             Labels("after the jump");
+            yield return BrightWhereItCanGo("after the jump");
             if (app.Session.State.Timelines.Count != 2 || Says(Side.X) == any || Says(Side.O) != any)
                 Debug.LogError($"after X went back there are {app.Session.State.Timelines.Count} timelines, and the labels say \"{Says(Side.X)}\" and \"{Says(Side.O)}\"");
 
@@ -1424,9 +1461,40 @@ namespace Caro5D.Game
                 next = app.Session.State.LegalMoves().FirstOrDefault(m => m.Card == Card.None && m.Timeline == 1 && app.Session.State.IsOld(m.Timeline, m.Board));
             }
             if (next == null) Debug.LogError("there is no board to go back to");
-            else yield return Turn(_ => next);
+            else
+            {
+                yield return BrightWhereItCanGo("before the second jump");
+                var spot = new Spot(next.Timeline, next.Board, next.Cell);
+                app.Rig.Glide(() => app.Rig.Frame(app.View.CornersOf(spot.Timeline, spot.Board).ToList(), App.PreviewInset, app.Rig.WideCell));
+                while (app.Rig.IsGliding) yield return null;
+                yield return Click(app, app.Rig.ToPanel(app.View.InSpace(spot)));
+                yield return WaitUntil(() => !app.IsBusy, "the preview");
+                yield return null;
+                yield return null;
+                var says = root.Q("names").Query<Label>(className: "leaving").ToList().Where(IsShown).Select(l => l.text).ToList();
+                var cost = root.Q("preview").Query<Label>(className: "cost").ToList().Select(l => l.text).ToList();
+                if (app.View.Leaving != 1 || says.Count != 1 || says[0] != Texts.DriftsAway(1) || cost.Count != 1 || cost[0] != Texts.DriftsAway(1))
+                    Debug.LogError($"the preview shows {app.View.Leaving} leaving, says \"{string.Join(", ", says)}\" there and \"{string.Join(", ", cost)}\" on its page");
+                yield return Picture("goes");
+                yield return Click(app, "confirm");
+                if (Moves && app.View.Leaving != 1) Debug.LogError("the timeline is gone at once, and nobody saw it go");
+                if (Moves && Argument("-pictures") is string folder) yield return Shoot(Path.Combine(folder, "drifting.png"));
+                yield return WaitUntil(() => app.View.Leaving == null, "the old timeline to drift out of sight");
+                yield return WaitUntil(() => !app.IsBusy && !app.Session.IsComputersTurn, "the computer");
+            }
             var ids = string.Join(" ", app.Session.State.Timelines.Select(t => t.Id));
             if (ids != "0 2" || app.Session.State.DriftedAway != 1) Debug.LogError($"after the second jump there are the timelines {ids}, and {app.Session.State.DriftedAway} drifted away");
+            // Every timeline has its name where it is played on, in the window.
+            yield return null;
+            yield return null;
+            foreach (var timeline in app.Session.State.Timelines)
+            {
+                var name = root.Q("names").Query<Label>(className: "timeline").ToList().Single(l => l.text == Texts.Timeline(timeline.Id)).worldBound;
+                var board = app.Rig.ToPanel(app.View.InSpace(new Spot(timeline.Id, timeline.Latest.Number, new Cell(3, 0))));
+                if (name.xMin < board.x || name.xMin > board.x + 8 * app.Rig.CellWidth || Mathf.Abs(name.center.y - board.y) > 2 * app.Rig.CellWidth)
+                    Debug.LogError($"the name of timeline {timeline.Id} is at {name}, and its latest board ends at {board}");
+                if (name.xMax > app.Rig.PanelSize.x) Debug.LogError($"the name of timeline {timeline.Id} is outside the window");
+            }
             yield return Picture("two-jumps");
             for (var turn = 0; turn < 3; turn++) yield return Turn(state => Ordinary(state).First());
             app.LookAtEverything();
@@ -1438,6 +1506,61 @@ namespace Caro5D.Game
             app.LightOff();
             yield return Click(app, "undo");
             Labels("after taking a stone back");
+        }
+
+        /// <summary>In the picture itself: the old boards that X can go back to are much brighter than all the others.</summary>
+        IEnumerator BrightWhereItCanGoIn(App app, string when)
+        {
+            // In a check the newest board stops at the beginning of its way, over the one before it.
+            app.View.Finish();
+            app.LookAtEverything();
+            while (app.Rig.IsGliding) yield return null;
+            for (var i = 0; i < 4; i++) yield return null;
+            lens.Render();
+            for (var i = 0; i < 3; i++) yield return null;
+            RenderTexture.active = panel;
+            var image = new Texture2D(panel.width, panel.height, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, panel.width, panel.height), 0, 0);
+            RenderTexture.active = null;
+
+            var state = app.Session.State;
+            var (open, shut) = (new List<float>(), new List<float>());
+            foreach (var timeline in state.Timelines)
+                foreach (var board in timeline.Boards.Where(b => b != timeline.Latest))
+                {
+                    // The brightest point of a free cell is the paper.
+                    var free = Enumerable.Range(-3, 7).Select(x => new Cell(x, 2)).First(c => board.Stones.All(s => !s.Key.Equals(c)));
+                    var at = app.Rig.ToPanel(app.View.InSpace(new Spot(timeline.Id, board.Number, free))) * Scale;
+                    if (at.x < 0 || at.y < 0 || at.x >= image.width || at.y >= image.height) continue;
+                    (state.IsOpen(Side.X, timeline.Id, board.Number) ? open : shut).Add(image.GetPixel((int)at.x, image.height - 1 - (int)at.y).grayscale);
+                }
+            Destroy(image);
+            yield return Picture("bright");
+            if (open.Count > 0 && shut.Count > 0 && open.Min() < shut.Max() * 1.4f) Debug.LogError(FormattableString.Invariant($"{when}: an open board is {open.Min():F2} bright, and a shut one {shut.Max():F2}"));
+            if (shut.Count == 0) Debug.LogError($"{when} no board is shut");
+        }
+
+        /// <summary>
+        /// The overview shows boards that can be read: of a long game only the latest ones, and the whole game when asked again.
+        /// </summary>
+        IEnumerator LookOver(App app)
+        {
+            var root = app.Rig.Surface.panel.visualTree;
+            app.Refresh();
+            yield return Click(app, "everything");
+            var (some, says) = (app.Rig.CellWidth, app.Hud.Message);
+            yield return Picture("latest");
+            yield return Click(app, "everything");
+            var all = app.Rig.CellWidth;
+            if (some < 1.5f * all || some < 8 || says != Texts.AgainForAll || app.Hud.Message != "" || root.Q("names").Query<Label>(className: "timeline").ToList().Any(l => l.worldBound.xMax > app.Rig.PanelSize.x)) Debug.LogError($"the overview has cells of {some}, then of {all}, and says \"{says}\", then \"{app.Hud.Message}\"");
+            yield return Click(app, "everything");
+            if (Mathf.Abs(app.Rig.CellWidth - some) > .1f) Debug.LogError($"a third time the overview has cells of {app.Rig.CellWidth}, and not of {some} again");
+            // A short game is there as a whole, and nothing is said.
+            yield return Click(app, "new-game");
+            app.Hud.ShowStart(false);
+            app.StartGame(GameSetup.First);
+            yield return Click(app, "everything");
+            if (app.Hud.Message != "") Debug.LogError($"the overview of a new game says \"{app.Hud.Message}\"");
         }
 
         /// <summary>Five things is the most. The shop says so, sells nothing more, and sells again when one is dropped.</summary>
@@ -1644,7 +1767,7 @@ namespace Caro5D.Game
         /// Plays a game without touching the camera. After every move there must be a board to play that can be seen as a whole, with
         /// cells that are large enough.
         /// </summary>
-        void Follow(App app, GameState game)
+        IEnumerator Follow(App app, GameState game)
         {
             app.StartGame(game.Setup);
             app.Hud.ShowStart(false);
@@ -1662,6 +1785,11 @@ namespace Caro5D.Game
                 var seen = state.PlayableTimelines.Count(id => app.Rig.Shows(app.View.CornersOf(id, state.PresentNumber!.Value), 0));
                 app.ShowHiddenBoards();
                 var root = app.Rig.Surface.panel.visualTree;
+                yield return null;
+                yield return null;
+                var now = root.Q("names").Query<Label>(className: "present").First();
+                if (IsShown(now) && new[] { "turn", "hand-X", "hand-O", "ruler" }.FirstOrDefault(n => root.Q(n).worldBound.Overlaps(Rect.MinMaxRect(now.worldBound.xMin + 2, now.worldBound.yMin + 3, now.worldBound.xMax - 2, now.worldBound.yMax - 3))) is string over)
+                    Debug.LogError($"after move {state.History.Count} the word NOW at {now.worldBound} is behind {over}");
                 foreach (var id in state.PlayableTimelines)
                     if (!app.Rig.Shows(new[] { app.View.InSpace(new Spot(id, state.PresentNumber!.Value, new Cell(0, 0))) }, 0) && root.Q($"hidden-{id}") == null)
                         Debug.LogError($"nothing leads to the board to play on timeline {id}");

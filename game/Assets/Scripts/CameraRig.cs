@@ -26,7 +26,10 @@ namespace Caro5D.Game
         const float Margin = 28;
 
         /// <summary>The boxes of the players and the buttons cover this much of the top and the bottom.</summary>
-        const float TopInset = 150, BottomInset = 76;
+        const float TopInset = 150;
+
+        /// <summary>The buttons on a phone are higher.</summary>
+        static float BottomInset => App.IsTouch ? 90 : 76;
 
         /// <summary>The same between the two boxes, and how wide these are.</summary>
         const float TurnInset = 104, PlayerInset = 312;

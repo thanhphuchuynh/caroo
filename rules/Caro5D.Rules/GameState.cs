@@ -126,6 +126,14 @@ namespace Caro5D.Rules
         /// </summary>
         public bool Reaches(Side side, Board board) => (side == Side.X ? Setup.X : Setup.O).GoesAnywhere || board.Born > (side == Side.X ? xJumped : oJumped);
 
+        /// <summary>
+        /// Whether this side can go back to that board, now or when its turn comes: an old board of its own turn that its time
+        /// machine still reaches.
+        /// </summary>
+        public bool IsOpen(Side side, int timeline, int board) =>
+            Result == GameResult.InProgress && JumpsLeft(side) > 0 && MoverOf(board) == side && IsOld(timeline, board)
+            && Timelines.First(t => t.Id == timeline).BoardAt(board) is Board old && Reaches(side, old);
+
         /// <summary>True once this side has gone back in time.</summary>
         public bool HasJumped(Side side) => (side == Side.X ? xJumped : oJumped) >= 0;
 

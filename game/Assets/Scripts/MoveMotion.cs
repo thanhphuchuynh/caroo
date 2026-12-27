@@ -6,8 +6,11 @@ using UnityEngine;
 
 namespace Caro5D.Game
 {
-    /// <summary>Which part of a move is shown as a movement: all of it, only what the card does, or nothing.</summary>
-    public enum MotionStart { Move, Card, Skip }
+    /// <summary>
+    /// Which part of a move is shown as a movement: all of it, only what the card does, only what its confirmation does after a
+    /// preview, namely to let a timeline go, or nothing.
+    /// </summary>
+    public enum MotionStart { Move, Card, Confirm, Skip }
 
     /// <summary>
     /// How the last move looks while it happens: the pen draws the stone, a copy of the board slides out to its place, and then

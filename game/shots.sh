@@ -28,24 +28,28 @@ shot timelines trick -look timelines &
 shot history cards -moves 36 -look history &
 shot cross-win-in-depth cross -look timelines &
 wait
-shot jump-with-rotation before-jump -preview "0 4 0 2 rot90" &
-shot flipped-axes before-jump -look timelines -preview "0 4 0 2 fliph" &
+shot jump-with-rotation before-jump -moves 4 -preview "0 2 -1 0 rot90" &
+shot flipped-axes before-jump -moves 4 -look timelines -preview "0 2 -1 0 fliph" &
 shot two-sizes cross -moves 20 -frame "0 9 1 14" &
 shot not-a-line not-a-line -hover "0 5 2 0" &
 wait
 shot start - &
 shot start-small - -vietnamese -size 900x640 &
+shot start-choices - -start -stop choices &
+shot start-choices-small - -start -stop choices -vietnamese -size 900x640 &
 shot rules - -rules &
-shot vietnamese before-jump -vietnamese -preview "0 4 0 2 rot90" &
+shot vietnamese before-jump -moves 4 -vietnamese -preview "0 2 -1 0 rot90" &
 shot price before-jump -hover "0 2 1 -2" &
 wait
 shot rotation-locked before-jump -moves 8 -preview "0 5 2 2 expand" &
 shot no-near-wins trick -plain &
-shot small-window before-jump -size 900x640 -preview "0 4 0 2 expand" &
+shot small-window before-jump -moves 4 -size 900x640 -preview "0 2 -1 0 expand" &
 wait
 shot lesson-back - -lesson -steps 2 &
 shot lesson-end - -lesson &
-shot waiting-threats before-jump -preview "0 0 1 1" &
+shot lesson-again - -lesson -steps 6 &
+shot lesson-drifts - -lesson -steps 7 -vietnamese &
+shot waiting-threats before-jump -moves 4 -preview "0 0 1 1" &
 shot computer-jumped - -computer O -level Normal -steps 7 &
 shot two-places two-places -near-wins &
 shot two-places-small two-places -near-wins -size 900x640 &
@@ -57,8 +61,8 @@ shot light-table-in-depth cross -moves 25 -look timelines -light 1 &
 shot light-table-win cross -light 1 &
 wait
 # A jump and a flip, stopped on the way.
-shot moving-1 before-jump -look timelines -preview "0 4 0 2 flipv" -freeze .3 &
-shot moving-2 before-jump -look timelines -preview "0 4 0 2 flipv" -freeze .75 &
+shot moving-1 before-jump -moves 4 -look timelines -preview "0 2 -1 0 flipv" -freeze .3 &
+shot moving-2 before-jump -moves 4 -look timelines -preview "0 2 -1 0 flipv" -freeze .75 &
 shot long long -moves 202 -time &
 wait
 # The puzzles: the list, and each one as it begins.
@@ -87,6 +91,9 @@ shot last-boss - -against 8 -vietnamese -size 900x640 &
 shot advice - -help -stop advice &
 shot items cards -items &
 shot rules-small - -rules -vietnamese -size 900x640 &
+mkdir -p "$out/time-machine" "$out/overview"
+shot drifting - -time-machine -animate -pictures "$out/time-machine" &
+shot overview cards -overview -pictures "$out/overview" &
 wait
 grep -h "boards:" "$out/long.out" "$out/long.log" | sort -u
 

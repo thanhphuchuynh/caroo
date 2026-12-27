@@ -12,7 +12,7 @@ namespace Caro5D.Rules.Tests
     public class TimeMachineTests
     {
         /// <summary>X went back to board 4 and both played on there, until both timelines are due again.</summary>
-        static readonly string[] Once = TestGame.Ten.Concat(new[] { "0 4 3 0", "1 5 3 1", "1 6 3 -1", "1 7 3 2", "1 8 -2 3", "1 9 -2 -3" }).ToArray();
+        internal static readonly string[] Once = TestGame.Ten.Concat(new[] { "0 4 3 0", "1 5 3 1", "1 6 3 -1", "1 7 3 2", "1 8 -2 3", "1 9 -2 -3" }).ToArray();
 
         static MoveError Try(GameState state, string move) => state.TryApply(Move.Parse(move)).Error;
 
@@ -100,9 +100,42 @@ namespace Caro5D.Rules.Tests
             var state = TestGame.Play(GameState.Start(GameSetup.Default), Once);
             Assert.That(Texts.Of(MoveError.BeforeLastJump, state, Move.Parse("0 4 2 1")), Is.EqualTo("Too old. You can only go back to boards that came after your last jump."));
             Assert.That((Texts.Tip(state, 0, 4), Texts.Tip(state, 1, 6), Texts.Tip(state, 0, 5)),
-                Is.EqualTo(("older than your last jump", "go back in time to here", "only O can go back here")));
+                Is.EqualTo(("older than your last jump", "go back in time to here, and timeline +1 drifts away", "only O can go back here")));
             Assert.That((Texts.BackInTime(state, Side.X), Texts.BackInTime(state, Side.O)), Is.EqualTo(("Back in time: newer boards", "Back in time: any board")));
             Assert.That(Texts.Rules, Does.Contain("only to boards that came after your last jump").And.Contain("drifts away"));
+        }
+
+        /// <summary>The table lights these boards up, so they have to be the ones where a click does something.</summary>
+        [Test, Parallelizable(ParallelScope.All)]
+        public void ABoardIsOpen_WhenThereIsAMoveOnIt([Range(0, 5)] int seed)
+        {
+            var random = new System.Random(seed);
+            var (open, shut) = (0, 0);
+            for (var state = GameState.Start(seed % 2 == 0 ? GameSetup.Default : TestGame.TwoTimelines); state.Result == GameResult.InProgress; state = state.TryApply(RandomPlayTests.Pick(state, random)).State)
+            {
+                var side = state.ToMove!.Value;
+                var played = state.LegalMoves().Where(m => state.IsOld(m.Timeline, m.Board)).Select(m => (m.Timeline, m.Board)).ToHashSet();
+                foreach (var timeline in state.Timelines)
+                    foreach (var board in timeline.Boards)
+                    {
+                        var isOpen = state.IsOpen(side, timeline.Id, board.Number);
+                        Assert.That(isOpen, Is.EqualTo(played.Contains((timeline.Id, board.Number))), $"timeline {timeline.Id}, board {board.Number} after {state.History.Count} moves");
+                        if (isOpen) open++;
+                        else shut++;
+                    }
+            }
+            Assert.That((open > 20, shut > 20), Is.EqualTo((true, true)), $"{open} open, {shut} shut");
+        }
+
+        [Test]
+        public void ABoardIsOpen_AlsoWhileTheOtherSideMoves_AndNeverAfterTheGame()
+        {
+            var state = TestGame.Play(GameState.Start(GameSetup.Default), Once);
+            Assert.That(state.ToMove, Is.EqualTo((Side?)Side.X));
+            Assert.That((state.IsOpen(Side.X, 1, 6), state.IsOpen(Side.X, 0, 4), state.IsOpen(Side.O, 0, 5)), Is.EqualTo((true, false, true)));
+            Assert.That((state.IsOpen(Side.X, 0, 99), state.IsOpen(Side.X, 7, 0)), Is.EqualTo((false, false)), "there is no such board");
+            var won = TestGame.Play("0 0 -2 0", "0 1 -3 3", "0 2 -1 0", "0 3 -1 3", "0 4 0 0", "0 5 1 3", "0 6 1 0", "0 7 3 3", "0 8 2 0");
+            Assert.That((won.Result, won.IsOpen(Side.X, 0, 0)), Is.EqualTo((GameResult.XWins, false)));
         }
 
         [Test]

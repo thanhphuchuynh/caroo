@@ -69,6 +69,10 @@ namespace Caro5D.Play
         public float BoardSize { get; }
 
         public IReadOnlyList<Arrow> Arrows { get; }
+
+        /// <summary>The timeline that drifted away with the very last move, or null. It is out of the game, but can still be seen going.</summary>
+        public Timeline? Leaving { get; }
+
         public (Vector2 Min, Vector2 Max) Bounds { get; }
 
         public Table(GameState state)
@@ -97,6 +101,7 @@ namespace Caro5D.Play
             {
                 var next = replay.TryApply(move).State;
                 steps.Add(new Step(replay, next));
+                Leaving = steps[steps.Count - 1].IsJump ? replay.LeavesWithJump(steps[steps.Count - 1].Side) : null;
                 var from = replay.Timelines.Single(t => t.Id == move.Timeline);
                 latest.Add(from.Latest.Number);
                 halves.Add(HalfOf(from.BoardAt(move.Board)!));

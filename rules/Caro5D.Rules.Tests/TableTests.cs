@@ -40,6 +40,21 @@ namespace Caro5D.Rules.Tests
         /// <summary>Half the side of a board.</summary>
         static float Half(Board board) => board.Radius + .5f;
 
+        /// <summary>The timeline that has just drifted away can still be drawn while it goes: beyond the one that took its place.</summary>
+        [Test]
+        public void WhatHasJustDriftedAway_IsStillKnown()
+        {
+            var before = TestGame.Play(GameState.Start(GameSetup.Default), TimeMachineTests.Once);
+            Assert.That(new Table(before).Leaving, Is.Null, "the first jump sends nothing away");
+            var after = before.TryApply(Move.Parse("1 6 2 1")).State;
+            var table = new Table(after);
+            Assert.That(table.Leaving!.Boards.Select(b => b.Number), Is.EqualTo(before.Timelines.Last().Boards.Select(b => b.Number)));
+            Assert.That((table.Leaving.Id, after.Timelines.Last().Id), Is.EqualTo((1, 2)));
+            Assert.That(table.Centre(1, 6).Y - table.Centre(2, 6).Y, Is.EqualTo(table.Centre(2, 6).Y - table.Centre(0, 6).Y).And.GreaterThan(0));
+            foreach (var board in table.Leaving.Boards) Assert.That(() => table.AxesOf(1, board.Number), Throws.Nothing);
+            Assert.That(new Table(after.TryApply(after.LegalMoves().First()).State).Leaving, Is.Null, "one move later it is gone");
+        }
+
         [Test]
         public void Boards_DoNotOverlap()
         {

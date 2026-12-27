@@ -339,7 +339,7 @@ Phần này là chuẩn để viết code. Nếu câu chữ ở trên gây hiể
   - Mặt bàn gỗ thay cho nền ô vuông. Cột "Hiện tại" là hai đường gạch đứt và một tờ giấy nhớ.
 - **Ngôn ngữ** **[Bạn chọn]**: tiếng Anh là mặc định. Màn bắt đầu có nút chọn tiếng Việt, và app nhớ lựa chọn cho lần sau. Mọi câu chữ có hai thứ tiếng đặt cạnh nhau trong `rules/Caro5D.Play/Texts.cs`.
 - **Phần xung quanh bàn cờ** **[Bạn yêu cầu]** cùng một bộ với vở ô ly:
-  - Hai người chơi là hai nhãn vở, khung màu của mỗi bên. Tới lượt ai thì nhãn đó sáng và thẳng lại, nhãn kia mờ và nằm nghiêng. Nhãn ghi còn được về quá khứ mấy lần.
+  - Hai người chơi là hai nhãn vở, khung màu của mỗi bên. Tới lượt ai thì nhãn đó sáng và thẳng lại, nhãn kia hơi nhạt và nằm nghiêng, nhưng vẫn đọc được. Nhãn ghi về quá khứ được tới đâu.
   - Thanh công cụ là cây thước kẻ. Mỗi nút có hình vẽ tay và phím tắt. Cửa sổ hẹp thì bỏ phím tắt để thước luôn nằm một hàng.
   - Xem trước, luật và màn bắt đầu là trang vở. Mỗi lá xoay có hình lá cờ đã xoay đúng kiểu đó, nên nhìn hình là biết kết quả.
   - Chữ viết tay: font Mali, giấy phép SIL Open Font License 1.1, giấy phép đi kèm trong `game/Assets/Resources/Mali-OFL.txt`.
@@ -349,7 +349,7 @@ Phần này là chuẩn để viết code. Nếu câu chữ ở trên gây hiể
   - **Mọi trợ giúp nói cùng một điều.** Tờ giấy báo lượt nói cả "thắng được ngay" lẫn "đối thủ có thể thắng", kể cả khi cần mỗi bàn một quân. Có kiểm thử so tờ giấy này với các dấu trên bàn ở mọi vị trí của 60 ván.
   - **Tờ giấy nói rõ chỗ** **[Bạn duyệt]**, ví dụ "X can win next turn on timeline +4 (2/2)". Bấm vào dòng đó thì camera tới đúng bàn, bấm nữa thì tới chỗ tiếp theo. Trước đó với nhiều timeline, bàn nguy hiểm có thể nằm ngoài màn hình mà không ai chỉ.
   - Ô còn thiếu quân được đánh dấu bằng bốn góc vuông, vì vòng tròn trông như quân O.
-  - **Bài học 1 phút** (`Caro5D.Play/Lesson.cs`): bấm theo ô được đánh dấu, 5 quân là thắng xuyên hai timeline. Người chưa chơi lần nào thấy nút này nổi nhất, và ván mặc định là ván không thẻ.
+  - **Bài học 2 phút** (`Caro5D.Play/Lesson.cs`): bấm theo ô được đánh dấu, về quá khứ hai lần, thắng xuyên hai timeline. Lần nhảy thứ hai dạy luật cỗ máy thời gian. Người chưa chơi lần nào thấy nút này nổi nhất, và ván mặc định là ván không thẻ.
   - Trục x, y, z chỉ vẽ ở bàn đã xoay. Phím tắt của hai thẻ là E và R, vì số 1 và 2 trông như số thẻ còn lại.
 - **Đấu với máy, ngày 2026-12-24** **[Bạn yêu cầu]**: màn bắt đầu chọn hai người, hoặc đấu máy và cầm X hay O. Mặc định là đấu máy và cầm X, vì người mở game thường ngồi một mình.
   - Máy là `Caro5D.Play/Bot.cs`, chính là máy đã dùng để dò lỗ hổng luật ở bước 1b. Mức **Normal** biết thắng, chặn và ép thắng trong 2 lượt. Lúc đó nó còn nhảy về quá khứ ngẫu nhiên, đã sửa ngày 2026-12-25.

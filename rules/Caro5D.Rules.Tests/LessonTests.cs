@@ -4,6 +4,7 @@ using NUnit.Framework;
 
 namespace Caro5D.Rules.Tests
 {
+    [NonParallelizable]
     public class LessonTests
     {
         /// <summary>Plays the lesson as somebody does who clicks on the marked cells, the last or the first one of them.</summary>
@@ -33,10 +34,47 @@ namespace Caro5D.Rules.Tests
                 Assert.That(lesson.Text, Is.Not.EqualTo(last), "a preview is explained");
                 lesson.Session.Confirm();
             }
-            Assert.That(texts, Is.GreaterThanOrEqualTo(4));
+            Assert.That(texts, Is.GreaterThanOrEqualTo(7));
             Assert.That(lesson.Session.State.WinningLine!.IsCross);
+            // It goes back twice, so the first timeline of the learner drifts away before the row is made.
+            Assert.That(lesson.Session.State.Timelines.Select(t => t.Id), Is.EqualTo(new[] { 0, 2 }));
+            Assert.That(lesson.Session.State.DriftedAway, Is.EqualTo(1));
             Assert.That((lesson.Targets.Count, lesson.Reply), Is.EqualTo((0, (Move?)null)));
             Assert.That(lesson.Text, Is.Not.EqualTo(last));
         }
+
+        /// <summary>The second time there are boards that are too old, and the lesson says how to tell them apart.</summary>
+        [TestCase(Language.English, "The dark ones are older than your last jump", "+1 drifts away")]
+        [TestCase(Language.Vietnamese, "Bàn tối là bàn cũ hơn lần nhảy trước", "+1 trôi đi")]
+        public void TheSecondJump_TeachesTheTimeMachine(Language language, string dark, string drifts)
+        {
+            Texts.Language = language;
+            var lesson = new Lesson();
+            for (var jumps = 0; ;)
+            {
+                var state = lesson.Session.State;
+                if (lesson.Reply != null)
+                {
+                    lesson.PlayReply();
+                    continue;
+                }
+                var target = lesson.Targets[0];
+                var isJump = state.IsOld(target.Timeline, target.Board);
+                if (isJump && ++jumps == 2)
+                {
+                    Assert.That(state.IsOpen(Side.X, target.Timeline, target.Board));
+                    Assert.That(state.Timelines.SelectMany(t => t.Boards.Where(b => state.IsOld(t.Id, b.Number) && !state.Reaches(Side.X, b))), Is.Not.Empty);
+                    Assert.That(lesson.Text, Does.Contain(dark));
+                    lesson.Session.Click(target);
+                    Assert.That(lesson.Text, Does.Contain(drifts));
+                    return;
+                }
+                lesson.Session.Click(target);
+                if (isJump) lesson.Session.Confirm();
+            }
+        }
+
+        [TearDown]
+        public void BackToEnglish() => Texts.Language = Language.English;
     }
 }

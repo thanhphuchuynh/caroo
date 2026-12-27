@@ -352,8 +352,33 @@ namespace Caro5D.Game
         void Pop(IReadOnlyList<Payment> fresh, float delay)
         {
             toPop = nothing;
-            Hud.Pop(fresh, delay);
+            Hud.Pop(fresh, delay, PaidFor());
             for (var i = 0; i < fresh.Count; i++) Speaker.Play(Sound.Coin, delay + PopGap * i, i);
+        }
+
+        /// <summary>
+        /// The stone that the points are for: the last one of the player. In a row that won, its highest cell, so that the
+        /// points lie over nothing of the row.
+        /// </summary>
+        Spot? PaidFor()
+        {
+            var player = Session.Computer?.Opponent();
+            if (Session.State.WinningLine is Line win && win.Side == player) 
+            {
+                // Of a level row the middle one.
+                var middle = win.Cells.Average(c => c.Cell.X);
+                var highest = win.Cells.OrderBy(c => c.Cell.Y).ThenBy(c => Math.Abs(c.Cell.X - middle)).First();
+                return new Spot(highest.Timeline, Session.State.Timelines.Single(t => t.Id == highest.Timeline).Latest.Number, highest.Cell);
+            }
+            return View.Table.Arrows.LastOrDefault(a => GameState.MoverOf(a.FromBoard) == player)?.Stone;
+        }
+
+        /// <summary>Where this cell is on the panel now. On the light table both boards lie where the lower one is.</summary>
+        public Vector2 PlaceOf(Spot spot)
+        {
+            if (View.Lit is Overlay lit) spot = new Spot(lit.Lower, Session.Shown.Timelines.Single(t => t.Id == lit.Lower).Latest.Number, spot.Cell);
+            // The camera or the game may have moved on. What drifted away meanwhile is nowhere.
+            return Session.Shown.Timelines.Any(t => t.Id == spot.Timeline) ? Rig.ToPanel(View.InSpace(spot)) : new Vector2(float.NaN, float.NaN);
         }
 
         /// <summary>After a game the player lost to the computer: where it slipped, once that is worked out.</summary>
@@ -574,6 +599,7 @@ namespace Caro5D.Game
             around.StretchToParentSize();
             root.Add(around);
             Hud = new Hud(around, this);
+            View.IsCovered = place => Hud.Covers(place);
             around.RegisterCallback<GeometryChangedEvent>(e => Hud.FitInto(e.newRect.size));
             Hud.ShowStart(check?.Game == null);
 
@@ -814,7 +840,7 @@ namespace Caro5D.Game
             (scorer, Faced, Session) = (points, run, session);
             // A game that is continued has paid already, and none of it pops again.
             (paid, toPop) = (points?.Look(session.State) ?? nothing, nothing);
-            Hud.Pop(nothing, 0);
+            Hud.Pop(nothing, 0, null);
             // A game of a run is kept with the run, and is nobody's file.
             saves = run == null && savesFolder != null ? new SavedGames(savesFolder) : null;
             notice = "";
@@ -857,7 +883,7 @@ namespace Caro5D.Game
             MeasureNotes();
             if (isPlayed && saves?.Save(Session.State) == false) notice = Texts.NotSaved;
 
-            if (isPlayed) Refresh(pending == null ? MotionStart.Move : MotionStart.Skip);
+            if (isPlayed) Refresh(pending == null ? MotionStart.Move : MotionStart.Confirm);
             else if (Session.Pending == pending) Hud.Refresh(notice, lesson);
             else if (Session.Pending == null) Refresh(MotionStart.Skip);
             else Refresh(pending != null && SpotOf(pending) == SpotOf(Session.Pending) ? MotionStart.Card : MotionStart.Move);
@@ -1069,7 +1095,9 @@ namespace Caro5D.Game
         {
             var old = View.Table?.Centre(1, 1).ToUnity();
             // The lesson marks one thing at a time, and a puzzle nothing that gives the answer away.
-            View.Show(Session.Shown, Session.State, ShowNearWins && lesson == null && Puzzle == null, start);
+            // Against the computer the way back is always that of the player, also while the computer thinks, so nothing flickers.
+            var traveller = Session.IsOver ? null : Session.Computer?.Opponent() ?? (lesson != null ? Side.X : Session.State.ToMove);
+            View.Show(Session.Shown, Session.State, ShowNearWins && lesson == null && Puzzle == null, start, traveller);
             View.Point(lesson != null && Session.Pending == null ? lesson.Targets : hinted);
             if (old is Vector2 step) Rig.Stretch(View.Table!.Centre(1, 1).ToUnity() / step);
             Hud.Refresh(notice, lesson);
@@ -1163,6 +1191,7 @@ namespace Caro5D.Game
         void ForgetLooks()
         {
             looks = 0;
+            isPartShown = false;
             Array.Clear(nearWinLooks, 0, nearWinLooks.Length);
         }
 
@@ -1170,6 +1199,29 @@ namespace Caro5D.Game
         {
             LightOff();
             LookAtEverything(0);
+        }
+
+        /// <summary>Below this a cell is a dot, and nobody can read a board.</summary>
+        const float ReadableCell = 9;
+
+        /// <summary>True after the button for the overview showed only a part of the game.</summary>
+        bool isPartShown;
+
+        /// <summary>
+        /// From the button: the whole game when it can be read like that, else the latest boards that can. Asked again, the whole game.
+        /// </summary>
+        public void Overview()
+        {
+            LightOff();
+            var all = Session.Shown.Timelines.SelectMany(t => t.Boards.Select(b => (Timeline: t.Id, b.Number))).ToList();
+            bool IsReadable(List<(int, int)> boards) => Rig.CellFor(Corners(boards).Concat(View.EndsOfNames()).ToList(), 0) >= ReadableCell;
+            List<(int, int)> From(int number) => all.Where(b => b.Number >= number).Select(b => (b.Timeline, b.Number)).ToList();
+            var (first, last) = (all.Min(b => b.Number), all.Max(b => b.Number));
+            // Never less than a few boards: three timelines in a small window are small anyhow.
+            var from = isPartShown ? first : Enumerable.Range(first, last - first + 1).FirstOrDefault(n => n >= last - 3 || IsReadable(From(n)));
+            isPartShown = from > first;
+            Rig.Glide(() => Rig.Frame(Corners(From(from)).Concat(View.EndsOfNames()).ToList(), 0, Rig.WideCell));
+            Say(isPartShown ? Texts.AgainForAll : "");
         }
 
         public void LookAtEverything(float rightInset) =>
@@ -1236,14 +1288,19 @@ namespace Caro5D.Game
         void LookAtStep(Step step, float rightInset)
         {
             var made = (step.Stone.Timeline, step.Stone.Board);
+            // What a preview would send away is shown too, when there is room for it.
+            var goes = Session.Pending != null && View.Table.Leaving is Timeline leaves ? new[] { (leaves.Id, leaves.Latest.Number) } : new (int, int)[0];
             // The board that it comes from, unless that has just drifted away.
             var from = Session.Shown.Timelines.Any(t => t.Id == step.Move.Timeline) ? new[] { (step.Move.Timeline, step.Move.Board) } : new (int, int)[0];
             var at = Session.Shown.Timelines.ToList().FindIndex(t => t.Id == made.Timeline);
-            if (Rig.CellWidth >= SmallestCell && IsVisible(made, rightInset) && from.All(b => IsVisible(b, rightInset))) return;
+            if (Rig.CellWidth >= SmallestCell && IsVisible(made, rightInset) && from.Concat(goes).All(b => IsVisible(b, rightInset))) return;
             var around = Session.Shown.Timelines
                 .Where((t, i) => Math.Abs(i - at) <= 1 && t.BoardAt(made.Board) != null).Select(t => (t.Id, made.Board))
                 .Concat(from).ToList();
-            Rig.Frame(Corners(AsManyAsFit(around, made, rightInset)), rightInset, Mathf.Max(Rig.CellWidth, 1.25f * SmallestCell));
+            var together = AsManyAsFit(around, made, rightInset);
+            // Nobody clicks on it, so it may be a little smaller than what is played on.
+            if (Rig.CellFor(Corners(together.Concat(goes)), rightInset) >= .8f * SmallestCell) together.AddRange(goes);
+            Rig.Frame(Corners(together), rightInset, Mathf.Max(Rig.CellWidth, 1.25f * SmallestCell));
         }
 
         /// <summary>The search is done. What it found is offered, unless the player has moved on meanwhile.</summary>
@@ -1259,6 +1316,7 @@ namespace Caro5D.Game
 
         void LateUpdate()
         {
+            Hud?.PlacePops();
             if (Hud == null || View.Table == null || (hiddenVersion == Rig.Version && hiddenState == Session.Shown && hiddenLit == View.IsLit)) return;
             (hiddenVersion, hiddenState, hiddenLit) = (Rig.Version, Session.Shown, View.IsLit);
             ShowHiddenBoards();

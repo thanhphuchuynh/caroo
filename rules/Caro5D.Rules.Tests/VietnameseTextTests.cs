@@ -229,7 +229,8 @@ namespace Caro5D.Rules.Tests
         {
             Assert.That(Texts.Rules.Split("\n\n"), Has.Length.EqualTo(6));
             Assert.That(Texts.Rules, Has.Length.LessThan(1700));
-            Assert.That(Texts.Rules, Does.StartWith("Thắng: 5 quân liền một hàng trên một bàn."));
+            Assert.That(Texts.Rules, Does.StartWith("Thắng\n5 quân liền một hàng trên một bàn."));
+            Assert.That(Texts.Rules, Does.Contain("Bàn tối là bàn cũ quá, hoặc không phải của bạn."));
             Assert.That(Texts.Rules, Does.Not.Contain("\r"));
             foreach (var part in new[]
             {
