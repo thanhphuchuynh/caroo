@@ -1091,15 +1091,15 @@ namespace Caro5D.Game
 
         static string SpotOf(Pending pending) => new Move(pending.Move.Timeline, pending.Move.Board, pending.Move.Cell).ToString();
 
-        /// <summary>For a film of two sides: the one whose way back is shown all the time.</summary>
-        public Side? Traveller { get; set; }
+        /// <summary>For a film: every old board is as bright as the others, whoever could go back to it.</summary>
+        public bool HidesWayBack { get; set; }
 
         public void Refresh(MotionStart start = MotionStart.Skip)
         {
             var old = View.Table?.Centre(1, 1).ToUnity();
             // The lesson marks one thing at a time, and a puzzle nothing that gives the answer away.
             // Against the computer the way back is always that of the player, also while the computer thinks, so nothing flickers.
-            var traveller = Session.IsOver ? null : Traveller ?? Session.Computer?.Opponent() ?? (lesson != null ? Side.X : Session.State.ToMove);
+            var traveller = Session.IsOver || HidesWayBack ? null : Session.Computer?.Opponent() ?? (lesson != null ? Side.X : Session.State.ToMove);
             View.Show(Session.Shown, Session.State, ShowNearWins && lesson == null && Puzzle == null, start, traveller);
             View.Point(lesson != null && Session.Pending == null ? lesson.Targets : hinted);
             if (old is Vector2 step) Rig.Stretch(View.Table!.Centre(1, 1).ToUnity() / step);

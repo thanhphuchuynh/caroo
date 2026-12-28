@@ -38,6 +38,17 @@ namespace Caro5D.Game
         {
             public float From, To, Tilt;
             public VisualElement Strip = null!;
+
+            /// <summary>What on the table it belongs to. It goes where that goes.</summary>
+            public Func<Vector3>? Place;
+        }
+
+        /// <summary>A stone that flies back along the time, with a trail behind it.</summary>
+        sealed class Flight
+        {
+            public float From, To;
+            public Spot Start, End;
+            public List<VisualElement> Stones = new List<VisualElement>();
         }
 
         /// <summary>Before everything else in a frame: time goes on, and the camera is where the script says.</summary>
@@ -47,11 +58,14 @@ namespace Caro5D.Game
             public App App = null!;
             public List<Key> Keys = new List<Key>();
             public readonly List<Line> Lines = new List<Line>();
+            public readonly List<Flight> Flights = new List<Flight>();
             public readonly List<float> Hits = new List<float>();
             public readonly List<(float At, float Dark)> Dark = new List<(float, float)>();
             public VisualElement Curtain = null!;
 
             public float Now => Clock.Now / Beat;
+
+            static void Put(VisualElement element, Vector2 at) => (element.style.left, element.style.top) = (at.x, at.y);
 
             void Update()
             {
@@ -75,7 +89,23 @@ namespace Caro5D.Game
                     line.Strip.style.scale = new Scale(Vector2.one * Mathf.Lerp(.55f, 1, size));
                     line.Strip.style.opacity = Mathf.Min(Mathf.Clamp01(2 * into), Mathf.Clamp01(left));
                     line.Strip.style.rotate = new Rotate(line.Tilt * (1 - .8f * t));
+                    if (line.Place != null && line.Strip.style.visibility == Visibility.Visible) Put(line.Strip, App.Rig.ToPanel(line.Place()));
                 }
+
+                foreach (var flight in Flights)
+                    for (var i = 0; i < flight.Stones.Count; i++)
+                    {
+                        // Each stone of the trail is where the first one was a moment ago.
+                        var (stone, part) = (flight.Stones[i], (now - .055f * i - flight.From) / (flight.To - flight.From));
+                        var isSeen = part >= 0 && now < flight.To + .3f && part < 1.02f;
+                        stone.style.visibility = isSeen ? Visibility.Visible : Visibility.Hidden;
+                        if (!isSeen) continue;
+                        var way = Mathf.SmoothStep(0, 1, part);
+                        var (a, b) = (App.Rig.ToPanel(App.View.InSpace(flight.Start)), App.Rig.ToPanel(App.View.InSpace(flight.End)));
+                        var high = 4 * way * (1 - way);
+                        Put(stone, Vector2.Lerp(a, b, way) + Vector2.down * (high * .32f * (a - b).magnitude));
+                        stone.style.scale = new Scale(Vector2.one * (App.Rig.CellWidth / 60 * (1 + 2.2f * high) * (1 - .05f * i)));
+                    }
 
                 var after = Dark.FindIndex(d => d.At > now);
                 Curtain.style.opacity = after < 0 ? Dark[Dark.Count - 1].Dark : after == 0 ? Dark[0].Dark
@@ -152,6 +182,20 @@ namespace Caro5D.Game
             var camera = gameObject.AddComponent<Lens>();
             (camera.Camera, camera.Panel) = (lens, panel);
 
+            VisualElement Paper(string text, float size, float side, Color color)
+            {
+                var paper = new VisualElement();
+                paper.style.paddingLeft = paper.style.paddingRight = side;
+                paper.style.paddingTop = side / 5;
+                paper.style.paddingBottom = side * .3f;
+                Drawings.TapedStrip(paper);
+                var label = new Label(text);
+                label.style.fontSize = size;
+                label.style.color = color;
+                label.style.unityFontDefinition = new FontDefinition { font = Resources.Load<Font>("Mali-Bold") };
+                paper.Add(label);
+                return paper;
+            }
             void Line(float at, float to, string text, float height = .82f, float size = 44, float tilt = -1.2f)
             {
                 var strip = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -159,19 +203,39 @@ namespace Caro5D.Game
                 strip.style.left = strip.style.right = 0;
                 strip.style.top = Length.Percent(100 * height);
                 strip.style.alignItems = Align.Center;
-                var paper = new VisualElement();
-                paper.style.paddingLeft = paper.style.paddingRight = 40;
-                paper.style.paddingTop = 8;
-                paper.style.paddingBottom = 12;
-                Drawings.TapedStrip(paper);
-                var label = new Label(text);
-                label.style.fontSize = size;
-                label.style.color = (Color)Palette.Ink;
-                label.style.unityFontDefinition = new FontDefinition { font = Resources.Load<Font>("Mali-Bold") };
-                paper.Add(label);
-                strip.Add(paper);
+                strip.Add(Paper(text, size, 40, Palette.Ink));
                 stage.Add(strip);
                 director.Lines.Add(new Line { From = at, To = to, Strip = strip, Tilt = tilt });
+            }
+            // On the table, next to a board: this many cells to the right of its middle, and above it.
+            void Tag(float at, float to, Func<(int Timeline, int Board)> of, Vector2 away, string text, Color color, float size = 30)
+            {
+                var strip = Paper(text, size, 26, color);
+                strip.pickingMode = PickingMode.Ignore;
+                strip.style.position = Position.Absolute;
+                strip.style.translate = new Translate(Length.Percent(-50), Length.Percent(-50));
+                stage.Add(strip);
+                director.Lines.Add(new Line { From = at, To = to, Strip = strip, Tilt = -1.5f, Place = () =>
+                {
+                    var (timeline, board) = of();
+                    return CameraRig.OnDesk(app.View.Table.Centre(timeline, board).ToUnity() + away);
+                } });
+            }
+            void Fly(float at, float to, Spot start, Spot end)
+            {
+                var flight = new Flight { From = at, To = to, Start = start, End = end };
+                for (var i = 0; i < 9; i++)
+                {
+                    var x = Drawings.Glyph(Side.X, "glyph");
+                    x.pickingMode = PickingMode.Ignore;
+                    x.style.position = Position.Absolute;
+                    x.style.width = x.style.height = 60;
+                    x.style.translate = new Translate(-30, -30);
+                    x.style.opacity = i == 0 ? 1 : .42f * (1 - i / 9f);
+                    stage.Insert(0, x);
+                    flight.Stones.Add(x);
+                }
+                director.Flights.Add(flight);
             }
             IEnumerator At(float beat)
             {
@@ -225,11 +289,16 @@ namespace Caro5D.Game
 
             Line(1, 4.6f, Films("You know this game.", "Trò này ai cũng biết."));
             Line(12.5f, 15.7f, Films("You lost.", "Bạn thua rồi."), .78f, 60, -2);
-            Line(16.5f, 19.6f, Films("So go back in time.", "Vậy thì về quá khứ."), .82f, 44, 1);
-            Line(21, 24.8f, Films("Every jump opens a new timeline.", "Mỗi lần nhảy mở ra một timeline mới."));
-            Line(28.3f, 31.6f, Films("Win the game you just lost.", "Thắng luôn ván vừa thua."), .82f, 44, 1);
-            Line(32.8f, 36.6f, Films("Two boards. One row.", "Hai bàn. Một hàng."));
-            Line(42.5f, 47.4f, Films("3 here + 2 there = 5 in a row", "3 quân bàn này + 2 quân bàn kia = 5"), .85f, 38, 1);
+            Line(16.4f, 18.6f, Films("Every turn is still there.", "Mọi lượt đi vẫn còn đây."), .8f);
+            Line(18.9f, 21.2f, Films("So go back in time.", "Vậy thì về quá khứ."), .85f, 44, 1);
+            Line(21.6f, 25, Films("Play it differently: a new timeline.", "Đi khác đi: một timeline mới mở ra."), .85f);
+            Line(25.4f, 28, Films("The old one is still there.", "Timeline cũ vẫn còn đó."), .85f, 44, 1);
+            Line(28.4f, 31.6f, Films("Win the game you just lost.", "Thắng luôn ván vừa thua."), .85f);
+            Tag(21.2f, 31.7f, () => (1, 7), new Vector2(-12.5f, 0), Films("New timeline", "Timeline mới"), Palette.Of(Side.X));
+            Tag(21.2f, 31.7f, () => (0, 8), new Vector2(0, -4.8f), Films("Lost", "Thua"), Palette.Of(Side.O));
+            Tag(28.6f, 31.7f, () => (1, 9), new Vector2(0, -4.8f), Films("Won", "Thắng"), Palette.Of(Side.X));
+            Line(32.8f, 36.6f, Films("Two timelines. One row.", "Hai timeline. Một hàng."));
+            Line(42.5f, 47.4f, Films("3 on this timeline + 2 on that one = 5 in a row", "3 quân timeline này + 2 quân timeline kia = 5"), .85f, 38, 1);
             Line(48.4f, 51.7f, Films("Turn the board.", "Xoay cả bàn cờ."));
             Line(52.3f, 55.7f, Films("Make it bigger.", "Nới rộng bàn cờ."), .82f, 44, 1);
             Line(56.3f, 59.7f, Films("Old timelines drift away.", "Timeline cũ trôi đi."));
@@ -243,21 +312,22 @@ namespace Caro5D.Game
             // A game that everybody knows. Board after board, one stone on each beat.
             Shot(0, 0, 0, 8);
             Shot(4, 0, 0, 6.2f);
+            // The camera moves away as well, so that the boards that were played stay in the picture.
             for (var stone = 0; stone < 8; stone++)
             {
-                Shot(4 + stone, stone, 0, 6.2f + .15f * stone);
-                Shot(4 + stone + .8f, stone + 1, 0, 6.2f + .15f * (stone + 1));
+                Shot(4 + stone, .94f * stone, 0, 6.2f + .45f * stone);
+                Shot(4 + stone + .8f, .94f * (stone + 1), 0, 6.2f + .45f * (stone + 1));
             }
-            Shot(12, 8, -.05f, 7.4f);
-            Shot(16, 8, -.08f, 5.6f);
-            // Back along the time, while the boards stand up.
-            Shot(18.4f, 6.5f, -.02f, 9.4f, 40, -24);
-            Shot(20, 6.5f, .05f, 9, 40, -26);
-            Shot(22, 7, .42f, 11.5f, 38, -32);
-            Shot(25, 7.5f, .5f, 10.5f, 40, -24);
-            Shot(26.6f, 8, .95f, 6.8f);
-            Shot(28, 9, .95f, 6.8f);
-            Shot(32, 9, .95f, 5.8f);
+            Shot(12, 7.52f, -.05f, 9.8f);
+            Shot(15.8f, 8, -.08f, 7);
+            // The whole game from above, and then where the two timelines part. Both stay in the picture until one is won.
+            Shot(17, 4, -.1f, 32);
+            Shot(18.2f, 4.05f, -.1f, 31);
+            Shot(20, 7, .33f, 15.2f);
+            Shot(26, 7.3f, .33f, 15.4f);
+            Shot(28, 7.5f, .33f, 15.6f);
+            Shot(32, 7.5f, .33f, 15.4f);
+            Fly(18.2f, 20, new Spot(0, 8, new Cell(-2, -1)), new Spot(0, 6, new Cell(-2, -1)));
             // One row over two boards, seen from the side and then through both.
             Shot(32, 3.8f, .45f, 11.5f, 32, -48);
             Shot(36, 4.1f, .45f, 10.5f, 35, -34);
@@ -275,7 +345,7 @@ namespace Caro5D.Game
             Shot(72, 6, 0, 9);
 
             // ---- And what happens.
-            app.Traveller = Side.X;
+            app.HidesWayBack = true;
             if (app.ShowNearWins) app.ToggleNearWins();
             Set(noCards);
             director.enabled = true;
@@ -407,12 +477,12 @@ namespace Caro5D.Game
                 var part = (float)number / (played.Count - 1);
                 var board = Move.Parse(played[number]).Board;
                 if (number % 3 == 0 || number == played.Count - 1)
-                    Shot(WhenOf(number), Mathf.Max(.6f, board + .1f), .25f, Mathf.Lerp(8.5f, 14.5f, Mathf.Min(1, 1.5f * part)), Mathf.Lerp(62, 40, part), Mathf.Lerp(-8, -44, part));
+                    Shot(WhenOf(number), Mathf.Max(.6f, board + .1f), .25f, Mathf.Lerp(8.5f, 19, Mathf.Min(1, 1.5f * part)), Mathf.Lerp(66, 48, part), Mathf.Lerp(-6, -30, part));
             }
             var ending = director.Keys[director.Keys.Count - 1];
-            Shot(93.5f, ending.Board + .7f, .5f, 10, 44, -30);
-            Shot(96, ending.Board + .8f, .4f, 9, 60, -12);
-            Shot(108, ending.Board + 1.3f, .4f, 8, 58, -6);
+            Shot(93.5f, ending.Board - .3f, .1f, 20);
+            Shot(96, ending.Board - .2f, .1f, 19);
+            Shot(108, ending.Board, .1f, 17);
             for (var number = 0; number < played.Count; number++)
             {
                 yield return At(WhenOf(number));
