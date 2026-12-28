@@ -390,10 +390,14 @@ namespace Caro5D.Lab
         }
 
         /// <summary>Writes the music with the sounds of the game over it.</summary>
-        internal static void Write(string cues, string file)
+        /// <param name="only">For a film without music: how many seconds it takes. Null for the trailer.</param>
+        internal static void Write(string cues, string file, double? only = null)
         {
-            Compose();
-            Backwards();
+            if (only == null)
+            {
+                Compose();
+                Backwards();
+            }
             var hall = Hall(room);
 
             // Whenever the kick comes the band steps back for a moment.
@@ -422,7 +426,7 @@ namespace Caro5D.Lab
                     channel[i] = (float)Math.Tanh(1.25 * (channel[i] - slow));
                 }
             }
-            var end = (int)(Bars * 4 * Beat * Rate);
+            var end = Math.Min(length, (int)((only ?? Bars * 4 * Beat) * Rate));
             var peak = sum.Left.Concat(sum.Right).Max(Math.Abs);
             using var wav = new BinaryWriter(File.Create(file));
             void Name(string name) => wav.Write(Encoding.ASCII.GetBytes(name));

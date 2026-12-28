@@ -321,13 +321,7 @@ namespace Caro5D.Game
             IEnumerator Roll()
             {
                 yield return At(from);
-                encoder = Process.Start(new ProcessStartInfo
-                {
-                    FileName = Argument("-ffmpeg") ?? "ffmpeg",
-                    Arguments = $"-y -loglevel error -f rawvideo -pix_fmt rgba -s {panel.width}x{panel.height} -r 60 -i - -vf vflip,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p "
-                        + $"-c:v libx264 -preset veryfast -crf 14 -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv \"{folder}/pictures.mp4\"",
-                    UseShellExecute = false, RedirectStandardInput = true,
-                });
+                encoder = Encoder(folder);
                 camera.Film = encoder!.StandardInput.BaseStream;
             }
             StartCoroutine(Roll());
@@ -511,6 +505,90 @@ namespace Caro5D.Game
                 encoder.WaitForExit();
                 if (encoder.ExitCode != 0) UnityEngine.Debug.LogError($"ffmpeg ended with {encoder.ExitCode}");
             }
+            File.WriteAllLines(Path.Combine(folder, "cues.txt"), cues);
+            Say($"{camera.Pictures} pictures, {cues.Count} sounds");
+        }
+
+        /// <summary>Takes raw pictures of the panel, and makes a film without sound of them.</summary>
+        Process? Encoder(string folder)
+        {
+            return Process.Start(new ProcessStartInfo
+            {
+                FileName = Argument("-ffmpeg") ?? "ffmpeg",
+                Arguments = $"-y -loglevel error -f rawvideo -pix_fmt rgba -s {panel.width}x{panel.height} -r 60 -i - -vf vflip,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p "
+                    + $"-c:v libx264 -preset veryfast -crf 14 -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv \"{folder}/pictures.mp4\"",
+                UseShellExecute = false, RedirectStandardInput = true,
+            });
+        }
+
+        /// <summary>
+        /// A film of two short games as a player sees them, with the whole interface: a game that is lost and then won in the
+        /// past, and a row over two timelines.
+        /// </summary>
+        IEnumerator Demo(App app, string folder)
+        {
+            Clock.Hold(app.Rig.Surface.panel);
+            var camera = gameObject.AddComponent<Lens>();
+            (camera.Camera, camera.Panel) = (lens, panel);
+            var cues = new List<string>();
+            app.Speaker.OnStart = (sound, step) => cues.Add(FormattableString.Invariant($"{Clock.Now:F4} {sound} {step}"));
+            var encoder = Encoder(folder);
+            camera.Film = encoder!.StandardInput.BaseStream;
+
+            IEnumerator For(float seconds)
+            {
+                for (var until = Clock.Now + seconds; Clock.Now < until;)
+                {
+                    Clock.Advance(Picture60);
+                    yield return null;
+                }
+            }
+            IEnumerator Game(params string[] moves)
+            {
+                app.Think = (seed, level, state) => Move.Parse(moves[state.History.Count]);
+                app.StartGame(new GameSetup(new PlayerSetup(PlayerSetup.NoLimit, 0, 0), new PlayerSetup(PlayerSetup.NoLimit, 0, 0)), Side.O);
+                app.Hud.ShowStart(false);
+                yield return For(1);
+                while (app.Session.State.History.Count < moves.Length)
+                {
+                    var number = app.Session.State.History.Count;
+                    if (app.Session.IsComputersTurn || app.IsOnJourney)
+                    {
+                        yield return For(Picture60);
+                        continue;
+                    }
+                    var move = Move.Parse(moves[number]);
+                    var spot = new Spot(move.Timeline, move.Board, move.Cell);
+                    var isJump = app.Session.State.IsOld(move.Timeline, move.Board);
+                    // Time to see what is lost, and where a stone could go back to.
+                    yield return For(isJump ? 1.6f : .55f);
+                    if (isJump)
+                    {
+                        app.View.Point(new[] { spot });
+                        yield return For(1.2f);
+                    }
+                    app.Act(() => app.Session.Click(spot));
+                    if (app.Session.Pending != null)
+                    {
+                        yield return For(1.8f);
+                        app.Act(app.Session.Confirm);
+                    }
+                    if (app.Session.State.History.Count == number)
+                    {
+                        UnityEngine.Debug.LogError($"{move} was not played: {app.Session.Message}");
+                        yield break;
+                    }
+                }
+            }
+            yield return Game(Puzzles.All[6].Start.History.Select(m => m.ToString()).Concat(new[] { "0 6 -2 -1", "1 7 2 3", "1 8 -3 -2" }).ToArray());
+            yield return For(3.5f);
+            yield return Game("0 0 0 0", "0 1 0 1", "0 2 1 0", "0 3 1 1", "0 2 -2 0", "1 3 3 3", "0 4 2 0", "1 4 -1 0");
+            yield return For(5.5f);
+
+            camera.Film = null;
+            encoder.StandardInput.Close();
+            encoder.WaitForExit();
+            if (encoder.ExitCode != 0) UnityEngine.Debug.LogError($"ffmpeg ended with {encoder.ExitCode}");
             File.WriteAllLines(Path.Combine(folder, "cues.txt"), cues);
             Say($"{camera.Pictures} pictures, {cues.Count} sounds");
         }
