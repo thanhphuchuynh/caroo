@@ -49,4 +49,14 @@ Chưa biết: người chơi có hiểu và thích không; máy chưa được c
 
 Đủ thẻ (40 ván) chỉ được 12% xuyên timeline, nên nút Giao thoa bắt đầu bằng bộ không thẻ.
 
-Còn thiếu: game chưa cảnh báo trước nước nhảy thắng nhờ diễn lại, và máy cũng không phòng trước nước đó.
+## Cảnh báo và phòng thủ
+
+`GameState.EchoWins` tìm mọi cách thắng nhờ diễn lại, không dùng thẻ: chỉ nhảy, hoặc đánh một quân ở timeline kề rồi nhảy trong cùng lượt. Test so nó với cách thử hết mọi nước trong 150 ván ngẫu nhiên. Cảnh báo, điểm và máy đều dùng nó.
+
+- Máy mới đấu máy không biết nước này, 60 ván mức Thường: thắng 42, thua 18, không thua ván nào vì diễn lại. Nước lâu nhất 1,9 giây khi chạy nhiều ván cùng lúc.
+- Máy mới đấu chính nó, 100 ván không thẻ: 37% ván thắng xuyên timeline, X 56% / O 44%, trung vị 26 quân.
+
+Còn thiếu:
+
+- Mức Khó chưa mạnh hơn mức Thường với luật này: thắng 52% của 80 ván, so với 87% của 30 ván ở luật thường (đều đủ thẻ). Cho mức Khó tìm lâu hơn, hoặc bỏ các nước nhảy không dọa gì, đều không giúp (46% và 52% của 48 ván).
+- Chưa cảnh báo đòn diễn lại có kèm thẻ, hoặc cần hơn một quân trước khi nhảy.

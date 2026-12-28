@@ -56,6 +56,8 @@ check computer-hard -computer X -full -level Hard &
 check lights -open "$games/before-jump.txt" -lights &
 check near-wins -open "$games/two-places.txt" -near-wins &
 check near-wins-small -open "$games/two-places.txt" -near-wins -size 900x640 &
+check near-wins-echo -open "$games/echo-warning.txt" -near-wins &
+check near-wins-echo-small -open "$games/echo-prepared.txt" -near-wins -vietnamese -size 900x640 &
 check signs -open "$games/two-places.txt" -signs &
 check broken-computer -broken-computer &
 check tally -tally &

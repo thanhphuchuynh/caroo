@@ -818,7 +818,7 @@ namespace Caro5D.Game
             var sketch = new Sketch();
             if (nearWins)
             {
-                foreach (var (line, hasCurve) in Clearest(NearWins.Of(shown, Side.X)).Concat(Clearest(NearWins.Of(shown, Side.O))))
+                foreach (var (line, hasCurve) in Clearest(Drawn(Side.X)).Concat(Clearest(Drawn(Side.O))))
                 {
                     var color = Palette.Of(line.Side);
                     if (hasCurve || line.Missing.Count == 1) DrawBand(sketch, line.Cells, color.Fade(.25f), color, .8f, hasCurve);
@@ -833,6 +833,12 @@ namespace Caro5D.Game
                     DrawBand(sketch, line.Cells, Palette.Of(line.Side), Palette.Of(line.Side), .07f);
                     foreach (var missing in line.Missing) sketch.OnBoard(CentreOf(missing)).Corners(At(missing.Cell), .42f, .09f, Palette.Of(line.Side));
                 }
+            }
+            // Of the rows that a jump would finish by older moves only one, or their long curves cover everything. The strip names the others.
+            IEnumerable<NearWin> Drawn(Side side)
+            {
+                var near = NearWins.Of(shown, side);
+                return near.Where(n => !n.IsEcho).Concat(near.Where(n => n.IsEcho).Take(1));
             }
             winCellsDrawn = WinCells;
             if (shown.WinningLine is Line win && winCellsDrawn > 0)
@@ -867,7 +873,7 @@ namespace Caro5D.Game
         /// <summary>A strip over the cells, and a thin curve from one board to the other when there are two.</summary>
         void DrawBand(Sketch sketch, IReadOnlyList<Spot> cells, Color32 color, Color32 link, float width, bool hasCurve = true)
         {
-            var parts = cells.GroupBy(c => c.Timeline).Select(g => (Centre: CentreOf(g.First()), From: At(g.First().Cell), To: At(g.Last().Cell))).ToList();
+            var parts = cells.GroupBy(c => (c.Timeline, c.Board)).Select(g => (Centre: CentreOf(g.First()), From: At(g.First().Cell), To: At(g.Last().Cell))).ToList();
             sketch.Sheet = Sheet.Band;
             foreach (var (centre, from, to) in parts)
             {

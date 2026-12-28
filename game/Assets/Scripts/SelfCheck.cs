@@ -1945,7 +1945,7 @@ namespace Caro5D.Game
             if (places.Count < 2) Debug.LogError($"{side} can win in {places.Count} places, too few for this check");
             for (var i = 0; i <= places.Count; i++)
             {
-                var boards = places[i % places.Count].Cells.Select(c => (c.Timeline, c.Board)).Distinct().ToList();
+                var boards = places[i % places.Count].Boards(onlyWhereItStops: true);
                 app.LookFrom(Look.Straight);
                 FrameBoards(app, new[] { 0, 0, 0, 0 });
                 if (boards.All(b => app.Rig.Shows(app.View.CornersOf(b.Timeline, b.Board), 0))) Debug.LogError($"place {i} was seen before the click");

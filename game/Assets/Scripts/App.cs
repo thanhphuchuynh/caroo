@@ -1270,7 +1270,8 @@ namespace Caro5D.Game
             LightOff();
             nearWinLooks[(int)side]++;
             var places = NearWins.Closest(Session.State, side);
-            LookAt(places[NearWinShown(side) % places.Count].Cells.Select(c => (c.Timeline, c.Board)).Distinct().ToList(), 0, true);
+            var place = places[NearWinShown(side) % places.Count];
+            LookAt(place.Boards(onlyWhereItStops: Rig.CellFor(Corners(place.Boards()), 0) < SmallestCell), 0, true);
             Hud.Refresh(notice, lesson);
         }
 

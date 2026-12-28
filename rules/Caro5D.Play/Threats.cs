@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Caro5D.Rules;
 
 namespace Caro5D.Play
@@ -157,12 +158,14 @@ namespace Caro5D.Play
                 var timeline = state.Timelines[onFirst ? threat.First : threat.Second];
                 return new Move(timeline.Id, present, (onFirst ? threat.MissingOnFirst : threat.MissingOnSecond).FirstCell());
             }
-            return allowJumps ? WinningJump(state, side) : null;
+            if (!allowJumps) return null;
+            if (WinningJump(state, side) is Move jump) return jump;
+            return state.EchoWins(side).FirstOrDefault() is EchoWin win ? win.First ?? win.Jump : null;
         }
 
         /// <summary>
         /// A jump back to a win that was missed. The new timeline holds one stone that counts across boards, so only a
-        /// line on one board can be finished this way.
+        /// line on one board can be finished this way. With moves that happen again see <see cref="GameState.EchoWins"/>.
         /// </summary>
         static Move? WinningJump(GameState state, Side side)
         {

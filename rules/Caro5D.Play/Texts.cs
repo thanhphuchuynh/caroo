@@ -240,6 +240,9 @@ namespace Caro5D.Play
             var ids = line.Cells.Select(c => c.Timeline).Distinct().OrderBy(id => id).Select(Timeline).ToList();
             var isOne = ids.Count == 1;
             var text = NearWins.IsWaiting(state, line) ? (isOne ? $"Timeline {ids[0]}: " : $"Timeline{Say("s", "")} {ids[0]} {Say("and", "và")} {ids[1]}: ") + Needs(line)
+                : line.IsEcho ? canWin + (line.Missing.Count == 1 ? "" : Say($", a stone on timeline {Timeline(line.Missing[1].Timeline)}", $", một quân ở timeline {Timeline(line.Missing[1].Timeline)}"))
+                    + Say($", back on board {line.Missing[0].Board} of timeline {Timeline(line.Missing[0].Timeline)}: older moves happen again",
+                        $", về lại bàn {line.Missing[0].Board} của timeline {Timeline(line.Missing[0].Timeline)} rồi diễn lại")
                 : canWin + (NearWins.IsJump(state, line) ? Say($", back on board {line.Due} of timeline {ids[0]}", $", về lại bàn {line.Due} của timeline {ids[0]}")
                     : isOne ? Say($" on timeline {ids[0]}", $" ở timeline {ids[0]}")
                     : Say($" over timelines {ids[0]} and {ids[1]}", $" qua timeline {ids[0]} và {ids[1]}")

@@ -92,6 +92,13 @@ namespace Caro5D.Play
         {
             var due = state.Timelines.First(t => t.Id == state.PlayableTimelines[0]);
             var moves = Promising(due, due.Latest, 0).OrderByDescending(m => m.Worth).Take(Cells).Select(m => m.Move).ToList();
+            // What stops a row that a jump of the other side finishes by moves that happen again. No glance at the boards shows it.
+            if (due == state.NextToJump(side.Opponent()))
+            {
+                var free = due.FreeCells(due.Latest);
+                foreach (var cell in state.EchoWins(side.Opponent()).SelectMany(w => w.Line.Cells).Select(c => c.Cell).Distinct())
+                    if ((free & Bits.Of(cell)).Any) moves.Insert(0, new Move(due.Id, due.Latest.Number, cell));
+            }
             var jumps = new List<(Move Move, int Worth)>();
             foreach (var (timeline, board) in Threats.Past(state, side)) jumps.AddRange(Promising(timeline, board, Glance.MakesFour));
             if (jumps.Count > 0) moves.InsertRange(Math.Min(JumpsAfter, moves.Count), jumps.OrderByDescending(m => m.Worth).Take(Jumps).Select(m => m.Move));

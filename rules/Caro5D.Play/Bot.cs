@@ -23,6 +23,12 @@ namespace Caro5D.Play
         const int StrikeTurns = 2;
 
         /// <summary>
+        /// With moves that happen again a look at a position takes several times as long. With these budgets the computer answers in two
+        /// seconds instead of ten, and won as often in sixty games.
+        /// </summary>
+        const long EchoStrikeBudget = 5_000, EchoHoldBudget = 80_000;
+
+        /// <summary>
         /// Before this many stones there is nothing worth going back to. Easy waits longer, so that a new player has seen the
         /// first board fill up a little.
         /// </summary>
@@ -116,7 +122,7 @@ namespace Caro5D.Play
             if (ThoughtOut() is Move best) return best;
 
             // None of the best stones holds, but another turn may.
-            var holds = Review.Better(state, opponent, HoldBudget);
+            var holds = Review.Better(state, opponent, state.Setup.Echoes ? EchoHoldBudget : HoldBudget);
             if (holds.Count > 0) return holds[0];
 
             // Every ordinary turn loses. In the past the opponent has to win all over again, and the lost boards wait.
@@ -153,12 +159,12 @@ namespace Caro5D.Play
             bool IsSafe(Option option)
             {
                 if (option.Next.ToMove != side)
-                    return option.Next.ToMove != opponent || new StrikeSearch(StrikeBudget).Attack(option.Next, StrikeTurns) != Verdict.Win;
+                    return option.Next.ToMove != opponent || new StrikeSearch(state.Setup.Echoes ? EchoStrikeBudget : StrikeBudget).Attack(option.Next, StrikeTurns) != Verdict.Win;
 
                 // The turn goes on. This stone must leave the others a way to stop every win, also a win on a board that
                 // going back has just made again.
                 var tries = SafeTries;
-                return Threats.Of(option.Next, opponent).Count == 0 || CanEndSafely(option.Next, side, ref tries);
+                return (Threats.Of(option.Next, opponent).Count == 0 && !option.Next.EchoWins(opponent).Any()) || CanEndSafely(option.Next, side, ref tries);
             }
 
             void AddAll(List<Option> to, Timeline timeline, Board board)
@@ -221,6 +227,14 @@ namespace Caro5D.Play
                 if (threat.First == first || threat.Second == first) stops |= threat.Cells;
                 // No stone can come to this line any more.
                 else if (!IsToPlay(threat.First) && (threat.Second < 0 || !IsToPlay(threat.Second))) return false;
+            }
+
+            // A row that a jump finishes by what happens again is stopped on the board beside the new timeline, and nowhere else.
+            foreach (var win in state.EchoWins(side.Opponent()))
+            {
+                var beside = state.NextToJump(side.Opponent());
+                if (timelines[first] == beside) foreach (var cell in win.Line.Cells) stops |= Bits.Of(cell.Cell);
+                else if (!state.PlayableTimelines.Contains(beside.Id)) return false;
             }
 
             var timeline = timelines[first];

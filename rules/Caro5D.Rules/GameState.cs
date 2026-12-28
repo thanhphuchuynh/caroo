@@ -50,6 +50,18 @@ namespace Caro5D.Rules
         }
     }
 
+    /// <summary>A jump that wins by moves that happen again. See <see cref="GameState.EchoWins"/>.</summary>
+    public sealed class EchoWin
+    {
+        /// <summary>The stone that has to come before the jump, on the board beside the new timeline. Null when none is needed.</summary>
+        public Move? First { get; }
+
+        public Move Jump { get; }
+        public Line Line { get; }
+
+        internal EchoWin(Move? first, Move jump, Line line) => (First, Jump, Line) = (first, jump, line);
+    }
+
     /// <summary>A whole game at one moment. Never changes; a move gives a new state.</summary>
     public sealed class GameState
     {
@@ -222,44 +234,8 @@ namespace Caro5D.Rules
                 var result = new List<Timeline>(count + 1);
                 for (var i = 0; i < count; i++)
                     if (Timelines[i] != leaves) result.Add(i == index ? source.WithPlayed(move.Board, move.Cell) : Timelines[i]);
-                result.Insert(side == Side.X ? result.Count : 0, Setup.Echoes && !rotates ? WithEchoes(next) : new Timeline(target, next));
+                result.Insert(side == Side.X ? result.Count : 0, Setup.Echoes && !rotates ? Echo(side, source, next, target, born, PresentNumber!.Value, NextToJump(side)) : new Timeline(target, next));
                 return result;
-            }
-
-            // The moves that followed on the old timeline happen again, up to the last one of the opponent, who may choose anew.
-            // The stones belong to the new timeline. One whose cell is taken vanishes, and so does one that would finish a row on its board, or any row of the opponent.
-            // A row over both timelines of the side that jumped is what the jump was for, and wins.
-            Timeline WithEchoes(Board first)
-            {
-                var alone = new Timeline(target, first);
-                if (LineFinder.Find(new[] { alone }, side) != null) return alone;
-
-                var neighbour = NextToJump(side);
-                var boards = new List<Board> { first };
-                var last = Math.Min(source.Latest.Number, PresentNumber!.Value - 1);
-                for (var number = first.Number; number < last; number++)
-                {
-                    // A rotation moved everything, and what was remembered fits no longer.
-                    var then = source.BoardAt(number + 1)!;
-                    if (then.IsTurned) break;
-
-                    var (now, mover) = (boards[boards.Count - 1], MoverOf(number));
-                    var grows = then.Radius > source.BoardAt(number)!.Radius && now.CanGrow;
-                    var again = then.Added is Cell cell && now.Contains(cell) && !(now.Taken & Bits.Of(cell)).Any
-                        ? now.Place(cell, new Stone(mover, target), grows, born) : null;
-                    var line = again == null ? null : LineFinder.Find(new[] { neighbour, new Timeline(target, again) }, mover);
-                    if (line != null && line.IsCross && mover == side)
-                    {
-                        boards.Add(again!);
-                        return new Timeline(target, boards.ToArray());
-                    }
-                    if (again == null || line != null) again = now.Pass(grows, born);
-                    if (again.IsFull) break;
-                    boards.Add(again);
-                }
-                // The opponent has to answer.
-                while (MoverOf(boards[boards.Count - 1].Number) == side) boards.RemoveAt(boards.Count - 1);
-                return new Timeline(target, boards.ToArray());
             }
 
             MoveResult Succeed(IReadOnlyList<Timeline> next, Line? winningLine, bool usedRotation)
@@ -268,6 +244,154 @@ namespace Caro5D.Rules
                 return new MoveResult(MoveError.None, new GameState(Setup,
                     side == Side.X ? left : x, side == Side.O ? left : o, next, HistoryWith(move), winningLine,
                     isJump && side == Side.X ? born : xJumped, isJump && side == Side.O ? born : oJumped));
+            }
+        }
+
+        /// <summary>
+        /// The moves that followed on the old timeline happen again, up to the last one of the opponent, who may choose anew.
+        /// The stones belong to the new timeline. One whose cell is taken vanishes, and so does one that would finish a row on its
+        /// board, or any row of the opponent. A row over both timelines of the side that jumped is what the jump was for, and wins.
+        /// </summary>
+        /// <param name="first">The board that the jump made.</param>
+        /// <param name="present">The present when the jump is played.</param>
+        /// <param name="neighbour">The timeline that the new one lies next to.</param>
+        static Timeline Echo(Side side, Timeline source, Board first, int target, int born, int present, Timeline neighbour)
+        {
+            var alone = new Timeline(target, first);
+            if (LineFinder.Find(new[] { alone }, side) != null) return alone;
+
+            var boards = new List<Board> { first };
+            var last = Math.Min(source.Latest.Number, present - 1);
+            for (var number = first.Number; number < last; number++)
+            {
+                // A rotation moved everything, and what was remembered fits no longer.
+                var then = source.BoardAt(number + 1)!;
+                if (then.IsTurned) break;
+
+                var (now, mover) = (boards[boards.Count - 1], MoverOf(number));
+                var grows = then.Radius > source.BoardAt(number)!.Radius && now.CanGrow;
+                var again = then.Added is Cell cell && now.Contains(cell) && !(now.Taken & Bits.Of(cell)).Any
+                    ? now.Place(cell, new Stone(mover, target), grows, born) : null;
+                var line = again == null ? null : LineFinder.Find(new[] { neighbour, new Timeline(target, again) }, mover);
+                if (line != null && line.IsCross && mover == side)
+                {
+                    boards.Add(again!);
+                    return new Timeline(target, boards.ToArray());
+                }
+                if (again == null || line != null) again = now.Pass(grows, born);
+                if (again.IsFull) break;
+                boards.Add(again);
+            }
+            // The opponent has to answer.
+            while (MoverOf(boards[boards.Count - 1].Number) == side) boards.RemoveAt(boards.Count - 1);
+            return new Timeline(target, boards.ToArray());
+        }
+
+        /// <summary>
+        /// How this side would win by moves that happen again, without a card: now, or in its next turn if the opponent does nothing
+        /// about it. First those that need only the jump, then those that need a stone on the board beside it before, in the same turn.
+        /// At most one for each old board and each row. Without the rule <see cref="GameSetup.Echoes"/> there are none.
+        /// </summary>
+        public IEnumerable<EchoWin> EchoWins(Side side)
+        {
+            if (!Setup.Echoes || Result != GameResult.InProgress || JumpsLeft(side) == 0) yield break;
+
+            var neighbour = NextToJump(side);
+            var beside = neighbour.Latest;
+            var there = beside.PlayedHere(side);
+            var present = PresentNumber!.Value + (ToMove == side ? 0 : 1);
+
+            // What happens again after each old board: only the stones of this side that were played after it.
+            var target = side == Side.X ? Timelines[Timelines.Count - 1].Id + 1 : Timelines[0].Id - 1;
+            Bits anyAgain = default;
+            var past = new List<(Timeline Source, Board Old, Bits Again, Bits Others)>();
+            foreach (var source in Timelines)
+                for (var number = source.Latest.Number - 1; number >= source.FirstNumber; number--)
+                {
+                    var old = source.BoardAt(number)!;
+                    if (MoverOf(number) != side || !Reaches(side, old)) continue;
+                    var (again, others) = (default(Bits), default(Bits));
+                    for (var later = number + 2; later <= Math.Min(source.Latest.Number, present - 1) && !source.BoardAt(later)!.IsTurned; later++)
+                        if (!(source.BoardAt(later)!.Added is Cell cell)) continue;
+                        else if (MoverOf(later - 1) == side) again |= Bits.Of(cell);
+                        else others |= Bits.Of(cell);
+                    if (!again.Any) continue;
+                    past.Add((source, old, again, others));
+                    anyAgain |= again;
+                }
+            if (past.Count == 0) yield break;
+
+            // A stone before the jump needs a turn that goes on after it.
+            var isDue = neighbour.IsOpen && beside.Number <= present && Timelines.Count(t => t.IsOpen && t.Latest.Number <= present) > 1;
+            var open = isDue ? LineTable.Inside(beside.Radius).Without(beside.Taken) : default;
+
+            // Which cells the new timeline has to have, and which one is missing on the board beside it.
+            var (ready, needy) = (new List<(Bits Row, Bits Missing, Bits All)>(), new List<(Bits, Bits, Bits)>());
+            var (enemies, widest) = (beside.Of(side.Opponent()), Timelines.Max(t => t.Latest.Radius));
+            for (var l = 0; l < LineTable.CountFor(widest); l++)
+            {
+                var line = LineTable.Lines[l];
+                if ((line.All & enemies).Any || !(line.All & there).Any || !(line.All & anyAgain).Any) continue;
+                Split(line.First3, line.Last2);
+                Split(line.First2, line.Last3);
+                Split(line.Last3, line.First2);
+                Split(line.Last2, line.First3);
+
+                void Split(Bits onBeside, Bits onNew)
+                {
+                    if (!onNew.Without(anyAgain).AtMostOne) return;
+                    var missing = onBeside.Without(there);
+                    if (!missing.Any) ready.Add((onNew, missing, line.All));
+                    else if (missing.AtMostOne && !missing.Without(open).Any) needy.Add((onNew, missing, line.All));
+                }
+            }
+            if (ready.Count + needy.Count == 0) yield break;
+
+            foreach (var rows in new[] { ready, needy })
+                foreach (var (source, old, again, others) in past)
+                    foreach (var (row, missing, all) in rows)
+                    {
+                        var fromJump = row.Without(again);
+                        if (!fromJump.AtMostOne || (all & old.Of(side.Opponent())).Any) continue;
+                        // With nothing missing the stone of the jump takes the cell of a stone that comes in the way, or lies where it changes
+                        // nothing. All those cells are alike, so a few of them are enough.
+                        var free = LineTable.Inside(old.Radius).Without(old.Taken | source.PlayedFrom(old.Number));
+                        var tries = fromJump.Any ? fromJump & free : (free & others & all) | FirstOf(free.Without(again | others));
+                        if (tries.Any && Win(source, old, tries, row, missing) is EchoWin win) yield return win;
+                    }
+
+            EchoWin? Win(Timeline source, Board old, Bits tries, Bits row, Bits missing)
+            {
+                var born = History.Count + 1;
+                var (first, next) = ((Move?)null, neighbour);
+                if (missing.Any)
+                {
+                    var cell = CellsOf(missing, beside.Radius).Single();
+                    first = new Move(neighbour.Id, beside.Number, cell);
+                    next = neighbour.WithNext(cell, beside.Place(cell, new Stone(side, neighbour.Id), false, born));
+                }
+                foreach (var cell in CellsOf(tries, old.Radius))
+                {
+                    var made = Echo(side, source, old.Place(cell, new Stone(side, target), false, born), target, born, present, next);
+                    if (!row.Without(made.Latest.PlayedHere(side)).Any && LineFinder.Find(new[] { next, made }, side) is Line line && line.IsCross)
+                        return new EchoWin(first, new Move(source.Id, old.Number, cell), line);
+                }
+                return null;
+            }
+
+            static Bits FirstOf(Bits cells)
+            {
+                Bits few = default;
+                for (var (i, left) = (0, 3); i < 121 && left > 0; i++)
+                    if ((cells & Bits.At(i)).Any) (few, left) = (few | Bits.At(i), left - 1);
+                return few;
+            }
+
+            static IEnumerable<Cell> CellsOf(Bits cells, int radius)
+            {
+                for (var y = -radius; y <= radius; y++)
+                    for (var x = -radius; x <= radius; x++)
+                        if ((cells & Bits.Of(new Cell(x, y))).Any) yield return new Cell(x, y);
             }
         }
 

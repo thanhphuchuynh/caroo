@@ -64,7 +64,8 @@ namespace Caro5D.Play
         Overlay(GameState state, int index, IEnumerable<NearWin> rows, IEnumerable<NearWin> waiting)
         {
             (Lower, Upper) = (state.Timelines[index].Id, state.Timelines[index + 1].Id);
-            Rows = rows.Where(r => LiesOn(r.Cells.Select(c => c.Timeline))).ToList();
+            // What a jump would make happen again is not on these two boards yet.
+            Rows = rows.Where(r => !r.IsEcho && LiesOn(r.Cells.Select(c => c.Timeline))).ToList();
             Waiting = waiting.Where(r => LiesOn(r.Cells.Select(c => c.Timeline))).ToList();
             Win = state.WinningLine is Line win && LiesOn(win.Cells.Select(c => c.Timeline)) ? win : null;
             Five = Win != null ? null : Play.Five.On(state.Timelines[index], state.Timelines[index + 1]);

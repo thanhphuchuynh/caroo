@@ -88,6 +88,115 @@ namespace Caro5D.Rules.Tests
             Assert.That(GameRecord.Read(GameRecord.Write(state)).Result, Is.EqualTo(GameResult.XWins));
         }
 
+        /// <summary>X can go back to board 0 of timeline 0 and win with what happens again. It is O's turn, one round earlier.</summary>
+        static GameState Threatened() =>
+            After(Setup(), Both("3 3, 0 2, -1 2, 3 0, -2 2, 0 -3", "0 2, -3 -3, 1 2, 3 -3, 2 2, 0 -1").Take(10).ToArray());
+
+        /// <summary>All stones that were tried on every open old board: what a search without any shortcut finds.</summary>
+        static bool CanWinByAnEcho(GameState state) => state.LegalMoves().Any(m => state.IsOld(m.Timeline, m.Board) && m.Card == Card.None
+            && state.TryApply(m).State is GameState next && next.WinningLine is Line line && line.IsCross);
+
+        static bool CanWinByAStoneAndAnEcho(GameState state)
+        {
+            var beside = state.NextToJump(state.ToMove!.Value);
+            return state.LegalMoves().Where(m => m.Timeline == beside.Id && m.Board == beside.Latest.Number && m.Card == Card.None)
+                .Select(m => state.TryApply(m).State).Any(next => next.ToMove == state.ToMove && CanWinByAnEcho(next));
+        }
+
+        [Test]
+        public void AWinByAnEchoIsSeenATurnAhead()
+        {
+            var state = Threatened();
+            Assert.That(state.ToMove, Is.EqualTo(Side.O));
+            Assert.That(state.EchoWins(Side.X).Select(w => w.Jump.ToString()), Does.Contain("0 0 0 2"));
+            Assert.That(state.EchoWins(Side.O), Is.Empty);
+        }
+
+        [Test]
+        public void TheWarningNamesTheBoardAndMarksTheRow()
+        {
+            var state = Threatened();
+            var near = NearWins.Of(state, Side.X).Single(n => n.IsEcho);
+            Assert.That(near.Missing.Single(), Is.EqualTo(new Spot(0, 0, new Cell(0, 2))));
+            Assert.That(near.Cells.Where(c => c.Timeline == 1).Select(c => c.Board).Distinct(), Is.EqualTo(new[] { 5 }));
+            var said = Enumerable.Range(0, NearWins.Closest(state, Side.X).Count).Select(i => Texts.Danger(state, i)).ToList();
+            Assert.That(Overlay.Of(state).SelectMany(o => o.Rows), Has.None.Matches<NearWin>(n => n.IsEcho));
+            Assert.That(said, Has.Some.Contains("X can win next turn, back on board 0 of timeline 0: older moves happen again"));
+        }
+
+        [Test]
+        public void AStoneOnTheRowBesideItStopsAnEcho()
+        {
+            var state = Threatened().TryApply(Move.Parse("0 5 0 -3")).State;
+            Assert.That(state.EchoWins(Side.X), Is.Not.Empty);
+            // Off the row, and on it. Three stones of X lie there already, so only the cells next to them are left.
+            Assert.That(state.TryApply(Move.Parse("1 5 0 -1")).State.EchoWins(Side.X), Is.Not.Empty);
+            Assert.That(state.TryApply(Move.Parse("1 5 -1 2")).State.EchoWins(Side.X).Select(w => w.Line.Cells.Min(c => c.Cell.X)), Has.None.EqualTo(-2));
+        }
+
+        // From games of a computer that did not know the rule. It is about to lose to a jump, and nothing else shows it.
+        [Test]
+        public void TheComputerDoesNotLeaveAnEchoOpen([Values(Level.Normal, Level.Hard)] Level level, [Values(
+            "0|0 0 1 0, 1 0 2 0, 0 1 -1 -1, 1 1 2 2, 1 2 1 1, 0 2 -1 1, 0 3 1 1, 0 3 -2 -2",
+            "9|0 0 -1 1, 1 0 -1 1, 0 1 -1 -1, 1 1 0 0, 1 2 -1 -1, 0 2 0 0, 1 3 -1 0, 0 3 1 2, 1 4 -2 -1",
+            "2|0 0 0 0, 1 0 2 0, 0 1 1 -1, 1 1 2 1, 0 2 1 1, 1 2 -1 -2, 1 3 1 2, 0 3 -2 -1, 0 4 0 1, 1 4 0 -1, 0 5 0 -1, 0 1 -3 -1, -1 4 -1 -1, -1 5 -2 -2",
+            "24|1 0 -2 -1, 0 0 -2 -3, 1 1 -2 1, 0 1 0 -1, 0 2 2 -1, 1 2 2 0, 0 3 0 0, 0 1 0 -2, -1 2 0 -1, 1 3 2 -2, -1 3 1 0, 1 4 0 0, 0 4 2 0, -1 4 2 -2, 0 5 0 -2, -1 5 2 0, 0 5 0 2")] string game)
+        {
+            for (var seed = 1; seed <= 2; seed++)
+            {
+                var (state, bot) = (After(Opening.On(Setup(), int.Parse(game.Split('|')[0])), game.Split('|')[1].Split(", ")), new Bot(seed, level));
+                var side = state.ToMove;
+                while (state.ToMove == side) state = state.TryApply(bot.Choose(state)).State;
+                Assert.That(state.WinningLine != null || !CanWinByAnEcho(state) && !CanWinByAStoneAndAnEcho(state), $"seed {seed}: {state.History[^2]}, {state.History[^1]}");
+            }
+        }
+
+        [Test]
+        public void TheComputerWinsByAnEcho()
+        {
+            var state = Threatened();
+            foreach (var move in new[] { "0 5 0 -3", "1 5 0 -1" }) state = state.TryApply(Move.Parse(move)).State;
+            Assert.That(state.TryApply(new Bot(1).Choose(state)).State.Result, Is.EqualTo(GameResult.XWins));
+        }
+
+        [Test]
+        public void TheShortcutsMissNoWinByAnEcho()
+        {
+            var (found, prepared) = (0, 0);
+            for (var seed = 1; seed <= 150; seed++)
+            {
+                var random = new Random(seed);
+                var state = GameState.Start(Setup(seed % 3 == 0 ? 1 : 0));
+                for (var i = 0; i < 90 && state.ToMove is Side side; i++)
+                {
+                    // Close together, so that rows come to be.
+                    var due = state.Timelines.First(t => t.Id == state.PlayableTimelines[0]);
+                    var jumps = state.Timelines.SelectMany(t => t.Boards.Where(b => state.IsOpen(side, t.Id, b.Number)).Select(b => (t.Id, b.Number))).ToList();
+                    var (timeline, board) = jumps.Count > 0 && random.Next(15) == 0 ? jumps[random.Next(jumps.Count)] : (due.Id, due.Latest.Number);
+                    var result = state.TryApply(new Move(timeline, board, new Cell(random.Next(-2, 3), random.Next(-2, 3)), random.Next(20) == 0 ? Card.Rotate90 : Card.None));
+                    if (result.Error != MoveError.None) continue;
+                    state = result.State;
+                    if (state.ToMove == null || i % 3 != 0) continue;
+                    var wins = state.EchoWins(state.ToMove.Value).ToList();
+                    foreach (var win in wins)
+                    {
+                        var ready = win.First == null ? state : state.TryApply(win.First).State;
+                        Assert.That(ready.TryApply(win.Jump).State.WinningLine?.IsCross, Is.True, $"seed {seed}: {win.First}, {win.Jump}");
+                    }
+                    if (i % 15 == 0 && state.PlayableTimelines.Contains(state.NextToJump(state.ToMove.Value).Id) && !CanWinByAnEcho(state))
+                    {
+                        var can = CanWinByAStoneAndAnEcho(state);
+                        Assert.That(wins.Count > 0, Is.EqualTo(can), $"seed {seed}, stone {i}, with a stone before");
+                        if (can) prepared++;
+                    }
+                    wins.RemoveAll(w => w.First != null);
+                    Assert.That(wins.Count > 0, Is.EqualTo(CanWinByAnEcho(state)), $"seed {seed}, stone {i}");
+                    if (wins.Count > 0) found++;
+                }
+            }
+            Assert.That((found > 5, prepared > 5), Is.EqualTo((true, true)), $"{found}, {prepared}");
+        }
+
         [Test]
         public void ARotationEndsTheEcho()
         {

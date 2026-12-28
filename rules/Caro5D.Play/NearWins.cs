@@ -13,14 +13,28 @@ namespace Caro5D.Play
         /// <summary>The five cells, in order.</summary>
         public IReadOnlyList<Spot> Cells { get; }
 
-        /// <summary>One cell, or one on each of two boards.</summary>
+        /// <summary>One cell, or one on each of two boards. With an echo the stone that goes back comes first.</summary>
         public IReadOnlyList<Spot> Missing { get; }
+
+        /// <summary>
+        /// The boards that the row lies on. With <paramref name="onlyWhereItStops"/> an echo has only the one where a stone is in its way, because
+        /// the old board can be far away from it.
+        /// </summary>
+        public IReadOnlyList<(int Timeline, int Board)> Boards(bool onlyWhereItStops = false) => Cells.Select(c => (c.Timeline, c.Board)).Distinct()
+            .Where(b => !onlyWhereItStops || !IsEcho || b != (Missing[0].Timeline, Missing[0].Board)).ToList();
 
         /// <summary>The number of the board that has to be played last.</summary>
         public int Due => Missing.Max(m => m.Board);
 
-        internal NearWin(Side side, IReadOnlyList<Spot> cells, IReadOnlyList<Spot> missing)
+        /// <summary>
+        /// True when going back makes older moves happen again, and those finish the row. Its cells on the timeline that does not exist yet
+        /// are shown on the old board that it would come from.
+        /// </summary>
+        public bool IsEcho { get; }
+
+        internal NearWin(Side side, IReadOnlyList<Spot> cells, IReadOnlyList<Spot> missing, bool isEcho = false)
         {
+            IsEcho = isEcho;
             Side = side;
             Cells = cells;
             Missing = missing;
@@ -32,7 +46,20 @@ namespace Caro5D.Play
         /// <summary>Every line the side can finish in its next turn if nobody stops it. Empty when the game is over.</summary>
         public static IReadOnlyList<NearWin> Of(GameState state, Side side)
         {
-            return Reach(state, side) is int last ? Find(state, side, last, canJump: true) : new List<NearWin>();
+            return Reach(state, side) is int last ? Find(state, side, last, canJump: true).Concat(Echoes(state, side)).ToList() : new List<NearWin>();
+        }
+
+        /// <summary>The rows that a jump would finish by what happens again. Of the old boards that lead to the same row only the latest.</summary>
+        static IEnumerable<NearWin> Echoes(GameState state, Side side)
+        {
+            var beside = state.NextToJump(side);
+            var wins = state.EchoWins(side).ToList();
+            // Those that need a stone before the jump are only worth a look when there is none without.
+            if (wins.Any(w => w.First == null)) wins.RemoveAll(w => w.First != null);
+            return wins.OrderByDescending(w => w.Jump.Board)
+                .GroupBy(w => string.Join(" ", w.Line.Cells.Select(c => $"{c.Timeline == beside.Id}{c.Cell}"))).Select(g => g.First())
+                .Select(w => new NearWin(side, w.Line.Cells.Select(c => c.Timeline == beside.Id ? new Spot(beside.Id, beside.Latest.Number, c.Cell)
+                    : new Spot(w.Jump.Timeline, w.Jump.Board, c.Cell)).ToArray(), new[] { w.Jump, w.First }.OfType<Move>().Select(m => new Spot(m.Timeline, m.Board, m.Cell)).ToArray(), isEcho: true));
         }
 
         /// <summary>
