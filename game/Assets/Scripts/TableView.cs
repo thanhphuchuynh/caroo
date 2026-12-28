@@ -142,8 +142,11 @@ namespace Caro5D.Game
         readonly List<(int Number, Sketch.Part Board)> leavingParts = new List<(int, Sketch.Part)>();
         float leavingClock, leavingFrom;
 
+        /// <summary>How long the timeline that goes has to make room before the stone flies, or 0 when a preview has already moved it.</summary>
+        float makesRoom;
+
         /// <summary>How long it takes to go, from where it was and from where the preview held it.</summary>
-        const float LeavingSeconds = 1.1f, LeavingRestSeconds = .7f;
+        const float LeavingSeconds = 1.1f, LeavingRestSeconds = .7f, RoomSeconds = .3f;
 
         /// <summary>How many of them are kept.</summary>
         public int KeptBoards => oldBoards.Count;
@@ -176,6 +179,9 @@ namespace Caro5D.Game
 
         /// <summary>Seconds from one cell of the winning row to the next, and how much longer where the row goes to another board.</summary>
         const float CellSeconds = .12f, BoardSeconds = .25f;
+
+        /// <summary>What lies over the table and keeps its place on it.</summary>
+        public VisualElement Names => names;
 
         public Table Table { get; private set; } = null!;
 
@@ -299,6 +305,8 @@ namespace Caro5D.Game
                 if (shown.Timelines.Count > 1)
                     AddPin(null, Centre(timeline.Id, timeline.Latest.Number) + new Vector2(Half(timeline.Latest) + TapeEnd, 0), Texts.Timeline(timeline.Id), "timeline", 0)
                         .Element.Q<Label>().style.backgroundColor = (Color)Palette.Tag(MakerOf(timeline.Id));
+                if (nearWins && shown.Timelines.Count > 1 && shown.ToMove != null && Leads.Of(timeline) is Side ahead)
+                    AddPin(null, Centre(timeline.Id, timeline.Latest.Number) + new Vector2(Half(timeline.Latest) + TapeEnd, -2.2f), Texts.Ahead(ahead), "ahead", NumbersFrom, Palette.Light(ahead));
                 foreach (var board in timeline.Boards)
                 {
                     var centre = Centre(timeline.Id, board.Number);
@@ -381,6 +389,7 @@ namespace Caro5D.Game
             }
             var taken = shown.History.Count > 0 ? Table.Arrows[Table.Arrows.Count - 1].Stone.Timeline : leaving.Id;
             var way = shown != before ? motion!.WayAt(clock)
+                : leavingClock < 0 && makesRoom > 0 ? Mathf.SmoothStep(0, 1, (leavingClock + makesRoom) / RoomSeconds)
                 : Mathf.Lerp(leavingFrom, 2, Mathf.SmoothStep(0, 1, leavingClock / (leavingFrom == 0 ? LeavingSeconds : LeavingRestSeconds)));
             Vector2 Place(int board) => Vector2.LerpUnclamped(Centre(taken, board), Centre(leaving.Id, board), way);
 
@@ -439,6 +448,30 @@ namespace Caro5D.Game
             if (!IsMoving) return;
             clock = float.MaxValue;
             Animate();
+        }
+
+        /// <summary>
+        /// Everything that the last move sets in motion waits this long, because its stone is still on its way back in time. Meanwhile
+        /// its new board has a name that says what it is.
+        /// </summary>
+        /// <param name="wasHeld">The timeline that goes was held half gone by a preview, and goes on from there.</param>
+        public void HoldBack(float seconds, bool wasHeld)
+        {
+            if (!IsMoving) return;
+            clock -= seconds;
+            leavingClock -= seconds;
+            if (!IsWinDrawn) winClock -= seconds;
+            // It makes room first, and goes when the stone is there.
+            (leavingFrom, makesRoom) = (1, wasHeld ? 0 : seconds);
+            Animate();
+        }
+
+        /// <summary>Below the board that the last jump made, until something else is drawn.</summary>
+        public void NameNewTimeline()
+        {
+            var made = motion!.Stone;
+            AddPin(Centre(made.Timeline, made.Board), new Vector2(0, -Table.BoardSize / 2 - TextGap), Texts.NewTimeline, "born", 0).Element.Q<Label>().style.backgroundColor = (Color)Palette.Tag(MakerOf(made.Timeline));
+            placedVersion = -1;
         }
 
         /// <summary>Stops the movement at a moment, for pictures.</summary>

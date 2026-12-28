@@ -88,6 +88,12 @@ namespace Caro5D.Play
         /// <summary>What going back in time costs a side that has a timeline of its own already.</summary>
         public static string DriftsAway(int timeline) => Say($"Timeline {Timeline(timeline)} drifts away", $"Timeline {Timeline(timeline)} trôi đi");
 
+        /// <summary>Next to the name of a timeline.</summary>
+        public static string Ahead(Side side) => Say($"{side} is ahead", $"{side} đang hơn");
+
+        /// <summary>On the board of a jump that was just played.</summary>
+        public static string NewTimeline => Say("New timeline", "Timeline mới");
+
         /// <summary>What the pending move leads to, line by line.</summary>
         public static IReadOnlyList<string> Preview(GameState before, Pending pending)
         {

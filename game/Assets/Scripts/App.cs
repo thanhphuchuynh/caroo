@@ -889,13 +889,96 @@ namespace Caro5D.Game
             else Refresh(pending != null && SpotOf(pending) == SpotOf(Session.Pending) ? MotionStart.Card : MotionStart.Move);
             Pay(fresh);
 
-            if (isPlayed) Rig.Glide(() => LookAfterMove(state, pending != null));
+            var jump = isPlayed && ShowsJourneys && !IsStill && Session.State.History.Count == state.History.Count + 1 ? new Step(state, Session.State) : (Step?)null;
+            if (jump is Step back && back.IsJump) SetOut(back, state, pending != null);
+            else if (isPlayed) Rig.Glide(() => LookAfterMove(state, pending != null));
             if (isPlayed) PlanNext();
             else if (Session.Pending != pending) Rig.Glide(Session.Pending != null ? (Action)LookAtPreview : LookAgain);
         }
 
+        /// <summary>For a film, which has a camera of its own.</summary>
+        public bool ShowsJourneys { get; set; } = true;
+
+        /// <summary>How long a stone flies back in time, and how long the boards are looked at from far away after it has made its board.</summary>
+        const float FlightSeconds = .75f, WideSeconds = 1.1f;
+
+        /// <summary>
+        /// Somebody has just gone back in time: when that began, when it is over, and what to look at then. Whatever the player does
+        /// meanwhile ends it at once.
+        /// </summary>
+        sealed class Journey
+        {
+            public float Began, Ends;
+            public bool IsNamed;
+            public Flight Stone = null!;
+            public Action Land = null!;
+        }
+        Journey? journey;
+
+        /// <summary>True while a journey back in time is shown.</summary>
+        public bool IsOnJourney => journey != null;
+
+        /// <summary>
+        /// The camera moves away until the present, the old board and the new timeline are all seen. The stone flies back, and only
+        /// then the new timeline grows out of the old board.
+        /// </summary>
+        void SetOut(Step jump, GameState before, bool wasPreviewed)
+        {
+            Refresh(MotionStart.Move);
+            var left = before.Timelines.Single(t => t.Id == jump.Move.Timeline).Latest.Number;
+            var tree = Session.State.Timelines.Select(t => (t.Id, t.Latest.Number)).ToList();
+            // Also when that timeline drifts away now: until the stone is there it still lies beside the others.
+            tree.Add((jump.Move.Timeline, jump.Move.Board));
+            tree.Add((jump.Move.Timeline, left));
+            tree = tree.Distinct().ToList();
+            Rig.Remember();
+            Rig.Glide(() => Rig.Frame(Corners(tree).Concat(View.EndsOfNames()).ToList(), 0, Rig.WideCell));
+            var from = new Spot(jump.Move.Timeline, left, jump.Move.Cell);
+            var to = new Spot(from.Timeline, jump.Move.Board, jump.Move.Cell);
+            View.HoldBack(FlightSeconds, wasPreviewed);
+            journey = new Journey
+            {
+                Began = Clock.Now, Ends = Clock.Now + View.TimeLeft + View.WinTimeLeft + WideSeconds, Stone = new Flight(View.Names, jump.Side, from, to),
+                Land = () =>
+                {
+                    // When everything can be read from here, the player keeps seeing where the timelines part.
+                    if (Session.State.WinningLine == null && Rig.CellWidth >= SmallestCell && DueBoards().All(b => IsVisible(b, 0))) return;
+                    Rig.Glide(() =>
+                    {
+                        Rig.GoBack();
+                        LookAfterMove(before, wasPreviewed);
+                    });
+                },
+            };
+        }
+
+        void FollowTheJourney()
+        {
+            if (journey == null) return;
+            if (pressedAt != null) EndJourney();
+            else if (Clock.Now < journey.Ends)
+            {
+                journey.Stone.Show(View, Rig, (Clock.Now - journey.Began) / FlightSeconds);
+                if (journey.IsNamed || View.IsMoving) return;
+                journey.IsNamed = true;
+                View.NameNewTimeline();
+            }
+            else
+            {
+                var land = journey.Land;
+                EndJourney();
+                land();
+            }
+        }
+
+        void EndJourney()
+        {
+            journey?.Stone.End();
+            journey = null;
+        }
+
         /// <summary>True while something moves, or is going to happen by itself.</summary>
-        public bool IsBusy => planned != null || (!IsStill && (View.IsMoving || Rig.IsGliding));
+        public bool IsBusy => planned != null || journey != null || (!IsStill && (View.IsMoving || Rig.IsGliding));
 
         /// <summary>
         /// The Eraser of a run: the last turn that the computer answered comes back, with the answer, also when that answer
@@ -1036,6 +1119,8 @@ namespace Caro5D.Game
 
             // Time to see what was played before, and the row that won.
             plannedAt = Clock.Now + View.TimeLeft + View.WinTimeLeft + (isAnswer ? .7f : 1.1f);
+            // Nobody answers before the journey back in time is over.
+            if (journey != null) plannedAt = Mathf.Max(plannedAt, journey.Ends + .4f);
             if (planned == null) LookAtTargets();
             else if (IsStill && !Session.IsRemote) DoPlanned();
         }
@@ -1132,6 +1217,7 @@ namespace Caro5D.Game
 
         public void LightOff()
         {
+            EndJourney();
             if (planned == (Action)NextLight) planned = null;
             if (!View.IsLit) return;
             View.Light(null);
@@ -1524,7 +1610,11 @@ namespace Caro5D.Game
                 // A finger leaves the screen after every tap, and what it marked stays.
                 if (!IsTouch) View.Hover(null);
             });
-            surface.RegisterCallback<WheelEvent>(e => Rig.Zoom(e.mousePosition, Mathf.Clamp(Mathf.Exp(-.03f * e.delta.y), .8f, 1.25f)));
+            surface.RegisterCallback<WheelEvent>(e =>
+            {
+                EndJourney();
+                Rig.Zoom(e.mousePosition, Mathf.Clamp(Mathf.Exp(-.03f * e.delta.y), .8f, 1.25f));
+            });
         }
 
         void Update()
@@ -1532,6 +1622,7 @@ namespace Caro5D.Game
             if (Hud == null) return;
             Speaker.Update();
             FollowTheWin();
+            FollowTheJourney();
             FollowOnline();
             if (planned != null && MayGoOn) DoPlanned();
             if (reviewing != null && reviewing.IsCompleted) ShowSlip();

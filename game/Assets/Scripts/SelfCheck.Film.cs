@@ -43,14 +43,6 @@ namespace Caro5D.Game
             public Func<Vector3>? Place;
         }
 
-        /// <summary>A stone that flies back along the time, with a trail behind it.</summary>
-        sealed class Flight
-        {
-            public float From, To;
-            public Spot Start, End;
-            public List<VisualElement> Stones = new List<VisualElement>();
-        }
-
         /// <summary>Before everything else in a frame: time goes on, and the camera is where the script says.</summary>
         [DefaultExecutionOrder(-1000)]
         sealed class Director : MonoBehaviour
@@ -58,7 +50,7 @@ namespace Caro5D.Game
             public App App = null!;
             public List<Key> Keys = new List<Key>();
             public readonly List<Line> Lines = new List<Line>();
-            public readonly List<Flight> Flights = new List<Flight>();
+            public readonly List<(float From, float To, Flight Stone)> Flights = new List<(float, float, Flight)>();
             public readonly List<float> Hits = new List<float>();
             public readonly List<(float At, float Dark)> Dark = new List<(float, float)>();
             public VisualElement Curtain = null!;
@@ -92,20 +84,7 @@ namespace Caro5D.Game
                     if (line.Place != null && line.Strip.style.visibility == Visibility.Visible) Put(line.Strip, App.Rig.ToPanel(line.Place()));
                 }
 
-                foreach (var flight in Flights)
-                    for (var i = 0; i < flight.Stones.Count; i++)
-                    {
-                        // Each stone of the trail is where the first one was a moment ago.
-                        var (stone, part) = (flight.Stones[i], (now - .055f * i - flight.From) / (flight.To - flight.From));
-                        var isSeen = part >= 0 && now < flight.To + .3f && part < 1.02f;
-                        stone.style.visibility = isSeen ? Visibility.Visible : Visibility.Hidden;
-                        if (!isSeen) continue;
-                        var way = Mathf.SmoothStep(0, 1, part);
-                        var (a, b) = (App.Rig.ToPanel(App.View.InSpace(flight.Start)), App.Rig.ToPanel(App.View.InSpace(flight.End)));
-                        var high = 4 * way * (1 - way);
-                        Put(stone, Vector2.Lerp(a, b, way) + Vector2.down * (high * .32f * (a - b).magnitude));
-                        stone.style.scale = new Scale(Vector2.one * (App.Rig.CellWidth / 60 * (1 + 2.2f * high) * (1 - .05f * i)));
-                    }
+                foreach (var (from, to, stone) in Flights) stone.Show(App.View, App.Rig, (now - from) / (to - from));
 
                 var after = Dark.FindIndex(d => d.At > now);
                 Curtain.style.opacity = after < 0 ? Dark[Dark.Count - 1].Dark : after == 0 ? Dark[0].Dark
@@ -221,22 +200,7 @@ namespace Caro5D.Game
                     return CameraRig.OnDesk(app.View.Table.Centre(timeline, board).ToUnity() + away);
                 } });
             }
-            void Fly(float at, float to, Spot start, Spot end)
-            {
-                var flight = new Flight { From = at, To = to, Start = start, End = end };
-                for (var i = 0; i < 9; i++)
-                {
-                    var x = Drawings.Glyph(Side.X, "glyph");
-                    x.pickingMode = PickingMode.Ignore;
-                    x.style.position = Position.Absolute;
-                    x.style.width = x.style.height = 60;
-                    x.style.translate = new Translate(-30, -30);
-                    x.style.opacity = i == 0 ? 1 : .42f * (1 - i / 9f);
-                    stage.Insert(0, x);
-                    flight.Stones.Add(x);
-                }
-                director.Flights.Add(flight);
-            }
+            void Fly(float at, float to, Spot start, Spot end) => director.Flights.Add((at, to, new Flight(stage, Side.X, start, end)));
             IEnumerator At(float beat)
             {
                 while (director.Now < beat - .01f) yield return null;
@@ -346,6 +310,7 @@ namespace Caro5D.Game
 
             // ---- And what happens.
             app.HidesWayBack = true;
+            app.ShowsJourneys = false;
             if (app.ShowNearWins) app.ToggleNearWins();
             Set(noCards);
             director.enabled = true;

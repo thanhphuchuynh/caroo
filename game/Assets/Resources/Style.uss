@@ -29,6 +29,27 @@
     translate: 0 -50%;
 }
 
+/* Which side has the longer row there. */
+.pin > .ahead {
+    font-size: 13px;
+    padding: 1px 7px;
+    border-radius: 9px;
+    -unity-font-style: bold;
+    background-color: rgb(52, 38, 30);
+    translate: 0 -50%;
+}
+
+/* On the board that a jump has just made. */
+.pin > .born {
+    font-size: 20px;
+    padding: 4px 14px;
+    border-radius: 3px;
+    -unity-font-style: bold;
+    color: rgb(40, 30, 22);
+    rotate: -3deg;
+    translate: -50% -50%;
+}
+
 /* Over a timeline that the previewed move would send away. */
 .pin > .leaving {
     font-size: 14px;

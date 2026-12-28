@@ -1483,7 +1483,41 @@ namespace Caro5D.Game
                     Debug.LogError($"the preview shows {app.View.Leaving} leaving, says \"{string.Join(", ", says)}\" there and \"{string.Join(", ", cost)}\" on its page");
                 yield return Picture("goes");
                 yield return Click(app, "confirm");
+                // For a strip of pictures of the journey, a quarter of a second apart. The check ends there.
+                if (Moves && Argument("-strip") is string strip)
+                {
+                    // From now on, and nothing moves while a picture is taken.
+                    var now = Clock.Now;
+                    Clock.Hold(app.Rig.Surface.panel);
+                    Clock.Advance(now);
+                    Clock.Advance(0);
+                    for (var picture = 0; picture < 12; picture++)
+                    {
+                        yield return Shoot(Path.Combine(strip, $"{picture:D2}.png"));
+                        for (var i = 0; i < 15; i++)
+                        {
+                            Clock.Advance(1 / 60f);
+                            yield return null;
+                        }
+                        Clock.Advance(0);
+                    }
+                    yield break;
+                }
                 if (Moves && app.View.Leaving != 1) Debug.LogError("the timeline is gone at once, and nobody saw it go");
+                if (Moves && !app.IsOnJourney) Debug.LogError("nobody saw the stone go back in time");
+                if (Moves)
+                {
+                    yield return WaitUntil(() => !app.Rig.IsGliding, "the camera to move away");
+                    yield return Picture("journey");
+                    // From far away the present, the old board and the new timeline are all in the window.
+                    var panel = new Rect(Vector2.zero, app.Rig.PanelSize);
+                    foreach (var timeline in app.Session.State.Timelines)
+                        if (!panel.Contains(app.Rig.ToPanel(app.View.InSpace(new Spot(timeline.Id, timeline.Latest.Number, new Cell(0, 0))))))
+                            Debug.LogError($"timeline {timeline.Id} is not seen on the journey");
+                    yield return WaitUntil(() => !app.View.IsMoving, "the new timeline");
+                    for (var i = 0; i < 3; i++) yield return null;
+                    if (!root.Q("names").Query<Label>(className: "born").ToList().Any(l => IsShown(l) && l.text == Texts.NewTimeline)) Debug.LogError("the new timeline has no name");
+                }
                 if (Moves && Argument("-pictures") is string folder) yield return Shoot(Path.Combine(folder, "drifting.png"));
                 yield return WaitUntil(() => app.View.Leaving == null, "the old timeline to drift out of sight");
                 yield return WaitUntil(() => !app.IsBusy && !app.Session.IsComputersTurn, "the computer");
