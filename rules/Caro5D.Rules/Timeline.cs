@@ -25,6 +25,14 @@ namespace Caro5D.Rules
         {
         }
 
+        /// <summary>A timeline that comes to be with several boards at once, each made by the stone that was added to it.</summary>
+        internal Timeline(int id, Board[] boards)
+            : this(id, boards[0].Number, boards, new Bits[boards.Length])
+        {
+            for (var i = 1; i < boards.Length; i++)
+                if (boards[i].Added is Cell cell) playedFrom[i - 1] = Bits.Of(cell);
+        }
+
         Timeline(int id, int firstNumber, Board[] boards, Bits[] playedFrom)
         {
             Id = id;

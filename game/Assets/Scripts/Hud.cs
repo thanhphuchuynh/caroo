@@ -113,7 +113,7 @@ namespace Caro5D.Game
         readonly App app;
         readonly Hand[] hands;
         readonly VisualElement game, turn, preview, start, rules, leave, ruler;
-        readonly Label status, todo, message, tally, score, levelTally;
+        readonly Label status, todo, message, tally, score, levelTally, aboutInterference;
         readonly VisualElement pops;
         int popped;
 
@@ -133,7 +133,7 @@ namespace Caro5D.Game
         readonly VisualElement signs;
         readonly VisualElement legend;
         readonly Label lowerSheet, upperSheet;
-        readonly Button nearWins, look, light, undo, again, firstGame, fullGame, twoTimelines, sound;
+        readonly Button nearWins, look, light, undo, again, firstGame, fullGame, twoTimelines, interference, sound;
 
         /// <summary>Any button was pressed, before it does what it is for.</summary>
         public static event Action? Pressed;
@@ -257,10 +257,13 @@ namespace Caro5D.Game
             ChooseOpponent(Side.O);
             ChooseLevel(App.RememberedLevel());
             var sets = Box(setup, "sets", "row");
-            firstGame = Button(sets, "first-game", Texts.FirstGame, () => Choose(With(GameSetup.First, Chosen.Timelines)));
-            fullGame = Button(sets, "full-game", Texts.FullGame, () => Choose(With(GameSetup.Default, Chosen.Timelines)));
-            twoTimelines = Button(sets, "two-timelines", Texts.TwoTimelines, () => Choose(With(Chosen, 3 - Chosen.Timelines)));
-            static GameSetup With(GameSetup hands, int timelines) => new GameSetup(hands.X, hands.O, timelines);
+            firstGame = Button(sets, "first-game", Texts.FirstGame, () => Choose(With(GameSetup.First, Chosen.Timelines, Chosen.Echoes)));
+            fullGame = Button(sets, "full-game", Texts.FullGame, () => Choose(With(GameSetup.Default, Chosen.Timelines, Chosen.Echoes)));
+            twoTimelines = Button(sets, "two-timelines", Texts.TwoTimelines, () => Choose(With(Chosen, 3 - Chosen.Timelines, false)));
+            // Without cards the rows over two timelines matter more with this rule, so it begins that way.
+            interference = Button(sets, "interference", Texts.Interference, () => Choose(With(Chosen.Echoes ? Chosen : GameSetup.First, 2, !Chosen.Echoes)));
+            aboutInterference = Named(Text(setup, Texts.AboutInterference, "small"), "about-interference");
+            static GameSetup With(GameSetup hands, int timelines, bool echoes) => new GameSetup(hands.X, hands.O, timelines, echoes: echoes);
             var more = Box(card, "more", "row");
             online = Button(more, "online", Texts.PlayOnline, PressOnline);
             Button(more, "puzzles", Texts.Puzzles, ShowPuzzles);
@@ -612,6 +615,8 @@ namespace Caro5D.Game
             firstGame.EnableInClassList("on", setup.X.ExpandCards == 0);
             fullGame.EnableInClassList("on", setup.X.ExpandCards > 0);
             twoTimelines.EnableInClassList("on", setup.Timelines == 2);
+            interference.EnableInClassList("on", setup.Echoes);
+            Show(aboutInterference, setup.Echoes);
             Summarize();
         }
 

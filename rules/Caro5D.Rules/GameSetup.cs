@@ -65,11 +65,18 @@ namespace Caro5D.Rules
         /// <summary>The size of the boards that the game starts with: 3 is 7 by 7, 4 is 9 by 9.</summary>
         public int Radius { get; }
 
-        public GameSetup(PlayerSetup x, PlayerSetup o, int timelines = 1, int radius = 3)
+        /// <summary>
+        /// A rule on trial, called interference in the game: going back in time changes one move, and the moves after it happen
+        /// again on the new timeline. Only for games that begin with two timelines or more, because with one it is too strong.
+        /// </summary>
+        public bool Echoes { get; }
+
+        public GameSetup(PlayerSetup x, PlayerSetup o, int timelines = 1, int radius = 3, bool echoes = false)
         {
             X = x;
             O = o;
-            Timelines = Limits.InRange(timelines, 1, 3, nameof(timelines));
+            Timelines = Limits.InRange(timelines, echoes ? 2 : 1, 3, nameof(timelines));
+            Echoes = echoes;
             Radius = Limits.InRange(radius, 3, 4, nameof(radius));
 
             var stones = x.Stones.Concat(o.Stones).ToList();

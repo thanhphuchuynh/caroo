@@ -86,11 +86,12 @@ namespace Caro5D.Play
             // and it makes all later turns one board longer.
             if (played >= (level == Level.Easy ? EasyJumpFrom : JumpFrom))
             {
-                // Most old boards cannot give a threat whatever is played there, and they are not looked at.
+                // Most old boards cannot give a threat whatever is played there, and they are not looked at. With moves that happen
+                // again nobody can tell from the old board.
                 var edge = state.NextToJump(side).Latest;
                 var jumps = new List<Option>();
                 foreach (var (timeline, board) in Threats.Past(state, side))
-                    if (CouldThreaten(board, edge, side)) AddAll(jumps, timeline, board);
+                    if (state.Setup.Echoes || CouldThreaten(board, edge, side)) AddAll(jumps, timeline, board);
                 foreach (var jump in BestFirst(jumps))
                 {
                     if (jump.Score <= plain[0].Score) break;

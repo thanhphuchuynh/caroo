@@ -38,7 +38,13 @@ namespace Caro5D.Rules
         /// </summary>
         public int Born { get; private set; }
 
-        /// <summary>How many stones were played to get here. X moves on even boards, O on odd ones.</summary>
+        /// <summary>Where the stone lies that made this board. Null when none did: at the start, and when it vanished in an echo.</summary>
+        public Cell? Added { get; private set; }
+
+        /// <summary>True when a card turned this board after its stone was played.</summary>
+        internal bool IsTurned { get; private set; }
+
+        /// <summary>How many moves were made to get here. X moves on even boards, O on odd ones.</summary>
         public int Number { get; }
 
         /// <summary>How many stones are on the board: those that were played, and those that lay there from the start.</summary>
@@ -106,20 +112,30 @@ namespace Caro5D.Rules
             if ((Taken & Bits.Of(cell)).Any) throw new ArgumentException($"{cell} is already taken.", nameof(cell));
             if (expand && !CanGrow) throw new ArgumentException("The board cannot grow any more.", nameof(expand));
 
-            var next = new Board(expand ? Radius + 1 : Radius, Number + 1) { x = x, o = o, count = count, timeline = stone.Timeline, Born = born };
-            if (stone.Timeline == timeline)
+            var next = Next(stone.Timeline, expand, born);
+            next.Add(cell, stone);
+            next.Added = cell;
+            return next;
+        }
+
+        /// <summary>The next board of the same timeline when a remembered stone vanished.</summary>
+        internal Board Pass(bool expand, int born) => Next(timeline, expand, born);
+
+        Board Next(int onTimeline, bool expand, int born)
+        {
+            var next = new Board(expand ? Radius + 1 : Radius, Number + 1) { x = x, o = o, count = count, timeline = onTimeline, Born = born };
+            if (onTimeline == timeline)
             {
                 next.xPlayedHere = xPlayedHere;
                 next.oPlayedHere = oPlayedHere;
             }
             Array.Copy(timelines, next.timelines, timelines.Length);
-            next.Add(cell, stone);
             return next;
         }
 
         public Board Rotate(Card card)
         {
-            var next = new Board(Radius, Number) { timeline = timeline, Born = Born };
+            var next = new Board(Radius, Number) { timeline = timeline, Born = Born, IsTurned = true, Added = Added is Cell cell ? card.Rotate(cell) : (Cell?)null };
             foreach (var placed in Stones) next.Add(card.Rotate(placed.Key), placed.Value);
             return next;
         }

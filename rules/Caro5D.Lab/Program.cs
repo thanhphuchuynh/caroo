@@ -34,7 +34,7 @@ namespace Caro5D.Lab
             "online <games> <address>                    fourteen computer players meet through the server at that address, some as\n" +
             "                                            friends and some as strangers, over a connection that breaks all the time.\n" +
             "                                            Each room plays that many games\n" +
-            "A hand is jumps,expandCards,rotateCards, for example 1,1,1. A game begins with 1 timeline, or with 2. A level is easy, normal or hard.\n" +
+            "A hand is jumps,expandCards,rotateCards, for example 1,1,1. A game begins with 1 timeline, or with 2, or with 2i: two and interference. A level is easy, normal or hard.\n" +
             "An item is named as in the code, for example BigSheet.";
 
         static readonly Item[] AllItems = (Item[])Enum.GetValues(typeof(Item));
@@ -52,21 +52,22 @@ namespace Caro5D.Lab
 
         internal static int Main(string[] args)
         {
-            var isPlay = args.Length == 4 || (args.Length == 5 && (args[4] == "1" || args[4] == "2"));
-            var timelines = isPlay && args.Length == 5 ? int.Parse(args[4]) : 1;
-            if (isPlay && args[0] == "play" && Number(args[1], 1) is int games && Setup(args[2], args[3], timelines) is GameSetup match)
+            var isPlay = args.Length == 4 || (args.Length == 5 && (args[4] == "1" || args[4] == "2" || args[4] == "2i"));
+            var timelines = isPlay && args.Length == 5 ? args[4][0] - '0' : 1;
+            var echoes = isPlay && args.Length == 5 && args[4] == "2i";
+            if (isPlay && args[0] == "play" && Number(args[1], 1) is int games && Setup(args[2], args[3], timelines, echoes) is GameSetup match)
             {
                 Console.WriteLine(Match.Summary(Match.Play(match, games, Threads)));
                 return 0;
             }
-            if (isPlay && args[0] == "record" && Number(args[1], 0) is int seed && Setup(args[2], args[3], timelines) is GameSetup hands)
+            if (isPlay && args[0] == "record" && Number(args[1], 0) is int seed && Setup(args[2], args[3], timelines, echoes) is GameSetup hands)
             {
                 Console.Write(GameRecord.Write(Match.Play(hands, seed)));
                 return 0;
             }
             if (isPlay && args[0] == "duel" && Number(args[1], 1) is int each && LevelOf(args[2]) is Level a && LevelOf(args[3]) is Level b)
             {
-                var full = new GameSetup(GameSetup.Default.X, GameSetup.Default.O, timelines);
+                var full = new GameSetup(GameSetup.Default.X, GameSetup.Default.O, timelines, echoes: echoes);
                 Console.WriteLine(Match.Duel(full, a, b, each, Threads).Summary);
                 return 0;
             }
@@ -136,8 +137,8 @@ namespace Caro5D.Lab
 
         static Level? LevelOf(string text) => Enum.TryParse<Level>(text, true, out var level) && Enum.IsDefined(typeof(Level), level) ? level : (Level?)null;
 
-        static GameSetup? Setup(string x, string o, int timelines = 1) =>
-            Hand(x) is PlayerSetup handX && Hand(o) is PlayerSetup handO ? new GameSetup(handX, handO, timelines) : null;
+        static GameSetup? Setup(string x, string o, int timelines = 1, bool echoes = false) =>
+            Hand(x) is PlayerSetup handX && Hand(o) is PlayerSetup handO ? new GameSetup(handX, handO, timelines, echoes: echoes) : null;
 
         static PlayerSetup? Hand(string text)
         {

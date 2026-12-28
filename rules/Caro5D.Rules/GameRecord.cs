@@ -33,6 +33,7 @@ namespace Caro5D.Rules
         // game without them is written as it was before they existed, and the games saved back then still read.
         const string TimelinesWord = "timelines ";
         const string RadiusWord = "radius ";
+        const string EchoesWord = "echoes ";
         const int UsualTimelines = 1;
         const int UsualRadius = 3;
 
@@ -44,6 +45,7 @@ namespace Caro5D.Rules
             text.Append(PlayerLine(Side.O, state.Setup.O)).Append('\n');
             if (state.Setup.Timelines != UsualTimelines) text.Append(TimelinesWord).Append(state.Setup.Timelines).Append('\n');
             if (state.Setup.Radius != UsualRadius) text.Append(RadiusWord).Append(state.Setup.Radius).Append('\n');
+            if (state.Setup.Echoes) text.Append(EchoesWord).Append(1).Append('\n');
             foreach (var move in state.History) text.Append(move).Append('\n');
             text.Append(Footer).Append('\n');
             return text.ToString();
@@ -60,10 +62,12 @@ namespace Caro5D.Rules
             var setup = new GameSetup(x.With(NoStones), o.With(NoStones), UsualTimelines, UsualRadius);
             setup = ReadOption(lines, ref first, TimelinesWord, setup, timelines => new GameSetup(setup.X, setup.O, timelines, setup.Radius));
             setup = ReadOption(lines, ref first, RadiusWord, setup, radius => new GameSetup(setup.X, setup.O, setup.Timelines, radius));
+            setup = ReadOption(lines, ref first, EchoesWord, setup,
+                echoes => new GameSetup(setup.X, setup.O, setup.Timelines, setup.Radius, Limits.InRange(echoes, 1, 1, nameof(echoes)) == 1));
             // Where a stone can lie is only known with the size of the board.
             try
             {
-                setup = new GameSetup(x, o, setup.Timelines, setup.Radius);
+                setup = new GameSetup(x, o, setup.Timelines, setup.Radius, setup.Echoes);
             }
             catch (ArgumentException e)
             {

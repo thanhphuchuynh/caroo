@@ -94,6 +94,15 @@ namespace Caro5D.Play
         /// <summary>On the board of a jump that was just played.</summary>
         public static string NewTimeline => Say("New timeline", "Timeline mới");
 
+        /// <summary>What happens again on the timeline that a jump has just made.</summary>
+        static string Echo(GameState after, Step jump)
+        {
+            var boards = after.Timelines.Single(t => t.Id == jump.Stone.Timeline).Boards.Skip(1).ToList();
+            var (again, gone) = (boards.Count(b => b.Added != null), boards.Count(b => b.Added == null));
+            return Say($"Happens again: {again} {(again == 1 ? "stone" : "stones")}", $"Diễn lại: {again} quân")
+                + (gone == 0 ? "" : Say($", {gone} {(gone == 1 ? "vanishes" : "vanish")}", $", {gone} quân biến mất"));
+        }
+
         /// <summary>What the pending move leads to, line by line.</summary>
         public static IReadOnlyList<string> Preview(GameState before, Pending pending)
         {
@@ -110,6 +119,7 @@ namespace Caro5D.Play
             if (step.IsJump) board += Say($", next to timeline {neighbour}", $", kề timeline {neighbour}");
             var lines = new List<string> { board };
             if (step.IsJump && before.LeavesWithJump(step.Side) is Timeline leaves) lines.Add(DriftsAway(leaves.Id));
+            if (step.LastBoard > step.Stone.Board) lines.Add(Echo(after, step));
             if (step.IsJump) lines.Add(BackInTime(after, step.Side));
             if (after.Result == GameResult.Draw)
             {
@@ -322,7 +332,15 @@ namespace Caro5D.Play
         {
             computer is Side side ? $"{AgainstComputer(side.Opponent())} · {NameOf(level)}" : TwoPlayers,
             setup.X.ExpandCards > 0 ? FullGame : FirstGame,
-        }.Concat(setup.Timelines > 1 ? new[] { TwoTimelines } : new string[0]));
+        }.Concat(setup.Timelines > 1 ? new[] { TwoTimelines } : new string[0]).Concat(setup.Echoes ? new[] { Interference } : new string[0]));
+
+        /// <summary>The rule on trial that is called <see cref="GameSetup.Echoes"/> in the code.</summary>
+        public static string Interference => Say("Interference (trial)", "Giao thoa (thử)");
+
+        /// <summary>At the start of a game with that rule.</summary>
+        public static string AboutInterference => Say(
+            "Interference: when you go back in time, the later moves happen again on the new timeline and count there. A stone whose cell is taken vanishes. If your stones then join the timeline beside it, 3 and 2, you win.",
+            "Giao thoa: khi về quá khứ, các nước sau đó tự diễn lại trên timeline mới và là quân đậm ở đó. Quân nào trùng ô thì biến mất. Nếu nhờ đó quân bạn nối đủ 3 và 2 với timeline kề thì bạn thắng.");
 
         public static string TwoPlayers => Say("Two players", "2 người");
         public static string AgainstComputer(Side player) => Say($"You play {player}", $"Bạn cầm {player}");

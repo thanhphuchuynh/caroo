@@ -1382,10 +1382,12 @@ namespace Caro5D.Game
             // The board that it comes from, unless that has just drifted away.
             var from = Session.Shown.Timelines.Any(t => t.Id == step.Move.Timeline) ? new[] { (step.Move.Timeline, step.Move.Board) } : new (int, int)[0];
             var at = Session.Shown.Timelines.ToList().FindIndex(t => t.Id == made.Timeline);
-            if (Rig.CellWidth >= SmallestCell && IsVisible(made, rightInset) && from.Concat(goes).All(b => IsVisible(b, rightInset))) return;
+            // Where moves happened again, the last board is the one that is played on.
+            var last = step.LastBoard > step.Stone.Board ? new[] { (step.Stone.Timeline, step.LastBoard) } : new (int, int)[0];
+            if (Rig.CellWidth >= SmallestCell && IsVisible(made, rightInset) && last.Concat(from).Concat(goes).All(b => IsVisible(b, rightInset))) return;
             var around = Session.Shown.Timelines
                 .Where((t, i) => Math.Abs(i - at) <= 1 && t.BoardAt(made.Board) != null).Select(t => (t.Id, made.Board))
-                .Concat(from).ToList();
+                .Concat(last).Concat(from).ToList();
             var together = AsManyAsFit(around, made, rightInset);
             // Nobody clicks on it, so it may be a little smaller than what is played on.
             if (Rig.CellFor(Corners(together.Concat(goes)), rightInset) >= .8f * SmallestCell) together.AddRange(goes);

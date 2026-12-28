@@ -20,8 +20,11 @@ namespace Caro5D.Game
     {
         const float Pen = .13f, Slide = .3f, Jump = .5f, Grow = .25f, Turn = .45f;
 
+        /// <summary>For each board that happens again after a jump, and for all of them together at most.</summary>
+        const float Echo = .24f, AllEchoes = 1.6f;
+
         readonly Card turn;
-        readonly float travel, card;
+        readonly float travel, card, echo;
         readonly float oldHalf, newHalf;
         readonly Vector2 target;
 
@@ -35,13 +38,19 @@ namespace Caro5D.Game
         public int? JumpedTo { get; }
 
         public float CardStart => Pen + travel;
-        public float Length => Pen + travel + card;
+        public float Length => CardStart + card + Echoes * echo;
+
+        /// <summary>How many boards happen again after the new one.</summary>
+        public int Echoes { get; }
 
         public MoveMotion(GameState after, Table table)
         {
             var arrow = table.Arrows[table.Arrows.Count - 1];
-            var board = after.Timelines.Single(t => t.Id == arrow.Stone.Timeline).Latest;
+            var timeline = after.Timelines.Single(t => t.Id == arrow.Stone.Timeline);
             Stone = arrow.Stone;
+            var board = timeline.BoardAt(Stone.Board)!;
+            Echoes = timeline.Latest.Number - Stone.Board;
+            echo = Mathf.Min(Echo, AllEchoes / Mathf.Max(1, Echoes));
             Source = table.Centre(arrow.FromTimeline, arrow.FromBoard).ToUnity();
             target = table.Centre(Stone.Timeline, Stone.Board).ToUnity();
             JumpedTo = arrow.Jumper != null ? Stone.Timeline : (int?)null;
@@ -56,6 +65,9 @@ namespace Caro5D.Game
 
         public float StoneAt(float clock) => Mathf.Clamp01(clock / Pen);
         public float WayAt(float clock) => Part(clock, Pen, travel);
+        /// <summary>How far the board that happens again as number i, from 1 on, has slid out of the one before it.</summary>
+        public float EchoAt(float clock, int i) => Part(clock, CardStart + card + (i - 1) * echo, echo);
+
         public bool IsTravellingAt(float clock) => clock < Pen + travel;
         public Vector2 PlaceAt(float clock) => Vector2.Lerp(Source, target, WayAt(clock));
         public float HalfAt(float clock) => Mathf.Lerp(oldHalf, newHalf, Part(clock, CardStart, card));

@@ -23,7 +23,7 @@ namespace Caro5D.Play
             var dice = new Dice(seed);
             var near = Enumerable.Range(0, 25).Select(i => new Cell(i % 5 - 2, i / 5 - 2)).Select(cell => (Cell: cell, Order: dice.Next())).OrderBy(c => c.Order)
                 .ToLookup(c => Math.Max(Math.Abs(c.Cell.X), Math.Abs(c.Cell.Y)) == 2, c => c.Cell);
-            return new GameSetup(setup.X.With(near[true].Take(x).ToArray()), setup.O.With(near[false].Take(o).ToArray()), setup.Timelines, setup.Radius);
+            return new GameSetup(setup.X.With(near[true].Take(x).ToArray()), setup.O.With(near[false].Take(o).ToArray()), setup.Timelines, setup.Radius, setup.Echoes);
         }
     }
 }

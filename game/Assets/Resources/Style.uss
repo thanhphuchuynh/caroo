@@ -720,6 +720,14 @@ Button.solved {
     justify-content: center;
 }
 
+#about-interference {
+    margin-top: 6px;
+    max-width: 520px;
+    white-space: normal;
+    align-self: center;
+    -unity-text-align: upper-center;
+}
+
 #more {
     margin-top: 14px;
     justify-content: center;

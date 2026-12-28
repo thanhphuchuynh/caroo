@@ -222,8 +222,44 @@ namespace Caro5D.Rules
                 var result = new List<Timeline>(count + 1);
                 for (var i = 0; i < count; i++)
                     if (Timelines[i] != leaves) result.Add(i == index ? source.WithPlayed(move.Board, move.Cell) : Timelines[i]);
-                result.Insert(side == Side.X ? result.Count : 0, new Timeline(target, next));
+                result.Insert(side == Side.X ? result.Count : 0, Setup.Echoes && !rotates ? WithEchoes(next) : new Timeline(target, next));
                 return result;
+            }
+
+            // The moves that followed on the old timeline happen again, up to the last one of the opponent, who may choose anew.
+            // The stones belong to the new timeline. One whose cell is taken vanishes, and so does one that would finish a row on its board, or any row of the opponent.
+            // A row over both timelines of the side that jumped is what the jump was for, and wins.
+            Timeline WithEchoes(Board first)
+            {
+                var alone = new Timeline(target, first);
+                if (LineFinder.Find(new[] { alone }, side) != null) return alone;
+
+                var neighbour = NextToJump(side);
+                var boards = new List<Board> { first };
+                var last = Math.Min(source.Latest.Number, PresentNumber!.Value - 1);
+                for (var number = first.Number; number < last; number++)
+                {
+                    // A rotation moved everything, and what was remembered fits no longer.
+                    var then = source.BoardAt(number + 1)!;
+                    if (then.IsTurned) break;
+
+                    var (now, mover) = (boards[boards.Count - 1], MoverOf(number));
+                    var grows = then.Radius > source.BoardAt(number)!.Radius && now.CanGrow;
+                    var again = then.Added is Cell cell && now.Contains(cell) && !(now.Taken & Bits.Of(cell)).Any
+                        ? now.Place(cell, new Stone(mover, target), grows, born) : null;
+                    var line = again == null ? null : LineFinder.Find(new[] { neighbour, new Timeline(target, again) }, mover);
+                    if (line != null && line.IsCross && mover == side)
+                    {
+                        boards.Add(again!);
+                        return new Timeline(target, boards.ToArray());
+                    }
+                    if (again == null || line != null) again = now.Pass(grows, born);
+                    if (again.IsFull) break;
+                    boards.Add(again);
+                }
+                // The opponent has to answer.
+                while (MoverOf(boards[boards.Count - 1].Number) == side) boards.RemoveAt(boards.Count - 1);
+                return new Timeline(target, boards.ToArray());
             }
 
             MoveResult Succeed(IReadOnlyList<Timeline> next, Line? winningLine, bool usedRotation)

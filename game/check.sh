@@ -35,6 +35,7 @@ replay cross cross &
 replay long long &
 replay tall cards -size 900x1200 &
 replay two two-timelines &
+replay interference interference &
 wait
 replay retina cards -size 2560x1600 -scale 2 &
 replay timelines cards -look timelines &
@@ -127,7 +128,7 @@ check no-server -no-server &
 wait
 
 # Nobody touches the camera, and still every move can be made.
-for game in cards cross long two-timelines; do check camera-$game -follow "$games/$game.txt" & done
+for game in cards cross long two-timelines interference; do check camera-$game -follow "$games/$game.txt" & done
 check camera-small -size 900x640 -follow "$games/cards.txt" &
 wait
 
@@ -140,6 +141,7 @@ wait
 # As in a real window, where boards and the camera take their time.
 replay animated before-jump -animate &
 replay animated-look before-jump -animate -look history &
+replay interference-animated interference -animate &
 check double-click -double -animate &
 check lesson-animated -lesson -animate &
 check computer-animated -computer X -steps 6 -animate &

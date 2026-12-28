@@ -128,6 +128,9 @@ namespace Caro5D.Game
         /// <summary>A board that is not the latest one any more always looks the same, so it is drawn only once in a game. Only those on the table are kept.</summary>
         Dictionary<(Board Board, Past Past), (Sketch.Part Board, Sketch.Part Shadow)> oldBoards = new Dictionary<(Board, Past), (Sketch.Part, Sketch.Part)>();
 
+        /// <summary>The boards that happened again with the last jump, in their order. They slide out one after the other.</summary>
+        readonly List<(Sketch.Part Board, Sketch.Part Shadow)> echoes = new List<(Sketch.Part, Sketch.Part)>();
+
         /// <summary>How an old board looks: as it is, or lit up because the player can go back to it, or dark because not.</summary>
         enum Past { Plain, Open, Shut }
 
@@ -298,7 +301,7 @@ namespace Caro5D.Game
 
             var kept = new Dictionary<(Board, Past), (Sketch.Part, Sketch.Part)>();
             var (sketch, dark) = (new Sketch(), new Sketch());
-            var played = Table.Arrows.ToDictionary(a => (a.Stone.Timeline, a.Stone.Board), a => a.Stone.Cell);
+            echoes.Clear();
             foreach (var timeline in shown.Timelines)
             {
                 // At the end where it is played on, because that is where the player looks, and the strip speaks of it by this name.
@@ -311,14 +314,15 @@ namespace Caro5D.Game
                 {
                     var centre = Centre(timeline.Id, board.Number);
                     AddPin(centre, new Vector2(0, -Half(board) - TextGap), board.Number.ToString(), "number", NumbersFrom);
-                    if (IsNewest(timeline, board)) continue;
+                    if (IsNewest(timeline, board))
+                    {
+                        if (board.Number > motion!.Stone.Board) echoes.Add(Drawn(timeline, board, board.Added));
+                        continue;
+                    }
                     var key = (board, PastOf(timeline, board));
                     if (board == timeline.Latest || !oldBoards.TryGetValue(key, out var parts))
                     {
-                        var (one, itsShadow) = (new Sketch().OnBoard(Vector2.zero), new Sketch().OnBoard(Vector2.zero));
-                        DrawBoard(one, Half(board), timeline, board, played.TryGetValue((timeline.Id, board.Number), out var cell) ? cell : (Cell?)null, 1);
-                        DrawPaper(itsShadow, Half(board), Table.AxesOf(timeline.Id, board.Number), 0, .12f, Palette.Shadow);
-                        parts = (one.ToPart(), itsShadow.ToPart());
+                        parts = Drawn(timeline, board, board.Added);
                     }
                     if (board != timeline.Latest) kept[key] = parts;
                     sketch.Add(parts.Board, centre);
@@ -351,6 +355,14 @@ namespace Caro5D.Game
             Hover(null);
             placedVersion = -1;
             Animate();
+        }
+
+        (Sketch.Part Board, Sketch.Part Shadow) Drawn(Timeline timeline, Board board, Cell? played)
+        {
+            var (one, itsShadow) = (new Sketch().OnBoard(Vector2.zero), new Sketch().OnBoard(Vector2.zero));
+            DrawBoard(one, Half(board), timeline, board, played, 1);
+            DrawPaper(itsShadow, Half(board), Table.AxesOf(timeline.Id, board.Number), 0, .12f, Palette.Shadow);
+            return (one.ToPart(), itsShadow.ToPart());
         }
 
         Past PastOf(Timeline timeline, Board board) => traveller == null || board == timeline.Latest ? Past.Plain
@@ -401,8 +413,8 @@ namespace Caro5D.Game
             foreach (var material in leavingInks) material.SetFloat("_Alpha", way <= 1 ? Mathf.Lerp(1, HeldBack, way) : Mathf.Lerp(HeldBack, 0, way - 1));
         }
 
-        /// <summary>The board that the last move made is drawn on its own, because it moves.</summary>
-        bool IsNewest(Timeline timeline, Board board) => motion != null && motion.Stone.Timeline == timeline.Id && motion.Stone.Board == board.Number;
+        /// <summary>The boards that the last move made are drawn on their own, because they move.</summary>
+        bool IsNewest(Timeline timeline, Board board) => motion != null && motion.Stone.Timeline == timeline.Id && board.Number >= motion.Stone.Board;
 
         /// <summary>How many times faster than usual the boards move.</summary>
         public float Pace { get; set; } = 1;
@@ -541,7 +553,7 @@ namespace Caro5D.Game
             foreach (var timeline in shown.Timelines)
             {
                 var isNewest = motion != null && motion.Stone.Timeline == timeline.Id;
-                var last = timeline.Boards.Count - (isNewest ? 2 : 1);
+                var last = isNewest ? motion!.Stone.Board - timeline.FirstNumber - 1 : timeline.Boards.Count - 1;
                 if (last >= 0) DrawTime(sketch, timeline, Centre(timeline.Id, timeline.FirstNumber), Centre(timeline.Id, timeline.FirstNumber + last), !isNewest);
             }
             sketch.CopyTo(ribbons);
@@ -899,7 +911,9 @@ namespace Caro5D.Game
             var ribbon = new Sketch().OnDesk(InkHeight);
             var arrow = Table.Arrows[Table.Arrows.Count - 1];
             if (arrow.Jumper != null) DrawJump(ribbon, arrow, motion.WayAt(clock));
-            if (arrow.Jumper == null || !motion.IsTravellingAt(clock)) DrawTime(ribbon, timeline, arrow.Jumper == null ? motion.Source : place, place, true);
+            var reached = place;
+            for (var i = 1; i <= motion.Echoes; i++) reached = Vector2.Lerp(reached, Centre(timeline.Id, motion.Stone.Board + i), motion.EchoAt(clock, i));
+            if (arrow.Jumper == null || !motion.IsTravellingAt(clock)) DrawTime(ribbon, timeline, arrow.Jumper == null ? motion.Source : place, reached, true);
             ribbon.CopyTo(newRibbon);
 
             var (sketch, dark) = (new Sketch(), new Sketch());
@@ -908,8 +922,17 @@ namespace Caro5D.Game
 
             // In front of the board it slides out of.
             if (IsMoving) turn ??= p => p + new Vector3(0, 0, .5f);
-            DrawBoard(sketch.OnBoard(place, turn), half, timeline, timeline.Latest, motion.Stone.Cell, motion.StoneAt(clock));
-            DrawPaper(dark.OnBoard(place, turn), half, Table.AxesOf(timeline.Id, timeline.Latest.Number), 0, .12f, Palette.Shadow);
+            // The last one first: each slides out from under the one before it.
+            for (var i = motion.Echoes; i > 0; i--)
+            {
+                var way = motion.EchoAt(clock, i);
+                if (way == 0) continue;
+                var at = Vector2.Lerp(Centre(timeline.Id, motion.Stone.Board + i - 1), Centre(timeline.Id, motion.Stone.Board + i), way);
+                sketch.Add(echoes[i - 1].Board, at);
+                dark.Add(echoes[i - 1].Shadow, at);
+            }
+            DrawBoard(sketch.OnBoard(place, turn), half, timeline, timeline.BoardAt(motion.Stone.Board)!, motion.Stone.Cell, motion.StoneAt(clock));
+            DrawPaper(dark.OnBoard(place, turn), half, Table.AxesOf(timeline.Id, motion.Stone.Board), 0, .12f, Palette.Shadow);
             sketch.CopyTo(newBoard);
             dark.CopyTo(newShadow);
         }

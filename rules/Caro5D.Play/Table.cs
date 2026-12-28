@@ -115,7 +115,10 @@ namespace Caro5D.Play
 
             for (var id = 0; id < state.Setup.Timelines; id++) axes[(id, 0)] = Axes.Straight;
             foreach (var step in steps)
-                axes[(step.Stone.Timeline, step.Stone.Board)] = axes[(step.Move.Timeline, step.Move.Board)].After(step.Turn);
+            {
+                var turned = axes[(step.Move.Timeline, step.Move.Board)].After(step.Turn);
+                for (var board = step.Stone.Board; board <= step.LastBoard; board++) axes[(step.Stone.Timeline, board)] = turned;
+            }
         }
 
         /// <summary>How the board was turned by all the cards that led to it.</summary>

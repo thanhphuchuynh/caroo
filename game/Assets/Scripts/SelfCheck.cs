@@ -481,6 +481,16 @@ namespace Caro5D.Game
                 if ((chosen.Timelines, chosen.X.ExpandCards, chosen.O.RotateCards) != (timelines, cards, cards) || !app.Rig.Surface.panel.visualTree.Q(button).ClassListContains("on"))
                     Debug.LogError($"{button} has {chosen.Timelines} timelines and {chosen.X.ExpandCards} cards");
             }
+            // Interference comes with two timelines, and goes with them.
+            foreach (var (button, timelines, echoes) in new[] { ("interference", 2, true), ("two-timelines", 1, false), ("interference", 2, true), ("full-game", 2, true) })
+            {
+                yield return Click(app, button);
+                if (Argument("-stop") == "interference" && button == "full-game") yield break;
+                var chosen = app.Hud.Chosen;
+                if ((chosen.Timelines, chosen.Echoes) != (timelines, echoes) || root.Q("interference").ClassListContains("on") != echoes || IsShown(root.Q("about-interference")) != echoes)
+                    Debug.LogError($"after {button} there are {chosen.Timelines} timelines, with interference: {chosen.Echoes}");
+            }
+            yield return Click(app, "two-timelines");
             foreach (var button in new[] { "full-game", "play-O", "two-timelines", "level-Normal" }) yield return Click(app, button);
             // For a picture of the page with all its choices.
             if (Argument("-stop") == "choices") yield break;

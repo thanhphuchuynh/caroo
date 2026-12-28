@@ -300,7 +300,7 @@ namespace Caro5D.Play
         bool IsOnlyPreviewed(Move move)
         {
             var made = new Step(State, Shown).Stone;
-            return (move.Timeline, move.Board) == (made.Timeline, made.Board);
+            return move.Timeline == made.Timeline && move.Board >= made.Board;
         }
 
         void Play(GameState after)
