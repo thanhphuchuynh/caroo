@@ -626,12 +626,12 @@ Button.solved {
     padding: 3px 6px;
 }
 
-/* The ruler of a narrow window has no room for one more word. The picture of a loudspeaker says enough. */
-.narrow #sound .caption {
+/* The ruler of a narrow window has no room for two more words. The pictures of a loudspeaker and of a note say enough. */
+.narrow #sound .caption, .narrow #music .caption {
     display: none;
 }
 
-.narrow #sound .icon {
+.narrow #sound .icon, .narrow #music .icon {
     margin-right: 0;
 }
 
@@ -754,6 +754,10 @@ Button.solved {
 
 .language {
     margin-top: 10px;
+}
+
+#foot {
+    justify-content: center;
 }
 
 /* The rules: the names of the parts on the left, so that somebody finds what they look for. */

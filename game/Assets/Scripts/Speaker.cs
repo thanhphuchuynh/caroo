@@ -31,6 +31,8 @@ namespace Caro5D.Game
 
         public bool IsOn { get; set; }
 
+        public Music Music { get; }
+
         /// <summary>Every sound that was taken, in the order it was asked for.</summary>
         public IReadOnlyList<Sound> Heard => heard;
 
@@ -43,9 +45,10 @@ namespace Caro5D.Game
         /// <summary>True while the source plays something. A check asks, because it cannot listen.</summary>
         public bool IsPlaying => sources.Any(source => source.isPlaying);
 
-        public Speaker(GameObject on, bool isOn)
+        public Speaker(GameObject on, bool isOn, bool hasMusic)
         {
             IsOn = isOn;
+            Music = new Music(on, hasMusic);
             if (Application.isBatchMode) AudioListener.volume = 0;
             sources = pitches.Select(pitch =>
             {
@@ -105,12 +108,15 @@ namespace Caro5D.Game
                     var sound = waiting[i].Sound;
                     turns.TryGetValue(sound, out var turn);
                     turns[sound] = turn + 1;
-                    sources[waiting[i].Step].PlayOneShot(clips[sound][turn % clips[sound].Length], Loudness);
+                    var clip = clips[sound][turn % clips[sound].Length];
+                    sources[waiting[i].Step].PlayOneShot(clip, Loudness);
+                    if (sound == Sound.Travel || sound == Sound.Win || sound == Sound.Lose) Music.StepBack(clip.length);
                     Started++;
                     OnStart?.Invoke(waiting[i].Sound, waiting[i].Step);
                 }
                 waiting.RemoveAt(i);
             }
+            Music.Update();
         }
     }
 }

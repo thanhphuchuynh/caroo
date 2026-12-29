@@ -473,7 +473,13 @@ namespace Caro5D.Game
             // Few things to choose from at first. What Play begins is said in one line, and the choices behind it are one click away.
             var root = app.Rig.Surface.panel.visualTree;
             var buttons = root.Q("start").Query<Button>().ToList().Where(IsShown).Select(b => b.name).ToList();
-            if (buttons.Count > 8 || !buttons.Contains("play") || !buttons.Contains("learn") || !buttons.Contains("run")) Debug.LogError($"the start screen shows {string.Join(", ", buttons)}");
+            if (buttons.Count > 9 || !buttons.Contains("play") || !buttons.Contains("learn") || !buttons.Contains("run")) Debug.LogError($"the start screen shows {string.Join(", ", buttons)}");
+            // The music begins with this page, so it can be turned off on it.
+            foreach (var isOn in new[] { false, true })
+            {
+                yield return Click(app, "start-music");
+                if (app.Speaker.Music.IsOn != isOn || root.Q("start-music").Q<Label>().text != Texts.MusicIs(isOn)) Debug.LogError($"the button for the music does not turn it {(isOn ? "on" : "off")}");
+            }
             string Summary() => root.Q<Label>("summary").text;
             if (Summary() != Texts.Summary(GameSetup.First, Side.O, Level.Easy)) Debug.LogError($"Play begins \"{Summary()}\"");
             // Every game begins with one board, unless the player asks for two.
@@ -637,6 +643,23 @@ namespace Caro5D.Game
             app.Speaker.Arrive();
             yield return new WaitForSecondsRealtime(.4f);
             if (app.Speaker.Started != started + 3) Debug.LogError($"{app.Speaker.Started - started} of 3 sounds were heard after a journey that was cut short");
+
+            // The music plays by itself, softer than the stones, steps back for the end of a game, comes again, and has a button of its own.
+            var music = app.Speaker.Music;
+            yield return new WaitForSecondsRealtime(3);
+            if (!music.IsPlaying || Mathf.Abs(music.Volume - Music.Loudness) > .01f) Debug.LogError($"the music plays: {music.IsPlaying}, at {music.Volume}");
+            app.Speaker.Play(Sound.Win);
+            yield return new WaitForSecondsRealtime(1.2f);
+            if (Mathf.Abs(music.Volume - Music.Behind) > .01f) Debug.LogError($"the music is at {music.Volume} while a win is heard");
+            yield return new WaitForSecondsRealtime(2.5f);
+            if (Mathf.Abs(music.Volume - Music.Loudness) > .01f) Debug.LogError($"the music stays at {music.Volume} after a win");
+            yield return Click(app, "music");
+            yield return new WaitForSecondsRealtime(2);
+            if (music.IsOn || music.IsPlaying || root.Q("music").ClassListContains("on")) Debug.LogError("the music is still on");
+            if (!app.Speaker.IsOn) Debug.LogError("the button for the music turns the sounds off too");
+            app.Hud.Press(KeyCode.N);
+            yield return new WaitForSecondsRealtime(2);
+            if (!music.IsPlaying || !root.Q("music").ClassListContains("on")) Debug.LogError("the key N does not turn the music on again");
         }
 
         /// <summary>

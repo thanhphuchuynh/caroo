@@ -13,5 +13,6 @@ Every recording is CC0 1.0 (public domain): it may be changed and sold with the 
 | Something bought | Coins in the machine.wav | https://freesound.org/s/232557/ |
 | Points | coin-011 | https://freesound.org/s/847341/ |
 | New timeline | wind hit time morph, by qubodup | https://opengameart.org/content/wind-hit-time-morph |
+| Music during the game | Contemplation, by Joth | https://opengameart.org/content/contemplation-0 |
 | Cards | Casino Audio, by Kenney | https://kenney.nl/assets/casino-audio |
 | Notes, win, loss, and the music of the trailer | Versilian Community Sample Library | https://github.com/sgossner/VCSL |

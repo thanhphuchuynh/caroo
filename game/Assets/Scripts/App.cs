@@ -594,7 +594,7 @@ namespace Caro5D.Game
             // A check never talks to the real server.
             if (check != null) server = check.Server;
             ReadOnline();
-            Speaker = new Speaker(gameObject, check != null || PlayerPrefs.GetInt(SoundKey, 1) == 1);
+            Speaker = new Speaker(gameObject, check != null || PlayerPrefs.GetInt(SoundKey, 1) == 1, check != null || PlayerPrefs.GetInt(MusicKey, 1) == 1);
             Hud.Pressed += () => Speaker.Play(Sound.Press);
             around = new VisualElement { name = "around", pickingMode = PickingMode.Ignore };
             around.StretchToParentSize();
@@ -623,13 +623,21 @@ namespace Caro5D.Game
             return Mathf.Min(down / (Screen.dpi > 0 && down / Screen.dpi > 4 ? 720 : 600), across / 900);
         }
 
-        const string LanguageKey = "language", OpenedKey = "opened", PlayedKey = "played", LevelKey = "level", SoundKey = "sound";
+        const string LanguageKey = "language", OpenedKey = "opened", PlayedKey = "played", LevelKey = "level", SoundKey = "sound", MusicKey = "music";
 
         /// <summary>Turns the sounds off, or on again, also for the next time.</summary>
         public void ToggleSound()
         {
             Speaker.IsOn = !Speaker.IsOn;
             Remember(SoundKey, Speaker.IsOn ? 1 : 0);
+            Hud.Refresh(notice, lesson);
+        }
+
+        /// <summary>The music alone, because many want to hear the stones and not the music, or the other way round.</summary>
+        public void ToggleMusic()
+        {
+            Speaker.Music.IsOn = !Speaker.Music.IsOn;
+            Remember(MusicKey, Speaker.Music.IsOn ? 1 : 0);
             Hud.Refresh(notice, lesson);
         }
 

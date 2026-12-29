@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes the sounds of the game out of recordings that everybody may use: CC0, no name has to be given and they may be sold.
 
-    game/Sounds/make.py          the sounds in game/Assets/Resources/Sounds, and the instruments of the trailer in game/out/instruments
+    game/Sounds/make.py          the sounds in game/Assets/Resources/Sounds, the music in game/Assets/Resources/Music, and the instruments of the trailer in game/out/instruments
 
 The recordings are fetched once into game/out/recordings. Needs ffmpeg. SOURCES.md says where each one is from.
 A second recording of the same sound is called StoneX-2.wav, and the game takes them in turns.
@@ -29,6 +29,7 @@ FILES = {
     "coins.mp3": FREESOUND + "232/232557_4200720-hq.mp3",
     "coin.mp3": FREESOUND + "847/847341_18549149-hq.mp3",
     "swish.zip": OPENGAMEART + "qubodup-timehitwind.zip",
+    "contemplation.mp3": OPENGAMEART + "Contemplation.mp3",
     "casino.zip": OPENGAMEART + "kenney_casino-audio.zip",
     "glock_C5.wav": VCSL + STRUCK + "Glockenspiel/glock_medium_C5_01.wav",
     "glock_G5.wav": VCSL + STRUCK + "Glockenspiel/glock_medium_G5_01.wav",
@@ -215,7 +216,21 @@ def instruments():
     write(os.path.join(folder, "rise.wav"), level(cut("rise.wav"), .98))
 
 
+def music():
+    """
+    The piece stops at once, so its last four seconds go over into its first four, and it begins where those end: played again
+    and again it has no seam. At -23 LUFS, the same as every other piece that was tried.
+    Without loss, because ffmpeg's own Vorbis breaks the seam. Unity makes it small for the app.
+    """
+    folder = os.path.join(GAME, "Assets", "Resources", "Music")
+    os.makedirs(folder, exist_ok=True)
+    loop = "asplit[a][b];[a]atrim=4,asetpts=PTS-STARTPTS[rest];[b]atrim=0:4[first];[rest][first]acrossfade=d=4:c1=qsin:c2=qsin,volume=3.8dB"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", os.path.join(RAW, "contemplation.mp3"), "-filter_complex", loop, "-map_metadata", "-1",
+                    "-sample_fmt", "s16", "-compression_level", "12", os.path.join(folder, "Contemplation.flac")], check=True)
+
+
 if __name__ == "__main__":
     fetch()
     sounds()
+    music()
     instruments()

@@ -410,6 +410,8 @@ namespace Caro5D.Play
         public static string MarkNearWins => Say("Near wins", "Sắp thành");
         public static string ShowRules => Say("Rules", "Luật");
         public static string Sound => Say("Sound", "Âm thanh");
+        public static string Music => Say("Music", "Nhạc");
+        public static string MusicIs(bool isOn) => isOn ? Say("Music: on", "Nhạc: bật") : Say("Music: off", "Nhạc: tắt");
         public static string NewGame => Say("New game", "Ván mới");
 
         public static string PreviewTitle => Say("Preview", "Xem trước");

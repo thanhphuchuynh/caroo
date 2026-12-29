@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 namespace Caro5D.Game
 {
     /// <summary>What the pictures on the buttons show.</summary>
-    public enum Icon { Pencil, Undo, Everything, Look, Lamp, Row, Book, Sheet, Sound }
+    public enum Icon { Pencil, Undo, Everything, Look, Lamp, Row, Book, Sheet, Sound, Music }
 
     /// <summary>A picture that draws itself. It never gets the mouse.</summary>
     public sealed class Drawing : VisualElement
@@ -347,6 +347,11 @@ namespace Caro5D.Game
                     Pen(At(3, 9.5f), At(7, 9.5f), At(12, 5), At(12, 19), At(7, 14.5f), At(3, 14.5f), At(3, 9.5f));
                     Pen(At(15, 9), At(16.5f, 12), At(15, 15));
                     Pen(At(18, 6.5f), At(20.5f, 12), At(18, 17.5f));
+                    break;
+                case Icon.Music:
+                    Pen(At(8.5f, 18), At(8.5f, 5.5f), At(19.5f, 3), At(19.5f, 15.5f));
+                    Dot(p, ink, At(6, 18), 2.7f * unit);
+                    Dot(p, ink, At(17, 15.5f), 2.7f * unit);
                     break;
             }
         });

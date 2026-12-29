@@ -133,7 +133,7 @@ namespace Caro5D.Game
         readonly VisualElement signs;
         readonly VisualElement legend;
         readonly Label lowerSheet, upperSheet;
-        readonly Button nearWins, look, light, undo, again, firstGame, fullGame, twoTimelines, interference, sound;
+        readonly Button nearWins, look, light, undo, again, firstGame, fullGame, twoTimelines, interference, sound, music, startMusic;
 
         /// <summary>Any button was pressed, before it does what it is for.</summary>
         public static event Action? Pressed;
@@ -211,6 +211,7 @@ namespace Caro5D.Game
             nearWins = Tool(ruler, "near-wins", Icon.Row, Texts.MarkNearWins, "H", app.ToggleNearWins);
             Tool(ruler, "show-rules", Icon.Book, Texts.ShowRules, "L", ShowRules);
             sound = Tool(ruler, "sound", Icon.Sound, Texts.Sound, "M", app.ToggleSound);
+            music = Tool(ruler, "music", Icon.Music, Texts.Music, "N", app.ToggleMusic);
             Tool(ruler, "new-game", Icon.Sheet, Texts.NewGame, "", AskNewGame);
 
             signs = Box(game, "signs", "row");
@@ -275,7 +276,11 @@ namespace Caro5D.Game
             Choose(App.IsNew ? GameSetup.First : GameSetup.Default);
             // The page is in one language already, so only the other one is offered, by its own name.
             var other = Texts.Language == Language.English ? Language.Vietnamese : Language.English;
-            Button(card, $"language-{other}", Texts.NameOf(other), () => app.Speak(other), "quiet").AddToClassList("language");
+            var foot = Box(card, "foot", "row");
+            Button(foot, $"language-{other}", Texts.NameOf(other), () => app.Speak(other), "quiet").AddToClassList("language");
+            // The music begins with this page, so it can be turned off here too.
+            startMusic = Button(foot, "start-music", " ", app.ToggleMusic, "quiet");
+            startMusic.AddToClassList("language");
 
             leave = Overlay(root, "leave");
             Text(leave.Q("card"), Texts.LeaveGame, "big");
@@ -376,6 +381,7 @@ namespace Caro5D.Game
                 [KeyCode.H] = app.ToggleNearWins,
                 [KeyCode.L] = ShowRules,
                 [KeyCode.M] = app.ToggleSound,
+                [KeyCode.N] = app.ToggleMusic,
                 [KeyCode.Return] = Enter,
                 [KeyCode.KeypadEnter] = Enter,
                 [KeyCode.Escape] = () =>
@@ -721,7 +727,7 @@ namespace Caro5D.Game
             {
                 // The shop is left with its button only.
             }
-            else if (!IsShown(start) || key == KeyCode.L) keys[key]();
+            else if (!IsShown(start) || key == KeyCode.L || key == KeyCode.N) keys[key]();
         }
 
         /// <summary>True while a page covers the table.</summary>
@@ -879,6 +885,8 @@ namespace Caro5D.Game
             Show(message, message.text != "");
             nearWins.EnableInClassList("on", app.ShowNearWins);
             sound.EnableInClassList("on", app.Speaker.IsOn);
+            music.EnableInClassList("on", app.Speaker.Music.IsOn);
+            startMusic.Q<Label>().text = Texts.MusicIs(app.Speaker.Music.IsOn);
             light.EnableInClassList("on", app.View.IsLit);
             undo.SetEnabled(lesson == null && (app.Puzzle != null ? app.Puzzle.CanUndo : session.CanUndo));
             nearWins.SetEnabled(app.Puzzle == null);
