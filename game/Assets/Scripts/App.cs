@@ -341,10 +341,11 @@ namespace Caro5D.Game
         }
 
         /// <summary>Shows what Look found: at once, or when the row that won is drawn.</summary>
+        // On a journey back in time only when the stone is there.
         void Pay(IReadOnlyList<Payment>? fresh)
         {
             if (fresh == null) Pop(nothing, 0);
-            else if (fresh.Count > 0 && IsResultShown) Pop(fresh, Session.State.WinningLine != null ? AfterTheWin : 0);
+            else if (fresh.Count > 0 && IsResultShown) Pop(fresh, Session.State.WinningLine != null ? AfterTheWin : journey != null ? FlightSeconds : 0);
             else if (fresh.Count > 0) toPop = fresh;
         }
 
@@ -887,11 +888,11 @@ namespace Caro5D.Game
             else if (Session.Pending == pending) Hud.Refresh(notice, lesson);
             else if (Session.Pending == null) Refresh(MotionStart.Skip);
             else Refresh(pending != null && SpotOf(pending) == SpotOf(Session.Pending) ? MotionStart.Card : MotionStart.Move);
-            Pay(fresh);
 
             var jump = isPlayed && ShowsJourneys && !IsStill && Session.State.History.Count == state.History.Count + 1 ? new Step(state, Session.State) : (Step?)null;
             if (jump is Step back && back.IsJump) SetOut(back, state, pending != null);
             else if (isPlayed) Rig.Glide(() => LookAfterMove(state, pending != null));
+            Pay(fresh);
             if (isPlayed) PlanNext();
             else if (Session.Pending != pending) Rig.Glide(Session.Pending != null ? (Action)LookAtPreview : LookAgain);
         }

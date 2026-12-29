@@ -33,7 +33,7 @@ namespace Caro5D.Game
             };
         }
 
-        /// <summary>A line of the trailer, on a strip of paper.</summary>
+        /// <summary>A line of the trailer.</summary>
         sealed class Line
         {
             public float From, To, Tilt;
@@ -51,6 +51,7 @@ namespace Caro5D.Game
             public List<Key> Keys = new List<Key>();
             public readonly List<Line> Lines = new List<Line>();
             public readonly List<(float From, float To, Flight Stone)> Flights = new List<(float, float, Flight)>();
+            public readonly List<(float From, float To, Tunnel Way)> Tunnels = new List<(float, float, Tunnel)>();
             public readonly List<float> Hits = new List<float>();
             public readonly List<(float At, float Dark)> Dark = new List<(float, float)>();
             public VisualElement Curtain = null!;
@@ -85,6 +86,7 @@ namespace Caro5D.Game
                 }
 
                 foreach (var (from, to, stone) in Flights) stone.Show(App.View, App.Rig, (now - from) / (to - from));
+                foreach (var (from, to, way) in Tunnels) way.Show((now - from) / (to - from));
 
                 var after = Dark.FindIndex(d => d.At > now);
                 Curtain.style.opacity = after < 0 ? Dark[Dark.Count - 1].Dark : after == 0 ? Dark[0].Dark
@@ -169,7 +171,8 @@ namespace Caro5D.Game
                 paper.style.paddingBottom = side * .3f;
                 Drawings.Wiped(paper);
                 var label = new Label(text);
-                label.style.fontSize = size;
+                // This handwriting is small for its size.
+                label.style.fontSize = 1.2f * size;
                 label.style.color = color;
                 label.style.unityFontDefinition = new FontDefinition { font = Resources.Load<Font>("PatrickHand-Regular") };
                 paper.Add(label);
@@ -251,6 +254,9 @@ namespace Caro5D.Game
                 (94f, 0f), (95.9f, .2f), (96f, .62f), (104f, .62f), (107.4f, 1f) });
             director.Hits.AddRange(new[] { 12f, 20, 28, 32, 40, 48, 52, 56, 60, 64, 68, 72, 92, 96 });
 
+            // Under the lines, which are added after it. It opens on the beat when the stone is played.
+            director.Tunnels.Add((17.6f, 20.4f, new Tunnel(stage, 8, 6)));
+
             Line(1, 4.6f, Films("You know this game.", "Trò này ai cũng biết."));
             Line(12.5f, 15.7f, Films("You lost.", "Bạn thua rồi."), .78f, 60, -2);
             Line(16.4f, 18.6f, Films("Every turn is still there.", "Mọi lượt đi vẫn còn đây."), .8f);
@@ -291,7 +297,7 @@ namespace Caro5D.Game
             Shot(26, 7.3f, .33f, 15.4f);
             Shot(28, 7.5f, .33f, 15.6f);
             Shot(32, 7.5f, .33f, 15.4f);
-            Fly(18.2f, 20, new Spot(0, 8, new Cell(-2, -1)), new Spot(0, 6, new Cell(-2, -1)));
+            Fly(17.6f, 20, new Spot(0, 8, new Cell(-2, -1)), new Spot(0, 6, new Cell(-2, -1)));
             // One row over two boards, seen from the side and then through both.
             Shot(32, 3.8f, .45f, 11.5f, 32, -48);
             Shot(36, 4.1f, .45f, 10.5f, 35, -34);
@@ -338,7 +344,7 @@ namespace Caro5D.Game
             yield return At(16);
             app.ToggleNearWins();
             var back = new Spot(0, 6, new Cell(-2, -1));
-            yield return At(18.4f);
+            yield return At(17.2f);
             app.View.Point(new[] { back });
             yield return At(20);
             Stone("0 6 -2 -1");
