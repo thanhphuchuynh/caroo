@@ -90,7 +90,7 @@ namespace Caro5D.Game
         void Update()
         {
             // Losing a whole game against the computer, and looking for where it slipped, takes longer than the rest. So do whole games over the internet.
-            var LongestSeconds = Has("-film") || Has("-demo") ? 1500 : Has("-review") || Has("-strangers") || Has("-online") ? 150 : 60;
+            var LongestSeconds = Has("-film") || Has("-demo") ? 1500 : Has("-review") || Has("-computer") || Has("-strangers") || Has("-online") ? 150 : 60;
             if (Time.realtimeSinceStartup < LongestSeconds || failed) return;
             Debug.LogError("this check does not come to an end");
             Application.Quit(1);
@@ -234,7 +234,7 @@ namespace Caro5D.Game
             page.StretchToParentSize();
             page.style.flexDirection = FlexDirection.Row;
             page.style.flexWrap = Wrap.Wrap;
-            page.style.backgroundColor = new Color(.99f, .98f, .95f);
+            page.style.backgroundColor = (Color)Palette.OldPaper;
             foreach (Item item in Enum.GetValues(typeof(Item)))
             {
                 var box = new VisualElement();
@@ -1520,7 +1520,7 @@ namespace Caro5D.Game
                     yield break;
                 }
                 if (Moves && app.View.Leaving != 1) Debug.LogError("the timeline is gone at once, and nobody saw it go");
-                if (Moves && !app.IsOnJourney) Debug.LogError("nobody saw the stone go back in time");
+                if (Moves && (!app.IsOnJourney || root.Q("tunnel") == null)) Debug.LogError("nobody saw the stone go back in time");
                 if (Moves)
                 {
                     yield return WaitUntil(() => !app.Rig.IsGliding, "the camera to move away");
@@ -1536,6 +1536,7 @@ namespace Caro5D.Game
                 }
                 if (Moves && Argument("-pictures") is string folder) yield return Shoot(Path.Combine(folder, "drifting.png"));
                 yield return WaitUntil(() => app.View.Leaving == null, "the old timeline to drift out of sight");
+                if (Moves && root.Q("tunnel") != null && !app.IsOnJourney) Debug.LogError("the tunnel is still there");
                 yield return WaitUntil(() => !app.IsBusy && !app.Session.IsComputersTurn, "the computer");
             }
             var ids = string.Join(" ", app.Session.State.Timelines.Select(t => t.Id));
@@ -1564,7 +1565,7 @@ namespace Caro5D.Game
             Labels("after taking a stone back");
         }
 
-        /// <summary>In the picture itself: the old boards that X can go back to are much brighter than all the others.</summary>
+        /// <summary>In the picture itself: the old boards that X can go back to have a much brighter frame than all the others.</summary>
         IEnumerator BrightWhereItCanGoIn(App app, string when)
         {
             // In a check the newest board stops at the beginning of its way, over the one before it.
@@ -1584,11 +1585,12 @@ namespace Caro5D.Game
             foreach (var timeline in state.Timelines)
                 foreach (var board in timeline.Boards.Where(b => b != timeline.Latest))
                 {
-                    // The brightest point of a free cell is the paper.
-                    var free = Enumerable.Range(-3, 7).Select(x => new Cell(x, 2)).First(c => board.Stones.All(s => !s.Key.Equals(c)));
-                    var at = app.Rig.ToPanel(app.View.InSpace(new Spot(timeline.Id, board.Number, free))) * Scale;
-                    if (at.x < 0 || at.y < 0 || at.x >= image.width || at.y >= image.height) continue;
-                    (state.IsOpen(Side.X, timeline.Id, board.Number) ? open : shut).Add(image.GetPixel((int)at.x, image.height - 1 - (int)at.y).grayscale);
+                    // The brightest point on a way that crosses the lower edge, between two lines of the grid.
+                    Vector2 Panel(int y) => app.Rig.ToPanel(app.View.InSpace(new Spot(timeline.Id, board.Number, new Cell(1, y)))) * Scale;
+                    var (inside, outside) = (Panel(board.Radius), Panel(board.Radius + 2));
+                    if (new[] { inside, outside }.Any(p => p.x < 0 || p.y < 0 || p.x >= image.width || p.y >= image.height)) continue;
+                    (state.IsOpen(Side.X, timeline.Id, board.Number) ? open : shut).Add(Enumerable.Range(0, 60)
+                        .Select(i => Vector2.Lerp(inside, outside, .32f + .2f * i / 60)).Max(p => image.GetPixel((int)p.x, image.height - 1 - (int)p.y).grayscale));
                 }
             Destroy(image);
             yield return Picture("bright");
@@ -1956,6 +1958,12 @@ namespace Caro5D.Game
                 if (app.Rig.CellWidth < App.SmallestCell) Debug.LogError($"{says}, but the cells are only {app.Rig.CellWidth} wide");
             }
             if (app.Session.State != state || app.Session.Pending != null) Debug.LogError("the click did something to the game");
+
+            // The formulas on the board make room for a warning, and come back without it.
+            if (app.View.HasLecture) Debug.LogError("there are formulas behind a warning");
+            app.ToggleNearWins();
+            yield return null;
+            if (!app.View.HasLecture) Debug.LogError("the formulas did not come back");
         }
 
         /// <summary>A preview with a larger board moves all boards apart. Without it the boards to play must be in the window again.</summary>

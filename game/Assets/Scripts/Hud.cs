@@ -158,7 +158,7 @@ namespace Caro5D.Game
             var middle = Box(game, "middle", "column");
             middle.pickingMode = PickingMode.Ignore;
             turn = Box(middle, "turn", "column");
-            Drawings.TapedStrip(turn);
+            Drawings.Wiped(turn);
             status = Text(turn, "", "big");
             clock = Named(Text(turn, "", "clock"), "clock");
             todo = Text(turn, "", "small");
@@ -202,7 +202,7 @@ namespace Caro5D.Game
             var tools = Box(game, "tools", "row");
             tools.pickingMode = PickingMode.Ignore;
             ruler = Box(tools, "ruler", "row");
-            Drawings.Ruler(ruler);
+            Drawings.Tray(ruler);
             Tool(ruler, "due", Icon.Pencil, Texts.BoardsToPlay, "Space", app.LookAtDueBoards);
             undo = Tool(ruler, "undo", Icon.Undo, Texts.Undo, "Z", app.Undo);
             Tool(ruler, "everything", Icon.Everything, Texts.Everything, "F", app.Overview);
@@ -220,9 +220,9 @@ namespace Caro5D.Game
             pops.pickingMode = PickingMode.Ignore;
 
             preview = Box(game, "preview", "page");
-            Drawings.Page(preview, false);
+            Drawings.Slate(preview);
 
-            start = Overlay(root, "start", true);
+            start = Overlay(root, "start");
             var card = start.Q("card");
             Text(card, Texts.Title, "title");
             Text(card, Texts.Subtitle, "subtitle");
@@ -274,7 +274,7 @@ namespace Caro5D.Game
             var other = Texts.Language == Language.English ? Language.Vietnamese : Language.English;
             Button(card, $"language-{other}", Texts.NameOf(other), () => app.Speak(other), "quiet").AddToClassList("language");
 
-            leave = Overlay(root, "leave", true);
+            leave = Overlay(root, "leave");
             Text(leave.Q("card"), Texts.LeaveGame, "big");
             var answers = Box(leave.Q("card"), "answers", "row");
             Button(answers, "leave-game", Texts.NewGame, () =>
@@ -285,7 +285,7 @@ namespace Caro5D.Game
             Key(Button(answers, "keep-playing", Texts.KeepPlaying, () => Show(leave!, false)), "Esc");
 
             // The twelve puzzles, by what they teach. Every one can be opened at once.
-            puzzleList = Overlay(root, "puzzle-list", true);
+            puzzleList = Overlay(root, "puzzle-list");
             var list = puzzleList.Q("card");
             Text(list, Texts.Puzzles, "big");
             solvedCount = Text(list, "", "small");
@@ -309,7 +309,7 @@ namespace Caro5D.Game
             Show(puzzleList, false);
 
             // The shop between two games of a run: three things on slips of paper, and what the player has.
-            shop = Overlay(root, "shop", true);
+            shop = Overlay(root, "shop");
             var counter = shop.Q("card");
             shopTitle = Named(Text(counter, "", "big"), "shop-title");
             shopOpponent = Named(Text(counter, "", "small"), "shop-opponent");
@@ -325,7 +325,7 @@ namespace Caro5D.Game
             Show(shop, false);
 
             // The end of a run: how far it got, the records, and what it unlocked.
-            runEnd = Overlay(root, "run-end", true);
+            runEnd = Overlay(root, "run-end");
             var last = runEnd.Q("card");
             endTitle = Named(Text(last, "", "title"), "run-end-title");
             endScore = Named(Text(last, "", "coins"), "run-end-score");
@@ -344,7 +344,7 @@ namespace Caro5D.Game
 
             BuildOnline(root);
 
-            rules = Overlay(root, "rules", false);
+            rules = Overlay(root, "rules");
             Text(rules.Q("card"), Texts.RulesTitle, "big");
             var scroll = new ScrollView { focusable = false };
             rules.Q("card").Add(scroll);
@@ -559,11 +559,11 @@ namespace Caro5D.Game
         }
 
         /// <summary>A card in the middle. The rest of the window is covered, so nothing behind it can be clicked.</summary>
-        static VisualElement Overlay(VisualElement root, string name, bool hasLines)
+        static VisualElement Overlay(VisualElement root, string name)
         {
             var overlay = Box(root, name, "cover");
             overlay.AddToClassList("overlay");
-            Drawings.Page(Box(overlay, "card", "page"), hasLines);
+            Drawings.Slate(Box(overlay, "card", "page"));
             return overlay;
         }
 

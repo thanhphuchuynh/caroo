@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 410bf7bb08c424978a7d495fbdd331a5
+guid: edb0a773b80e7400aa5451dd3dd4b18c
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
@@ -9,7 +9,7 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - Mali
+  - Patrick Hand
   fallbackFontReferences: []
   customCharacters: 
   fontRenderingMode: 0

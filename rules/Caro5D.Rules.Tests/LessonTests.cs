@@ -44,8 +44,8 @@ namespace Caro5D.Rules.Tests
         }
 
         /// <summary>The second time there are boards that are too old, and the lesson says how to tell them apart.</summary>
-        [TestCase(Language.English, "The dark ones are older than your last jump", "+1 drifts away")]
-        [TestCase(Language.Vietnamese, "Bàn tối là bàn cũ hơn lần nhảy trước", "+1 trôi đi")]
+        [TestCase(Language.English, "Those without a white frame are older than your last jump", "+1 drifts away")]
+        [TestCase(Language.Vietnamese, "Bàn không có khung trắng là bàn cũ hơn lần nhảy trước", "+1 trôi đi")]
         public void TheSecondJump_TeachesTheTimeMachine(Language language, string dark, string drifts)
         {
             Texts.Language = language;

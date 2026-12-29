@@ -43,7 +43,7 @@ namespace Caro5D.Rules.Tests
             foreach (var part in new[]
             {
                 "Win\n5 of your stones in a row on one board.",
-                "Dark ones are too old, or not yours.",
+                "The others are too old, or not yours.",
                 "When several boards are due you play them all, or everybody would walk away from the board they are losing.",
                 "Go back as often as you like, but only to boards that came after your last jump.",
                 "Pass up a win, and from then on only the win pays.",

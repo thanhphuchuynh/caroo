@@ -332,7 +332,15 @@ Phần này là chuẩn để viết code. Nếu câu chữ ở trên gây hiể
   - **Theo lịch sử:** bàn dựng đứng ngang dòng thời gian, xếp nối nhau như thẻ trong hộp.
 - Học từ 5D Chess **[Bạn yêu cầu]**: dải thời gian to nằm sau các bàn, cột "Hiện tại" mang màu của bên phải đánh, bàn mới trượt ra từ bàn cũ, camera trượt theo để cột "Hiện tại" đứng yên trên màn hình, ít nút.
 - Chuyển động ngắn: nước thường 0,43 giây, nhảy 0,63 giây, xoay hoặc lật thêm 0,45 giây. Bấm tiếp thì chuyển động dừng ngay, không phải chờ. Người chơi 5D Chess chê chuyển động khi nhảy quá chậm.
-- **Chất liệu: vở ô ly** **[Bạn chọn]**. Bố cục giữ như trên, còn hình khối thì khác hẳn 5D Chess:
+- **Chất liệu: bảng giảng đường, ngày 2026-12-29** **[Bạn chọn]**, trong chín mockup. Thay cho vở ô ly ở dưới; bố cục và cách chơi giữ nguyên.
+  - Nền là bảng xanh có vết lau, mọi nét là phấn có hạt (shader `Table`). Hồng là X, xanh là O, vàng là thời gian, trắng là chữ và khung.
+  - Bàn về được có khung trắng dày. Bàn không ai dùng được thì gần như chìm vào nền. Bàn phải đánh có khung màu của người tới lượt. Bàn đã xoay có vạch vàng ở cạnh vốn là cạnh trên.
+  - Timeline là đường phấn có mũi tên, hồng hoặc xanh nếu do X hoặc O tạo ra.
+  - Cửa sổ là bảng con viền gỗ, thanh công cụ là khay phấn chạy hết chiều ngang.
+  - Công thức vật lý, nón ánh sáng và lỗ sâu (`Lecture.cs`) **[Bạn yêu cầu giữ]** nằm dưới mọi thứ, mờ, và ẩn khi có hàng sắp thành được đánh dấu.
+  - Nhảy về quá khứ đi qua đường hầm phấn có số bàn đếm lùi (`Tunnel.cs`). Quân bay 1,7 giây thay vì 0,75. Bấm chuột thì bỏ qua ngay.
+  - Font Patrick Hand, giấy phép SIL Open Font License 1.1, trong `game/Assets/Resources/PatrickHand-OFL.txt`.
+- **Chất liệu cũ: vở ô ly** **[Bạn chọn]**, bỏ từ ngày 2026-12-29. Bố cục giữ như trên, còn hình khối thì khác hẳn 5D Chess:
   - Mỗi bàn là một tờ giấy vở, có dải lỗ gáy và vạch lề đỏ ở cạnh trên của tờ giấy lúc đầu. Tờ giấy xoay thì dải lỗ xoay theo.
   - Quân là nét bút tay, hơi lệch nhau, không quân nào giống hệt quân nào.
   - Dải thời gian là nét bút dạ quang, không có đầu mũi tên. Chiều thời gian là dấu `>` viết tay giữa hai bàn.

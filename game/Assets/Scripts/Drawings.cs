@@ -21,14 +21,14 @@ namespace Caro5D.Game
         }
     }
 
-    /// <summary>The things on the desk around the boards: paper, a ruler, labels and little sketches made with a pen.</summary>
+    /// <summary>What is around the boards: slates in wooden frames, the tray for the chalk, and little sketches made with chalk.</summary>
     public static class Drawings
     {
-        static readonly Color ink = new Color32(52, 42, 34, 255);
-        static readonly Color paper = new Color32(254, 252, 245, 255);
-        static readonly Color blueLine = new Color32(176, 202, 232, 150), redLine = new Color32(236, 120, 120, 200);
-        static readonly Color hole = new Color32(60, 45, 36, 255);
-        static readonly Color shadow = new Color32(20, 12, 7, 90);
+        static readonly Color ink = Palette.Ink;
+        static readonly Color paper = new Color32(28, 62, 53, 255);
+        static readonly Color slate = new Color32(33, 72, 62, 255), dark = new Color32(19, 43, 37, 255);
+        static readonly Color wood = new Color32(94, 62, 35, 255), woodLight = new Color32(163, 124, 76, 255), woodDark = new Color32(62, 40, 21, 255);
+        static readonly Color shadow = new Color32(6, 16, 13, 110);
 
         public static void DrawOn(VisualElement element, Action<Painter2D, Rect> draw) => element.generateVisualContent += context =>
         {
@@ -78,60 +78,39 @@ namespace Caro5D.Game
                 return at + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (radius * (1 + .035f * Mathf.Sin(2 * angle + at.x)));
             }).ToArray());
 
-        /// <summary>A page of the exercise book, torn out at the holes. Lines are only for pages with little text on them.</summary>
-        public static void Page(VisualElement element, bool hasLines) => DrawOn(element, (p, r) =>
+        static Rect Around(Rect r, float more) => new Rect(r.x - more, r.y - more, r.width + 2 * more, r.height + 2 * more);
+
+        static void Outline(Painter2D p, Color color, float width, Rect r) =>
+            Stroke(p, color, width, r.min, new Vector2(r.xMax, r.yMin), r.max, new Vector2(r.xMin, r.yMax), r.min, new Vector2(r.xMin + 1, r.yMin));
+
+        /// <summary>A small slate in a wooden frame, as pupils have it. The frame is outside of the element.</summary>
+        public static void Slate(VisualElement element) => DrawOn(element, (p, r) =>
         {
-            Fill(p, shadow, new Rect(4, 6, r.width, r.height));
-            Fill(p, paper, r);
-            for (var y = 58f; hasLines && y < r.height - 8; y += 24) Stroke(p, blueLine, 1, new Vector2(0, y), new Vector2(r.width, y));
-            Stroke(p, redLine, 1.5f, new Vector2(0, 30), new Vector2(r.width, 30));
-            var count = Mathf.Max(2, Mathf.RoundToInt(r.width / 26));
-            for (var i = 0; i < count; i++)
-            {
-                var at = new Vector2((i + .5f) * r.width / count, 14);
-                Dot(p, hole, at, 4.5f);
-                Stroke(p, hole, 2, at, at + new Vector2(2, -14));
-            }
+            Fill(p, shadow, new Rect(-6, -4, r.width + 18, r.height + 20));
+            foreach (var (more, color) in new[] { (11f, wood), (8f, woodLight), (4f, wood), (2f, woodDark), (0f, slate) }) Fill(p, color, Around(r, more));
         });
 
-        /// <summary>The label on an exercise book: a white card with a double frame in the colour of its owner.</summary>
+        /// <summary>The place of a player on the board, with a frame of chalk in the colour of the player.</summary>
         public static void NameLabel(VisualElement element, Side side) => DrawOn(element, (p, r) =>
         {
-            Fill(p, shadow, new Rect(3, 5, r.width, r.height));
-            Fill(p, paper, r);
-            foreach (var (inset, width) in new[] { (4f, 3f), (9f, 1f) })
-            {
-                var frame = new Rect(inset, inset, r.width - 2 * inset, r.height - 2 * inset);
-                Stroke(p, Palette.Of(side), width, frame.min, new Vector2(frame.xMax, frame.yMin), frame.max, new Vector2(frame.xMin, frame.yMax), frame.min, new Vector2(frame.xMin + 1, frame.yMin));
-            }
+            Fill(p, dark, r);
+            Outline(p, Palette.Of(side), 3.5f, Around(r, -2));
         });
 
-        /// <summary>A strip of paper that is taped to the desk.</summary>
-        public static void TapedStrip(VisualElement element) => DrawOn(element, (p, r) =>
+        /// <summary>A place that was wiped clean and dark, so that what is written there can be read over anything.</summary>
+        public static void Wiped(VisualElement element)
         {
-            Fill(p, shadow, new Rect(3, 5, r.width, r.height));
+            element.style.backgroundColor = (Color)new Color32(24, 53, 45, 225);
+            element.style.borderTopLeftRadius = element.style.borderTopRightRadius = element.style.borderBottomLeftRadius = element.style.borderBottomRightRadius = 8;
+        }
 
-            // Torn off at both ends.
-            const int Teeth = 6;
-            const float Depth = 5;
-            Fill(p, paper, new Rect(Depth, 0, r.width - 2 * Depth, r.height));
-            for (var i = 1; i < Teeth; i += 2)
-                foreach (var (edge, tip) in new[] { (Depth, 0f), (r.width - Depth, r.width) })
-                    Fill(p, paper, new Vector2(edge, (i - 1) * r.height / Teeth), new Vector2(tip, i * r.height / Teeth), new Vector2(edge, (i + 1) * r.height / Teeth));
-            var tape = new Color32(240, 222, 160, 190);
-            Fill(p, tape, new Vector2(-16, 8), new Vector2(14, -8), new Vector2(22, 6), new Vector2(-8, 22));
-            Fill(p, tape, new Vector2(r.width + 16, 8), new Vector2(r.width - 14, -8), new Vector2(r.width - 22, 6), new Vector2(r.width + 8, 22));
-        });
-
-        /// <summary>A wooden ruler with a mark for every millimetre.</summary>
-        public static void Ruler(VisualElement element) => DrawOn(element, (p, r) =>
+        /// <summary>The wooden tray for the chalk, along the whole board.</summary>
+        public static void Tray(VisualElement element) => DrawOn(element, (p, r) =>
         {
-            Fill(p, shadow, new Rect(3, 5, r.width, r.height));
-            Fill(p, new Color32(238, 202, 128, 255), r);
-            Fill(p, new Color32(204, 162, 88, 255), new Rect(0, r.height - 5, r.width, 5));
-            Fill(p, new Color32(250, 224, 164, 255), new Rect(0, 0, r.width, 2));
-            for (var i = 1; i * 8 < r.width - 4; i++)
-                Stroke(p, new Color32(122, 84, 40, 255), 1, new Vector2(i * 8, 0), new Vector2(i * 8, i % 10 == 0 ? 13 : i % 5 == 0 ? 10 : 6));
+            Fill(p, shadow, new Rect(0, -5, r.width, 5));
+            Fill(p, wood, r);
+            Fill(p, woodLight, new Rect(0, 0, r.width, 5));
+            Fill(p, woodDark, new Rect(0, 5, r.width, 3));
         });
 
         /// <summary>The stone of a side, as on the boards.</summary>
@@ -168,16 +147,16 @@ namespace Caro5D.Game
                     Stroke(p, ink, 1.6f * unit, At(x * 7.5f, y * 7.5f), At(x * 10.5f, y * 10.5f));
                     Stroke(p, ink, 1.6f * unit, At(x * 6.8f, y * 10.5f), At(x * 10.5f, y * 10.5f), At(x * 10.5f, y * 6.8f));
                 }
-            Fill(p, Color.white, At(-half, -half - 2), At(half, -half - 2), At(half, half), At(-half, half));
+            Fill(p, dark, At(-half, -half - 2), At(half, -half - 2), At(half, half), At(-half, half));
             Stroke(p, ink, 1.4f * unit, At(-half, -half - 2), At(half, -half - 2), At(half, half), At(-half, half), At(-half, -half - 2));
-            Stroke(p, redLine, 1.2f * unit, At(-half, -half + 1.4f), At(half, -half + 1.4f));
+            Stroke(p, Palette.Gold, 1.6f * unit, At(-half, -half - 2), At(half, -half - 2));
             var size = half / 8f;
             Fill(p, Palette.Of(Side.X), At(-3 * size, -3.6f * size), At(4.5f * size, -.8f * size), At(-3 * size, 2 * size));
             Stroke(p, ink, 1.5f * unit, At(-3 * size, -3.8f * size), At(-3 * size, 6 * size));
         });
 
-        static readonly Color yellow = new Color32(255, 224, 84, 255), pink = new Color32(255, 150, 150, 255), sky = new Color32(150, 204, 255, 255);
-        static readonly Color brown = new Color32(150, 112, 70, 255), tape = new Color32(240, 222, 160, 255);
+        static readonly Color yellow = new Color32(150, 142, 72, 255), pink = new Color32(158, 92, 86, 255), sky = new Color32(72, 122, 148, 255);
+        static readonly Color brown = new Color32(126, 92, 58, 255), tape = new Color32(142, 134, 92, 255);
 
         /// <summary>A thing from the pencil case, as a little sketch: what the player buys in the shop of a run.</summary>
         public static Drawing Of(Item item, string style) => new Drawing(style, (p, r) =>
@@ -222,7 +201,7 @@ namespace Caro5D.Game
                     break;
                 case Item.CorrectionPen:
                     Circle(p, blue, 2f * unit, At(8, 17), 4.2f * unit, 60, 235);
-                    Stroke(p, Color.white, 4.6f * unit, At(8.5f, 14.2f), At(12.5f, 18));
+                    Stroke(p, dark, 4.6f * unit, At(8.5f, 14.2f), At(12.5f, 18));
                     Shape(paper, At(10.5f, 9.5f), At(16, 4), At(20, 8), At(14.5f, 13.5f));
                     Shape(gold, At(10.5f, 9.5f), At(9, 15), At(14.5f, 13.5f));
                     Thin(At(13.6f, 6.4f), At(17.6f, 10.4f));
@@ -230,7 +209,7 @@ namespace Caro5D.Game
                 case Item.Highlighter:
                     Stroke(p, yellow, 4.2f * unit, At(3.5f, 20.5f), At(14, 20.5f));
                     Shape(yellow, At(8, 13.5f), At(16, 5.5f), At(19.5f, 9), At(11.5f, 17));
-                    Shape(ink, At(8, 13.5f), At(5.3f, 18.2f), At(11.5f, 17));
+                    Shape(dark, At(8, 13.5f), At(5.3f, 18.2f), At(11.5f, 17));
                     Pen(At(14.4f, 7.1f), At(17.9f, 10.6f));
                     break;
                 case Item.TimeCard:

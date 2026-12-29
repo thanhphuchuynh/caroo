@@ -28,7 +28,7 @@ namespace Caro5D.Game
 
         void BuildOnline(VisualElement root)
         {
-            onlinePage = Overlay(root, "online-page", true);
+            onlinePage = Overlay(root, "online-page");
             var card = onlinePage.Q("card");
             Text(card, Texts.PlayOnline, "big");
 
@@ -72,7 +72,7 @@ namespace Caro5D.Game
             ChooseRoom(!App.IsNew);
             Type(' ');
 
-            leaveOnline = Overlay(root, "leave-online", true);
+            leaveOnline = Overlay(root, "leave-online");
             Text(leaveOnline.Q("card"), Texts.LeaveOnline, "big");
             waitsForYou = Named(Text(leaveOnline.Q("card"), "", "small"), "waits-for-you");
             var ways = Box(leaveOnline.Q("card"), "answers", "row");

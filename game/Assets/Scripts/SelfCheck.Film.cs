@@ -139,7 +139,7 @@ namespace Caro5D.Game
                 for (var y = 0; y < 90; y++)
                 {
                     var away = new Vector2((x - 79.5f) / 80, (y - 44.5f) / 45).magnitude;
-                    edge.SetPixel(x, y, new Color(.06f, .03f, .02f, .62f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.62f, 1.4f, away))));
+                    edge.SetPixel(x, y, new Color(.02f, .06f, .05f, .62f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.62f, 1.4f, away))));
                 }
             edge.Apply();
             VisualElement Cover(Action<VisualElement> how)
@@ -150,7 +150,7 @@ namespace Caro5D.Game
                 return cover;
             }
             table.Insert(table.IndexOf(root.Q("names")) + 1, Cover(c => c.style.backgroundImage = edge));
-            var curtain = Cover(c => c.style.backgroundColor = new Color(.05f, .03f, .02f));
+            var curtain = Cover(c => c.style.backgroundColor = new Color(.03f, .07f, .06f));
             table.Add(curtain);
             var stage = Cover(c => { });
             table.Add(stage);
@@ -167,11 +167,11 @@ namespace Caro5D.Game
                 paper.style.paddingLeft = paper.style.paddingRight = side;
                 paper.style.paddingTop = side / 5;
                 paper.style.paddingBottom = side * .3f;
-                Drawings.TapedStrip(paper);
+                Drawings.Wiped(paper);
                 var label = new Label(text);
                 label.style.fontSize = size;
                 label.style.color = color;
-                label.style.unityFontDefinition = new FontDefinition { font = Resources.Load<Font>("Mali-Bold") };
+                label.style.unityFontDefinition = new FontDefinition { font = Resources.Load<Font>("PatrickHand-Regular") };
                 paper.Add(label);
                 return paper;
             }
@@ -461,13 +461,13 @@ namespace Caro5D.Game
             page.style.paddingBottom = 26;
             page.style.paddingLeft = page.style.paddingRight = 74;
             page.style.alignItems = Align.Center;
-            Drawings.Page(page, true);
+            Drawings.Slate(page);
             Label Written(string text, float size)
             {
                 var label = new Label(text);
                 label.style.fontSize = size;
                 label.style.color = (Color)Palette.Ink;
-                label.style.unityFontDefinition = new FontDefinition { font = Resources.Load<Font>("Mali-Bold") };
+                label.style.unityFontDefinition = new FontDefinition { font = Resources.Load<Font>("PatrickHand-Regular") };
                 page.Add(label);
                 return label;
             }

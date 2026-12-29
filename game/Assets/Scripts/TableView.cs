@@ -9,37 +9,40 @@ using UnityEngine.UIElements;
 
 namespace Caro5D.Game
 {
-    /// <summary>Squared school paper on a wooden desk, a red pen for X, a blue one for O, and highlighters for the time.</summary>
+    /// <summary>Chalk on the green board of a lecture room: pink for X, blue for O, yellow for the time.</summary>
     static class Palette
     {
-        public static readonly Color32 Desk = new Color32(74, 56, 45, 255);
-        public static readonly Color32 DeskLight = new Color32(86, 66, 53, 255);
-        public static readonly Color32 Shadow = new Color32(22, 14, 9, 130);
-        public static readonly Color32 Paper = new Color32(253, 251, 244, 255);
-        public static readonly Color32 OldPaper = new Color32(226, 222, 209, 255);
+        public static readonly Color32 Desk = new Color32(38, 76, 65, 255);
+        public static readonly Color32 DeskLight = new Color32(54, 98, 84, 255);
+        public static readonly Color32 Shadow = new Color32(10, 26, 21, 70);
+
+        /// <summary>What a board is drawn on: dark where it is played, closer to the green around it the less it matters.</summary>
+        public static readonly Color32 Paper = new Color32(19, 43, 37, 255);
+        public static readonly Color32 OldPaper = new Color32(26, 56, 48, 255);
 
         /// <summary>An old board that the player can go back to, and one that nobody can use any more.</summary>
-        public static readonly Color32 OpenPaper = new Color32(243, 240, 230, 255), ShutPaper = new Color32(150, 137, 122, 255);
-        public static readonly Color32 Grid = new Color32(172, 194, 226, 255);
-        public static readonly Color32 Played = new Color32(250, 226, 150, 255);
-        public static readonly Color32 Gold = new Color32(246, 184, 44, 255);
-        public static readonly Color32 Grey = new Color32(74, 80, 96, 255);
-        public static readonly Color32 AxisX = new Color32(255, 158, 66, 255), AxisY = new Color32(112, 222, 128, 255), AxisZ = new Color32(204, 150, 255, 255);
-        public static readonly Color32 Margin = new Color32(236, 120, 120, 255), Hole = new Color32(52, 38, 30, 255), Ink = new Color32(52, 42, 34, 230);
-        public static readonly Color32 Lamp = new Color32(255, 222, 140, 255);
+        public static readonly Color32 OpenPaper = new Color32(23, 50, 43, 255), ShutPaper = new Color32(37, 75, 64, 255);
+        public static readonly Color32 Grid = new Color32(132, 153, 145, 255);
+        public static readonly Color32 Played = new Color32(112, 118, 74, 255);
+        public static readonly Color32 Gold = new Color32(255, 236, 140, 255);
+        public static readonly Color32 Grey = new Color32(178, 190, 186, 255);
+        public static readonly Color32 AxisX = new Color32(255, 178, 96, 255), AxisY = new Color32(150, 232, 160, 255), AxisZ = new Color32(216, 176, 255, 255);
+
+        /// <summary>White chalk.</summary>
+        public static readonly Color32 Ink = new Color32(241, 239, 228, 255);
+        public static readonly Color32 Lamp = new Color32(255, 243, 168, 255);
         /// <summary>On the light table: what lies on the lower sheet, and on the upper one.</summary>
-        public static readonly Color32 LowerSheet = new Color32(255, 214, 82, 255), UpperSheet = new Color32(126, 214, 168, 255);
-        static readonly Color32 yellow = new Color32(255, 224, 84, 255), pink = new Color32(255, 126, 126, 255), sky = new Color32(104, 196, 255, 255);
-        static readonly Color32 x = new Color32(212, 54, 42, 255), o = new Color32(26, 92, 196, 255);
-        static readonly Color32 xOnDesk = new Color32(255, 158, 142, 255), oOnDesk = new Color32(150, 204, 255, 255);
+        public static readonly Color32 LowerSheet = new Color32(118, 112, 58, 255), UpperSheet = new Color32(44, 118, 94, 255);
+        static readonly Color32 yellow = new Color32(255, 243, 168, 255), pink = new Color32(255, 156, 143, 255), sky = new Color32(159, 220, 255, 255);
+        static readonly Color32 x = pink, o = sky;
 
         public static Color32 Of(Side side) => side == Side.X ? x : o;
 
         /// <summary>For text on the desk.</summary>
-        public static Color32 Light(Side side) => side == Side.X ? xOnDesk : oOnDesk;
+        public static Color32 Light(Side side) => Of(side);
 
-        /// <summary>The highlighter for a timeline: yellow when it was there from the start, else the colour of the side that made it.</summary>
-        public static Color32 Marker(Side? maker) => Tag(maker).Fade(.8f);
+        /// <summary>The chalk for a timeline: yellow when it was there from the start, else the colour of the side that made it.</summary>
+        public static Color32 Marker(Side? maker) => Tag(maker).Fade(.92f);
 
         /// <summary>The same as a label with writing on it.</summary>
         public static Color32 Tag(Side? maker) => maker == null ? yellow : maker == Side.X ? pink : sky;
@@ -65,18 +68,18 @@ namespace Caro5D.Game
         /// <summary>Between a board and the text above or below it, so that the text clears the coloured frame.</summary>
         const float TextGap = 1;
 
-        /// <summary>The paper around the squares, and the strip with the holes at the side that was the top on the first board.</summary>
-        const float PaperEdge = .3f, HoleStrip = 1.05f;
+        /// <summary>Around the squares.</summary>
+        const float PaperEdge = .4f;
 
-        const float MarkerWidth = 1.7f, JumpWidth = .75f;
+        const float MarkerWidth = .24f, JumpWidth = .3f;
 
-        /// <summary>How far the tape goes on behind the last board. The name of the timeline sticks to its end.</summary>
+        /// <summary>How far the arrow of the time goes on behind the last board. The name of the timeline is at its tip.</summary>
         const float TapeEnd = 3.1f;
 
         /// <summary>How much is seen of a timeline that a preview would send away.</summary>
         const float HeldBack = .5f;
 
-        /// <summary>The ink is just above the wood.</summary>
+        /// <summary>The chalk is just above the board.</summary>
         const float InkHeight = .05f;
 
         /// <summary>Further than anybody can zoom out.</summary>
@@ -106,6 +109,7 @@ namespace Caro5D.Game
         VisualElement names = null!;
 
         // Drawn in this order. Only the small ones are drawn again in every frame.
+        Lecture lecture = null!;
         Mesh desk = null!, present = null!, ribbons = null!, newRibbon = null!, leavingRibbon = null!, shadows = null!, newShadow = null!;
 
         // On these, what is closer to the viewer hides the rest.
@@ -193,6 +197,8 @@ namespace Caro5D.Game
             this.rig = rig;
             this.names = names;
             desk = Layer("Desk", material => deskMaterial = material);
+            var drawings = new Mesh();
+            lecture = new Lecture(Layer("Lecture", drawings, null), drawings);
             present = Layer("Present");
             ribbons = Layer("Ribbons");
             leavingRibbon = Layer("Leaving ribbon", leavingInks.Add);
@@ -297,6 +303,7 @@ namespace Caro5D.Game
             foreach (var pin in pins) pin.Element.RemoveFromHierarchy();
             pins.Clear();
             DrawDesk();
+            lecture.Write(Table);
             DrawRibbons();
 
             var kept = new Dictionary<(Board, Past), (Sketch.Part, Sketch.Part)>();
@@ -306,10 +313,10 @@ namespace Caro5D.Game
             {
                 // At the end where it is played on, because that is where the player looks, and the strip speaks of it by this name.
                 if (shown.Timelines.Count > 1)
-                    AddPin(null, Centre(timeline.Id, timeline.Latest.Number) + new Vector2(Half(timeline.Latest) + TapeEnd, 0), Texts.Timeline(timeline.Id), "timeline", 0)
-                        .Element.Q<Label>().style.backgroundColor = (Color)Palette.Tag(MakerOf(timeline.Id));
+                    AddPin(null, Centre(timeline.Id, timeline.Latest.Number) + new Vector2(Half(timeline.Latest) + TapeEnd + .5f, 0), Texts.Timeline(timeline.Id), "timeline", 0)
+                        .Element.Q<Label>().style.color = (Color)Palette.Tag(MakerOf(timeline.Id));
                 if (nearWins && shown.Timelines.Count > 1 && shown.ToMove != null && Leads.Of(timeline) is Side ahead)
-                    AddPin(null, Centre(timeline.Id, timeline.Latest.Number) + new Vector2(Half(timeline.Latest) + TapeEnd, -2.2f), Texts.Ahead(ahead), "ahead", NumbersFrom, Palette.Light(ahead));
+                    AddPin(null, Centre(timeline.Id, timeline.Latest.Number) + new Vector2(Half(timeline.Latest) + TapeEnd + .5f, -2.2f), Texts.Ahead(ahead), "ahead", NumbersFrom, Palette.Light(ahead));
                 foreach (var board in timeline.Boards)
                 {
                     var centre = Centre(timeline.Id, board.Number);
@@ -361,12 +368,15 @@ namespace Caro5D.Game
         {
             var (one, itsShadow) = (new Sketch().OnBoard(Vector2.zero), new Sketch().OnBoard(Vector2.zero));
             DrawBoard(one, Half(board), timeline, board, played, 1);
-            DrawPaper(itsShadow, Half(board), Table.AxesOf(timeline.Id, board.Number), 0, .12f, Palette.Shadow);
+            DrawPaper(itsShadow, Half(board), 0, .12f, Palette.Shadow);
             return (one.ToPart(), itsShadow.ToPart());
         }
 
         Past PastOf(Timeline timeline, Board board) => traveller == null || board == timeline.Latest ? Past.Plain
             : before.IsOpen(traveller.Value, timeline.Id, board.Number) ? Past.Open : Past.Shut;
+
+        /// <summary>Whether the formulas on the big board are there.</summary>
+        public bool HasLecture => lecture.IsShown;
 
         /// <summary>The timeline that is seen drifting away right now, or that a preview would send away.</summary>
         public int? Leaving => leaving?.Id;
@@ -535,17 +545,17 @@ namespace Caro5D.Game
 
         static float Half(Board board) => board.Radius + .5f;
 
-        /// <summary>The desk goes on in all directions. The planks run along the time.</summary>
+        /// <summary>The big board goes on in all directions. It was wiped along the time.</summary>
         void DrawDesk()
         {
             var sketch = new Sketch().OnDesk(0);
             sketch.Square(Vector2.zero, 2 * DeskReach, Palette.Desk);
             sketch.CopyTo(desk);
-            deskMaterial.SetVector("_Plank", new Vector4(52, 5.5f));
+            deskMaterial.SetFloat("_IsWiped", 1);
             deskMaterial.SetColor("_Other", Palette.DeskLight);
         }
 
-        /// <summary>One line of a highlighter for each timeline, and a thinner one for each jump.</summary>
+        /// <summary>One line of chalk for each timeline, and one for each jump.</summary>
         void DrawRibbons()
         {
             var sketch = new Sketch().OnDesk(InkHeight);
@@ -572,15 +582,16 @@ namespace Caro5D.Game
                 for (var x = Mathf.Floor(from.x / 2.6f + 1) * 2.6f; x < end.x - .5f; x += 2.6f) points.Add(new Vector2(x, from.y + .13f * Mathf.Sin(x * 1.7f + from.y)));
                 points.Add(end);
                 sketch.Stroke(points, MarkerWidth, color, 1, 1);
-                sketch.Stroke(points.Select(p => p + new Vector2(0, MarkerWidth * .3f)).ToList(), MarkerWidth * .35f, color.Fade(.35f), 1, 1);
             }
 
-            // Between two boards, and once after the last one.
-            for (var x = from.x + step / 2; x < end.x; x += step) DrawChevron(sketch, new Vector2(x, from.y));
+            // Small ones between two boards say which way it runs, and a large one ends the line.
+            for (var x = from.x + step / 2; x < end.x - 2; x += step) DrawChevron(sketch, new Vector2(x + .3f, from.y), .7f, color);
+            if (isEnd && timeline.IsOpen) DrawChevron(sketch, end, 1.3f, color);
         }
 
-        static void DrawChevron(Sketch sketch, Vector2 at) =>
-            sketch.Stroke(new[] { at + new Vector2(-.35f, .5f), at + new Vector2(.02f, .27f), at + new Vector2(.35f, 0), at + new Vector2(0, -.25f), at + new Vector2(-.38f, -.48f) }, .17f, Palette.Ink);
+        /// <param name="tip">The point of it.</param>
+        static void DrawChevron(Sketch sketch, Vector2 tip, float size, Color32 color) =>
+            sketch.Stroke(new[] { tip + new Vector2(-.8f, .55f) * size, tip + new Vector2(-.35f, .27f) * size, tip, tip + new Vector2(-.38f, -.25f) * size, tip + new Vector2(-.83f, -.53f) * size }, MarkerWidth, color, 1, .8f);
 
         /// <param name="part">How much of the way is drawn, from 0 to 1.</param>
         void DrawJump(Sketch sketch, Arrow arrow, float part)
@@ -606,7 +617,7 @@ namespace Caro5D.Game
                 }
             }
             sketch.Stroke(points, JumpWidth, Palette.Marker(MakerOf(arrow.Stone.Timeline)), part, 1);
-            if (part == 1) DrawChevron(sketch, corners[corners.Length - 1] - new Vector2(1.3f, 0));
+            if (part == 1) DrawChevron(sketch, corners[corners.Length - 1], .8f, Palette.Marker(MakerOf(arrow.Stone.Timeline)));
         }
 
         /// <summary>
@@ -622,7 +633,7 @@ namespace Caro5D.Game
                 var (jump, name) = returnNames[number];
                 var timeline = shown.Timelines.Single(t => t.Id == jump.FromTimeline);
                 var (from, to) = (Centre(timeline.Id, jump.LatestThen), Centre(timeline.Id, jump.FromBoard));
-                float Top(int board) => Half(timeline.BoardAt(board)!) + HoleStrip + .2f;
+                float Top(int board) => Half(timeline.BoardAt(board)!) + PaperEdge + .2f;
                 var (start, end) = (Top(jump.LatestThen), Top(jump.FromBoard));
                 var length = (from - to).magnitude;
                 var high = 1.7f + .25f * (number % 3) + rig.Standing * Mathf.Min(9, .16f * length);
@@ -682,23 +693,22 @@ namespace Caro5D.Game
             var paper = isBright ? Palette.Paper : past == Past.Open ? Palette.OpenPaper : past == Past.Shut ? Palette.ShutPaper
                 : isLatest && shown.ToMove != null ? Palette.OldPaper.Over(Palette.Desk, .7f) : Palette.OldPaper;
 
-            // An edge in the colour of the side whose turn it was, or is. It is wider where the player can go back to, and a dark board has none.
+            // A white edge. It is wide where the player can go back to, and hardly there on a board that nobody can use.
             var axes = Table.AxesOf(timeline.Id, board.Number);
             sketch.Sheet = Sheet.Edge;
-            var edge = Palette.Of(GameState.MoverOf(board.Number));
-            DrawPaper(sketch, half, axes, past == Past.Open ? .26f : .1f, .2f, past == Past.Open ? edge.Over(paper, .85f) : past == Past.Shut ? Palette.Desk.Over(paper, .5f) : edge.Over(paper, .6f));
+            DrawPaper(sketch, half, past == Past.Open ? .16f : .07f, .12f, Palette.Ink.Over(paper, past == Past.Open ? .95f : past == Past.Shut ? .38f : .6f));
             sketch.Sheet = Sheet.Paper;
-            DrawPaper(sketch, half, axes, 0, .12f, paper);
-            DrawHoles(sketch, half, axes, paper);
+            DrawPaper(sketch, half, 0, .12f, paper);
             sketch.Sheet = Sheet.Played;
+            DrawTop(sketch, half, axes);
             if (played is Cell cell) sketch.Square(At(cell), 1, Palette.Played.Over(paper, .85f));
 
             sketch.Sheet = Sheet.Grid;
             var grid = Palette.Grid.Over(paper, isBright ? 1 : .7f);
             for (var i = -half; i <= half; i++)
             {
-                sketch.Line(new Vector2(i, -half), new Vector2(i, half), .05f, grid);
-                sketch.Line(new Vector2(-half, i), new Vector2(half, i), .05f, grid);
+                sketch.Line(new Vector2(i, -half), new Vector2(i, half), .045f, grid);
+                sketch.Line(new Vector2(-half, i), new Vector2(half, i), .045f, grid);
             }
             sketch.Sheet = Sheet.Stone;
             foreach (var stone in board.Stones)
@@ -709,28 +719,17 @@ namespace Caro5D.Game
                 DrawAxes(sketch, half, axes, isLatest && IsPreviewed(timeline));
         }
 
-        /// <summary>The sheet of a board, with more room at the side of the holes, which turns with the board.</summary>
+        /// <summary>What a board is drawn on.</summary>
         /// <param name="more">How much larger than the sheet on every side.</param>
-        static void DrawPaper(Sketch sketch, float half, Axes axes, float more, float corner, Color32 color)
-        {
-            Vector2 x = At(axes.X), top = -At(axes.Y);
-            var size = x * (2 * (half + PaperEdge + more)) + top * (2 * half + PaperEdge + HoleStrip + 2 * more);
-            sketch.Card(top * ((HoleStrip - PaperEdge) / 2), new Vector2(Mathf.Abs(size.x), Mathf.Abs(size.y)), corner, color);
-        }
+        static void DrawPaper(Sketch sketch, float half, float more, float corner, Color32 color) =>
+            sketch.Card(Vector2.zero, 2 * (half + PaperEdge + more), corner, color);
 
-        /// <summary>A row of holes that were torn open, and the red line of the margin.</summary>
-        static void DrawHoles(Sketch sketch, float half, Axes axes, Color32 paper)
+        /// <summary>On a turned board a thick line shows the side that was the top on the first board.</summary>
+        static void DrawTop(Sketch sketch, float half, Axes axes)
         {
+            if (axes.Equals(Axes.Straight)) return;
             Vector2 x = At(axes.X), top = -At(axes.Y);
-            sketch.Sheet = Sheet.Played;
-            sketch.Line(top * (half + .24f) - x * (half + PaperEdge), top * (half + .24f) + x * (half + PaperEdge), .07f, Palette.Margin.Over(paper, .75f));
-            var hole = Palette.Hole.Over(paper, .85f);
-            for (var i = .5f - half; i < half; i++)
-            {
-                var at = top * (half + .68f) + x * i;
-                sketch.Card(at, .34f, .17f, hole);
-                sketch.Line(at, top * (half + HoleStrip) + x * (i + .06f), .09f, hole);
-            }
+            sketch.Line(top * (half + .2f) - x * half, top * (half + .2f) + x * half, .2f, Palette.Gold);
         }
 
         /// <summary>
@@ -840,14 +839,16 @@ namespace Caro5D.Game
                 var near = NearWins.Of(shown, side);
                 return near.Where(n => !n.IsEcho).Concat(near.Where(n => n.IsEcho).Take(1));
             }
+            lecture.IsShown = !nearWins || !Drawn(Side.X).Concat(Drawn(Side.O)).Any();
             winCellsDrawn = WinCells;
             if (shown.WinningLine is Line win && winCellsDrawn > 0)
             {
                 var cells = win.Cells.Take(winCellsDrawn).Select(c => new Spot(c.Timeline, LatestOf(c.Timeline).Number, c.Cell)).ToList();
-                DrawBand(sketch, cells, Palette.Gold, Palette.Gold, 1);
+                var strip = Palette.Gold.Over(Palette.Paper, .4f);
+                DrawBand(sketch, cells, strip, Palette.Gold, 1);
                 sketch.Sheet = Sheet.Ring;
                 foreach (var cell in cells)
-                    DrawStone(sketch.OnBoard(CentreOf(cell)), cell.Cell, win.Side, LatestOf(cell.Timeline)[cell.Cell]!.Value.Timeline == cell.Timeline, Palette.Gold, 1);
+                    DrawStone(sketch.OnBoard(CentreOf(cell)), cell.Cell, win.Side, LatestOf(cell.Timeline)[cell.Cell]!.Value.Timeline == cell.Timeline, strip, 1);
             }
             sketch.CopyTo(marks);
         }
@@ -938,7 +939,7 @@ namespace Caro5D.Game
                 dark.Add(echoes[i - 1].Shadow, at);
             }
             DrawBoard(sketch.OnBoard(place, turn), half, timeline, timeline.BoardAt(motion.Stone.Board)!, motion.Stone.Cell, motion.StoneAt(clock));
-            DrawPaper(dark.OnBoard(place, turn), half, Table.AxesOf(timeline.Id, motion.Stone.Board), 0, .12f, Palette.Shadow);
+            DrawPaper(dark.OnBoard(place, turn), half, 0, .12f, Palette.Shadow);
             sketch.CopyTo(newBoard);
             dark.CopyTo(newShadow);
         }
@@ -966,9 +967,9 @@ namespace Caro5D.Game
                 var place = Centre(lower.Id, lower.Latest.Number);
                 var half = Mathf.Max(Half(lower.Latest), Half(upper.Latest));
 
-                sketch.OnDesk(0).Square(Vector2.zero, 2 * DeskReach, new Color32(24, 16, 10, (byte)(205 * part)));
+                sketch.OnDesk(0).Square(Vector2.zero, 2 * DeskReach, new Color32(8, 20, 16, (byte)(195 * part)));
                 sketch.OnBoard(place);
-                sketch.Glow(Vector2.zero, 3.6f * half, Palette.Lamp.Fade(.95f * part));
+                sketch.Glow(Vector2.zero, 3.6f * half, Palette.Lamp.Fade(.5f * part));
 
                 // The lower sheet first. The upper one slides over it, and the light shines through both.
                 var above = Vector2.Lerp(Centre(upper.Id, upper.Latest.Number), place, part);
@@ -987,10 +988,10 @@ namespace Caro5D.Game
             void Sheet(Timeline timeline, Vector2 at, float strength)
             {
                 var (half, axes) = (Half(timeline.Latest), Table.AxesOf(timeline.Id, timeline.Latest.Number));
-                var paper = new Color32(255, 250, 226, 255);
-                DrawPaper(sketch.OnBoard(at), half, axes, .08f, .15f, (MakerOf(timeline.Id) is Side maker ? Palette.Of(maker).Over(paper, .6f) : paper).Fade(strength));
-                DrawPaper(sketch, half, axes, 0, .12f, paper.Fade(strength));
-                DrawHoles(sketch, half, axes, paper);
+                var paper = new Color32(36, 78, 66, 255);
+                DrawPaper(sketch.OnBoard(at), half, .08f, .15f, Palette.Tag(MakerOf(timeline.Id)).Fade(strength));
+                DrawPaper(sketch, half, 0, .12f, paper.Fade(strength));
+                DrawTop(sketch, half, axes);
                 for (var i = -half; i <= half; i++)
                 {
                     sketch.Line(new Vector2(i, -half), new Vector2(i, half), .05f, Palette.Grid);
@@ -1088,25 +1089,24 @@ namespace Caro5D.Game
             sketch.CopyTo(targets);
         }
 
-        /// <summary>The column that must be played now, in the colour of the side to move.</summary>
+        /// <summary>The column that must be played now.</summary>
         void DrawPresent()
         {
             var sketch = new Sketch().OnDesk(0);
-            if (shown.ToMove is Side mover)
+            if (shown.ToMove != null)
             {
                 var now = shown.PresentNumber!.Value;
                 var part = motion == null || float.IsNaN(presentFrom) ? 1 : Mathf.SmoothStep(0, 1, Mathf.Clamp01(clock / motion.Length));
                 var x = Mathf.Lerp(Centre(0, float.IsNaN(presentFrom) ? now : (int)presentFrom).x, Centre(0, now).x, part);
-                var color = Palette.Light(mover);
                 var width = Table.BoardSize + 3.2f;
-                sketch.Line(new Vector2(x, -DeskReach), new Vector2(x, DeskReach), width, color.Fade(.13f));
+                sketch.Line(new Vector2(x, -DeskReach), new Vector2(x, DeskReach), width, Palette.Gold.Fade(.1f));
 
                 // Two dashed lines of chalk, far enough up and down for any window that shows a board.
                 const float Dash = 1.5f, Space = 1.1f, Beyond = 70;
                 var (min, max) = Table.Bounds;
                 for (var y = Mathf.Floor((min.Y - Beyond) / (Dash + Space)) * (Dash + Space); y < max.Y + Beyond; y += Dash + Space)
                     foreach (var side in new[] { -1, 1 })
-                        sketch.Line(new Vector2(x + side * width / 2, y), new Vector2(x + side * width / 2, y + Dash), .16f, color.Fade(.75f));
+                        sketch.Line(new Vector2(x + side * width / 2, y), new Vector2(x + side * width / 2, y + Dash), .16f, Palette.Gold.Fade(.8f));
             }
             sketch.CopyTo(present);
         }
@@ -1119,12 +1119,12 @@ namespace Caro5D.Game
             foreach (var timeline in shown.Timelines)
             {
                 if (IsNewest(timeline, timeline.Latest) && IsMoving || !IsPreviewed(timeline) && !IsDue(timeline)) continue;
-                var (half, axes) = (Half(timeline.Latest), Table.AxesOf(timeline.Id, timeline.Latest.Number));
+                var half = Half(timeline.Latest);
                 sketch.OnBoard(Centre(timeline.Id, timeline.Latest.Number));
                 sketch.Sheet = Sheet.Glow;
-                if (IsPreviewed(timeline)) DrawPaper(sketch, half, axes, .9f + breath, .8f, Palette.Gold);
+                if (IsPreviewed(timeline)) DrawPaper(sketch, half, .72f + breath, .45f, Palette.Gold);
                 sketch.Sheet = Sheet.Frame;
-                if (IsDue(timeline)) DrawPaper(sketch, half, axes, .5f + breath, .5f, Palette.Of(shown.ToMove!.Value));
+                if (IsDue(timeline)) DrawPaper(sketch, half, .34f + .6f * breath, .3f, Palette.Of(shown.ToMove!.Value));
             }
             sketch.CopyTo(frames);
         }
@@ -1144,7 +1144,7 @@ namespace Caro5D.Game
                 if (before.ToMove is Side side && before.TryApply(new Move(s.Timeline, s.Board, s.Cell)).Error == MoveError.None)
                 {
                     sketch.Sheet = Sheet.Band;
-                    sketch.OnBoard(CentreOf(s)).Square(At(s.Cell), 1, Palette.Of(side).Over(Palette.Paper, .16f));
+                    sketch.OnBoard(CentreOf(s)).Square(At(s.Cell), 1, Palette.Of(side).Over(Palette.Paper, .22f));
                     sketch.Sheet = Sheet.Pointer;
                     DrawStone(sketch, s.Cell, side, true, Palette.Paper, .5f);
                 }

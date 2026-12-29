@@ -285,7 +285,7 @@ namespace Caro5D.Play
             {
                 Obstacle.Blocked => Say($"{enemy} has a stone in the same cells.", $"{enemy} có quân ở cùng các ô đó."),
                 Obstacle.Inherited => Say("thin stones do not count here.", "quân mảnh không được tính ở đây."),
-                _ => Say("not 3 side by side on one sheet and 2 on the other.", "không phải 3 quân liền nhau ở tờ này rồi 2 quân ở tờ kia."),
+                _ => Say("not 3 side by side on one board and 2 on the other.", "không phải 3 quân liền nhau ở bàn này rồi 2 quân ở bàn kia."),
             };
         }
 
@@ -301,15 +301,15 @@ namespace Caro5D.Play
                 "Mỗi quân tạo ra một bàn mới, các bàn cũ vẫn còn đó. Đánh tiếp vào ô được đánh dấu."),
             4 when isPreview => Say("Only a preview so far: your stone starts a new timeline, +1. The thin stones are copies from the old one. Confirm it.",
                 "Đây mới là xem trước: quân này mở ra timeline mới, +1. Quân mảnh là bản chép từ timeline cũ. Bấm Xác nhận."),
-            4 => Say("Now the trick: go back in time. You can go back to the bright boards. Click the marked cell on board 2.",
-                "Giờ tới chiêu chính: về quá khứ. Bàn sáng là bàn bạn về được. Bấm vào ô được đánh dấu trên bàn số 2."),
+            4 => Say("Now the trick: go back in time. You can go back to the boards with a white frame. Click the marked cell on board 2.",
+                "Giờ tới chiêu chính: về quá khứ. Bàn có khung trắng là bàn bạn về được. Bấm vào ô được đánh dấu trên bàn số 2."),
             6 => Say("O stopped that row. Two boards are NOW, so you play both. Fill both cells.",
                 "O chặn hàng đó rồi. Có hai bàn ở cột Hiện tại nên bạn đánh cả hai. Đánh vào cả hai ô."),
             7 => Say("Now the other board.", "Giờ tới bàn kia."),
             10 when isPreview => Say("You keep one timeline of your own. This one takes the place of +1, and +1 drifts away. Confirm it.",
                 "Bạn chỉ giữ một timeline của riêng mình. Cái mới thế chỗ, còn +1 trôi đi. Bấm Xác nhận."),
-            10 => Say("Go back once more. The dark ones are older than your last jump, or not yours. Click the marked cell on board 4.",
-                "Về quá khứ lần nữa. Bàn tối là bàn cũ hơn lần nhảy trước, hoặc của O. Bấm vào ô được đánh dấu trên bàn số 4."),
+            10 => Say("Go back once more. Those without a white frame are older than your last jump, or not yours. Click the marked cell on board 4.",
+                "Về quá khứ lần nữa. Bàn không có khung trắng là bàn cũ hơn lần nhảy trước, hoặc của O. Bấm vào ô được đánh dấu trên bàn số 4."),
             12 => Say("3 on one timeline and 2 more in the same row on the other make five. Fill both cells.",
                 "3 quân ở timeline này nối 2 quân cùng hàng ở timeline kia là đủ năm. Đánh vào cả hai ô."),
             13 => Say("Look: the row goes on from one board to the other. Fill the last cell.", "Để ý: hàng này đi tiếp từ bàn này sang bàn kia. Đánh nốt ô cuối."),
@@ -435,8 +435,8 @@ namespace Caro5D.Play
             "Play a stone on every board with a frame in your color. Each stone makes a new board to the right.\n" +
             "When several boards are due you play them all, or everybody would walk away from the board they are losing.\n\n" +
             "Back in time\n" +
-            "Click a bright old board. Your stone starts a new timeline there, with thin copies of the older stones. The old timeline waits, and so do the threats on it.\n" +
-            "Go back as often as you like, but only to boards that came after your last jump. Dark ones are too old, or not yours.\n" +
+            "Click an old board with a white frame. Your stone starts a new timeline there, with thin copies of the older stones. The old timeline waits, and so do the threats on it.\n" +
+            "Go back as often as you like, but only to boards that came after your last jump. The others are too old, or not yours.\n" +
             "You keep one timeline of your own. When you start another, the one before drifts away with everything on it.\n\n" +
             "Cards\n" +
             "At most one with a stone.\n" +
@@ -459,8 +459,8 @@ namespace Caro5D.Play
             "Đánh một quân vào mỗi bàn có viền màu của bạn. Mỗi quân tạo ra một bàn mới ở bên phải.\n" +
             "Nhiều bàn cùng tới lượt thì đánh hết, không thì ai cũng bỏ mặc bàn mình đang thua.\n\n" +
             "Về quá khứ\n" +
-            "Bấm vào một bàn cũ đang sáng. Quân đó mở ra timeline mới, các quân có trước là bản chép, vẽ mảnh. Timeline cũ đứng chờ, đòn dọa ở đó cũng vậy.\n" +
-            "Về bao nhiêu lần cũng được, nhưng chỉ về được bàn có sau lần nhảy trước của bạn. Bàn tối là bàn cũ quá, hoặc không phải của bạn.\n" +
+            "Bấm vào một bàn cũ có khung trắng. Quân đó mở ra timeline mới, các quân có trước là bản chép, vẽ mảnh. Timeline cũ đứng chờ, đòn dọa ở đó cũng vậy.\n" +
+            "Về bao nhiêu lần cũng được, nhưng chỉ về được bàn có sau lần nhảy trước của bạn. Các bàn khác là bàn cũ quá, hoặc không phải của bạn.\n" +
             "Bạn chỉ giữ một timeline của riêng mình. Mở cái mới thì cái trước trôi đi, cùng mọi thứ trên đó.\n\n" +
             "Thẻ\n" +
             "Mỗi quân tối đa một thẻ.\n" +

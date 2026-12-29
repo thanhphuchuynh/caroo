@@ -900,7 +900,7 @@ namespace Caro5D.Game
         public bool ShowsJourneys { get; set; } = true;
 
         /// <summary>How long a stone flies back in time, and how long the boards are looked at from far away after it has made its board.</summary>
-        const float FlightSeconds = .75f, WideSeconds = 1.1f;
+        const float FlightSeconds = 1.7f, WideSeconds = 1.1f;
 
         /// <summary>
         /// Somebody has just gone back in time: when that began, when it is over, and what to look at then. Whatever the player does
@@ -911,6 +911,7 @@ namespace Caro5D.Game
             public float Began, Ends;
             public bool IsNamed;
             public Flight Stone = null!;
+            public Tunnel Tunnel = null!;
             public Action Land = null!;
         }
         Journey? journey;
@@ -938,7 +939,7 @@ namespace Caro5D.Game
             View.HoldBack(FlightSeconds, wasPreviewed);
             journey = new Journey
             {
-                Began = Clock.Now, Ends = Clock.Now + View.TimeLeft + View.WinTimeLeft + WideSeconds, Stone = new Flight(View.Names, jump.Side, from, to),
+                Began = Clock.Now, Ends = Clock.Now + View.TimeLeft + View.WinTimeLeft + WideSeconds, Stone = new Flight(View.Names, jump.Side, from, to), Tunnel = new Tunnel(View.Names, left, jump.Move.Board),
                 Land = () =>
                 {
                     // When everything can be read from here, the player keeps seeing where the timelines part.
@@ -958,7 +959,9 @@ namespace Caro5D.Game
             if (pressedAt != null) EndJourney();
             else if (Clock.Now < journey.Ends)
             {
-                journey.Stone.Show(View, Rig, (Clock.Now - journey.Began) / FlightSeconds);
+                var part = (Clock.Now - journey.Began) / FlightSeconds;
+                journey.Stone.Show(View, Rig, part);
+                journey.Tunnel.Show(part);
                 if (journey.IsNamed || View.IsMoving) return;
                 journey.IsNamed = true;
                 View.NameNewTimeline();
@@ -974,6 +977,7 @@ namespace Caro5D.Game
         void EndJourney()
         {
             journey?.Stone.End();
+            journey?.Tunnel.End();
             journey = null;
         }
 
