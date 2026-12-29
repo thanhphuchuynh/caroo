@@ -9,7 +9,9 @@ using Caro5D.Play;
 namespace Caro5D.Lab
 {
     /// <summary>
-    /// The sound of the trailer: music made of numbers, like the sounds of the game, and those sounds where the film has them.
+    /// The sound of the trailer: a tune for vibraphone, marimba, piano and drums, played on the recordings that
+    /// game/Sounds/make.py puts into game/out/instruments, and the sounds of the game where the film has them. Strings and wind
+    /// are made of numbers. It is called from the folder game.
     /// It has 100 beats a minute and 27 bars, and follows the scenes of SelfCheck.Film: a quiet game, a stop when it is lost,
     /// the same music backwards, and then the whole band.
     /// </summary>
@@ -50,6 +52,32 @@ namespace Caro5D.Lab
         static readonly Track drums = new Track(length), band = new Track(length), room = new Track(length);
         static readonly List<double> kicks = new List<double>();
 
+        static readonly Dictionary<string, float[]> recordings = Directory.Exists("out/instruments")
+            ? Directory.GetFiles("out/instruments", "*.wav").ToDictionary(f => Path.GetFileNameWithoutExtension(f)!, Sounds.Read) : new Dictionary<string, float[]>();
+
+        /// <summary>Plays a recording, so much faster and higher.</summary>
+        /// <param name="late">Seconds from the beat to its first sample. Less than nothing to begin before it.</param>
+        static void Play(Track to, string name, double beat, double seconds, double gain, double pan, double wet, double speed = 1, double late = 0)
+        {
+            var samples = recordings[name];
+            var from = (int)((beat * Beat + late) * Rate);
+            var count = Math.Min((int)(seconds * Rate), (int)((samples.Length - 1) / speed));
+            for (var i = 0; i < count; i++)
+            {
+                var (whole, part) = ((int)(i * speed), (float)(i * speed % 1));
+                var sample = gain * (samples[whole] * (1 - part) + samples[whole + 1] * part) * Math.Min(1, (count - i) / (.04 * Rate));
+                to.Add(from + i, sample, pan);
+                if (wet > 0) room.Add(from + i, sample * wet, pan * .6);
+            }
+        }
+
+        /// <summary>Plays a note on the recording that is nearest to it: vibes-72 sounds the note 72.</summary>
+        static void Note(string instrument, double beat, int note, double seconds, double gain, double pan, double wet)
+        {
+            var near = recordings.Keys.Where(k => k.StartsWith(instrument + "-", StringComparison.Ordinal)).Select(k => int.Parse(k.Substring(instrument.Length + 1), CultureInfo.InvariantCulture)).OrderBy(k => Math.Abs(k - note)).First();
+            Play(band, $"{instrument}-{near}", beat, seconds, gain, pan, wet, Math.Pow(2, (note - near) / 12.0));
+        }
+
         static double Pitch(int note) => 440 * Math.Pow(2, (note - 69) / 12.0);
         static double Noise() => 2 * dice.NextDouble() - 1;
 
@@ -69,28 +97,17 @@ namespace Caro5D.Lab
 
         static double Sine(double turns) => Math.Sin(2 * Math.PI * turns);
 
-        /// <summary>A bar of wood: the note, one far above it that is gone at once, and the knock of the mallet.</summary>
-        static void Marimba(double beat, int note, double gain = .2, double pan = 0, double wet = .25)
-        {
-            var f = Pitch(note);
-            Voice(band, beat, .9, gain, pan, wet, t => Sine(f * t) * Math.Exp(-t / .24) + .32 * Sine(3.93 * f * t) * Math.Exp(-t / .05) + .12 * Noise() * Math.Exp(-t / .004));
-        }
+        static void Marimba(double beat, int note, double gain = .2, double pan = 0, double wet = .25) => Note("marimba", beat, note, .8, .7 * gain, pan, wet);
 
-        /// <summary>A small bell. It carries the tune.</summary>
-        static void Bell(double beat, int note, double gain = .13, double pan = .12, double wet = .5)
-        {
-            var f = Pitch(note);
-            Voice(band, beat, 2.2, gain, pan, wet, t => Sine(f * t + .28 * Math.Exp(-t / .16) * Sine(3.5 * f * t)) * Math.Exp(-t / .55) + .3 * Sine(2 * f * t) * Math.Exp(-t / .3));
-        }
+        /// <summary>A vibraphone. It carries the tune.</summary>
+        static void Bell(double beat, int note, double gain = .13, double pan = .12, double wet = .5) => Note("vibes", beat, note, 1.5, .85 * gain, pan, .7 * wet);
 
         static void Bass(double beat, int note, double beats, double gain = .3)
         {
+            Note("piano", beat, note, beats * Beat + .05, .8 * gain, 0, .05);
+            // The strings of a small piano are thin so far down.
             var f = Pitch(note);
-            Voice(band, beat, beats * Beat, gain, 0, 0, t =>
-            {
-                var bright = .55 * Math.Exp(-t / .12);
-                return (Sine(f * t) + (.35 + bright) * Sine(2 * f * t) * .5 + bright * Sine(3 * f * t) * .4 + bright * Sine(4 * f * t) * .2) * Math.Exp(-t / .7);
-            });
+            Voice(band, beat, beats * Beat, .7 * gain, 0, 0, t => Sine(f * t) * Math.Exp(-t / .7));
         }
 
         /// <summary>Strings far away: every note three times, a little out of tune, and slowly coming and going.</summary>
@@ -115,51 +132,30 @@ namespace Caro5D.Lab
         static void Kick(double beat, double gain = .75)
         {
             kicks.Add(beat);
+            Play(drums, "kick", beat, .34, 1.1 * gain, 0, .03);
             var turn = 0.0;
-            Voice(drums, beat, .34, gain, 0, 0, t =>
+            Voice(drums, beat, .34, .95 * gain, 0, 0, t =>
             {
                 turn += (47 + 120 * Math.Exp(-t / .028)) / Rate;
-                return Sine(turn) * Math.Exp(-t / .13) + .25 * Noise() * Math.Exp(-t / .003);
+                return Sine(turn) * Math.Exp(-t / .13);
             });
         }
 
-        static void Snare(double beat, double gain = .3)
-        {
-            double low = 0, high = 0;
-            Voice(drums, beat, .24, gain, .05, .22, t =>
-            {
-                var noise = Noise();
-                low += .55 * (noise - low);
-                high += .09 * (low - high);
-                return 1.3 * (low - high) * Math.Exp(-t / .07) + .5 * Sine(188 * t) * Math.Exp(-t / .045);
-            });
-        }
+        static void Snare(double beat, double gain = .3) => Play(drums, "snare", beat, .3, 2.2 * gain, .05, .22);
 
-        static void Hat(double beat, double gain = .1, double seconds = .03, double pan = .25)
-        {
-            double last = 0;
-            Voice(drums, beat, seconds * 5, gain, pan, .04, t =>
-            {
-                var noise = Noise();
-                var high = noise - last;
-                last = noise;
-                return .7 * high * Math.Exp(-t / seconds);
-            });
-        }
+        /// <param name="seconds">A long one is a cymbal, a short one a shaker.</param>
+        static void Hat(double beat, double gain = .1, double seconds = .03, double pan = .25) => Play(drums, seconds > .03 ? "hat" : "shaker", beat, .15, 1.6 * gain, pan, .06);
 
-        /// <summary>A clock: tick, tock.</summary>
-        static void Tick(double beat, bool isTock, double gain = .16)
-        {
-            var f = isTock ? 1480 : 1960;
-            Voice(drums, beat, .08, gain, isTock ? .3 : -.3, .5, t => (Sine(f * t) + .5 * Sine(2.7 * f * t)) * Math.Exp(-t / .009) + .4 * Noise() * Math.Exp(-t / .0015));
-        }
+        /// <summary>A clock: tick, tock, on a block of wood.</summary>
+        static void Tick(double beat, bool isTock, double gain = .16) => Play(drums, "tick", beat, .2, 1.8 * gain, isTock ? .3 : -.3, .5, isTock ? .8 : 1.06);
 
         /// <summary>Something large falls onto the desk.</summary>
         static void Boom(double beat, double gain = .8)
         {
             var turn = 0.0;
             var low = 0.0;
-            Voice(drums, beat, 1.8, gain, 0, .4, t =>
+            Play(drums, "boom", beat, 2.4, .8 * gain, 0, .4);
+            Voice(drums, beat, 1.8, .8 * gain, 0, .4, t =>
             {
                 turn += (34 + 50 * Math.Exp(-t / .09)) / Rate;
                 low += .12 * (Noise() - low);
@@ -167,18 +163,26 @@ namespace Caro5D.Lab
             });
         }
 
-        /// <summary>Wind that gets higher and louder until the next scene.</summary>
+        /// <summary>Wind that gets higher and louder until the next scene, and a cymbal for the last two seconds.</summary>
         static void Rise(double beat, double beats, double gain = .3)
         {
             double low = 0, lower = 0;
             var seconds = beats * Beat;
-            Voice(drums, beat, seconds, gain, 0, .3, t =>
+            Play(drums, "rise", beat + beats, LoudestAfter("rise") + .05, 1.4 * gain, 0, .3, 1, -LoudestAfter("rise"));
+            Voice(drums, beat, seconds, .6 * gain, 0, .3, t =>
             {
                 var along = t / seconds;
                 low += (.03 + .5 * along * along) * (Noise() - low);
                 lower += (.01 + .16 * along * along) * (low - lower);
                 return 2.2 * (low - lower) * along * along * (1 + .3 * Sine((4 + 12 * along) * t));
             });
+        }
+
+        /// <summary>How many seconds a recording takes to its loudest moment.</summary>
+        static double LoudestAfter(string name)
+        {
+            var samples = recordings[name];
+            return (double)Array.FindIndex(samples, s => Math.Abs(s) > .95) / Rate;
         }
 
         // ---- The piece.
@@ -372,13 +376,18 @@ namespace Caro5D.Lab
         static Track Game(IEnumerable<string> cues)
         {
             var track = new Track(length);
+            var files = Enum.GetValues<Sound>().ToDictionary(s => s, s => Sounds.Files("Assets/Resources/Sounds", s).Select(Sounds.Read).ToList());
+            var turns = new Dictionary<Sound, int>();
             foreach (var cue in cues.Select(c => c.Split(' ')))
             {
                 var (at, sound, step) = (double.Parse(cue[0], CultureInfo.InvariantCulture), Enum.Parse<Sound>(cue[1]), int.Parse(cue[2]));
-                var samples = Sounds.Samples(sound);
+                // In turns, as in Speaker.
+                turns.TryGetValue(sound, out var turn);
+                turns[sound] = turn + 1;
+                var samples = files[sound][turn % files[sound].Count];
                 var speed = steps[Math.Min(step, steps.Length - 1)];
                 var pan = sound == Sound.StoneX ? -.25 : sound == Sound.StoneO ? .25 : 0;
-                // The pencil has to be heard over the band.
+                // The chalk has to be heard over the band.
                 var gain = sound == Sound.StoneX || sound == Sound.StoneO ? 1.5 : sound == Sound.Timeline || sound == Sound.Card ? 1.3 : sound == Sound.Alert ? .55 : 1;
                 for (var i = 0; i * speed < samples.Length - 1; i++)
                 {

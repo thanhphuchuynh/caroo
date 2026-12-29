@@ -862,6 +862,8 @@ namespace Caro5D.Game
             notice = "";
             ForgetLooks();
             var isPlayed = Session.State != state;
+            var jump = isPlayed && ShowsJourneys && !IsStill && Session.State.History.Count == state.History.Count + 1 ? new Step(state, Session.State) : (Step?)null;
+            if (jump?.IsJump != true) jump = null;
             var fresh = isPlayed ? Look() : nothing;
             if (isPlayed) FollowTheRun();
             if (isPlayed)
@@ -874,7 +876,7 @@ namespace Caro5D.Game
                 IsJudging = Puzzle != null && Session.IsComputersTurn;
                 if (Puzzle != null && Session.State.WinningLine?.Side == Side.X && solved.Add(Puzzle.Puzzle.Number)) Remember(PuzzleKey(Puzzle.Puzzle.Number), 1);
                 isWinToCome = Session.State.WinningLine != null;
-                Speaker.Play(Sounds.Of(state, Session.State));
+                Speaker.Play(Sounds.Of(state, Session.State), jump != null ? FlightSeconds : 0);
                 ForgetSlip();
                 hinted = left;
                 CountResult();
@@ -889,8 +891,7 @@ namespace Caro5D.Game
             else if (Session.Pending == null) Refresh(MotionStart.Skip);
             else Refresh(pending != null && SpotOf(pending) == SpotOf(Session.Pending) ? MotionStart.Card : MotionStart.Move);
 
-            var jump = isPlayed && ShowsJourneys && !IsStill && Session.State.History.Count == state.History.Count + 1 ? new Step(state, Session.State) : (Step?)null;
-            if (jump is Step back && back.IsJump) SetOut(back, state, pending != null);
+            if (jump is Step back) SetOut(back, state, pending != null);
             else if (isPlayed) Rig.Glide(() => LookAfterMove(state, pending != null));
             Pay(fresh);
             if (isPlayed) PlanNext();
@@ -977,6 +978,7 @@ namespace Caro5D.Game
 
         void EndJourney()
         {
+            if (journey != null && Clock.Now < journey.Began + FlightSeconds) Speaker.Arrive();
             journey?.Stone.End();
             journey?.Tunnel.End();
             journey = null;

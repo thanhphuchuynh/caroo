@@ -91,6 +91,8 @@ Thường · thắng 12, thua 7 · chuỗi thắng 0
 
 ## 4. Phần C: âm thanh và lúc thắng
 
+> Từ 2026-12-29 âm thanh là bản thu CC0, không tạo bằng code nữa. Xem `game/Sounds/SOURCES.md`.
+
 **C1. Âm thanh.** Tạo bằng code, không dùng file thu sẵn, nên không vướng bản quyền khi lên Steam.
 
 | Lúc | Tiếng |

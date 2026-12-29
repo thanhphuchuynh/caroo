@@ -168,7 +168,8 @@ namespace Caro5D.Game
             friend.Plays = state => new Bot(state.History.Count, Level.Easy).Choose(state);
             for (var turn = 0; turn < 100 && !app.Session.IsOver; turn++)
             {
-                yield return WaitUntil(() => app.Session.IsOver || (!app.IsBusy && !app.Session.IsComputersTurn), "a turn of the friend", 8);
+                // Late in a long game a turn has several stones, and each may go back in time, which takes seconds to see.
+                yield return WaitUntil(() => app.Session.IsOver || (!app.IsBusy && !app.Session.IsComputersTurn), "a turn of the friend", 25);
                 if (app.Session.IsOver) break;
                 yield return Stone(app, new Bot(turn, Level.Normal).Choose(app.Session.State));
                 if (turn == 3) yield return Picture("game");

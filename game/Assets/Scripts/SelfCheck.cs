@@ -623,6 +623,16 @@ namespace Caro5D.Game
             count = heard.Count;
             for (var i = 0; i < 10; i++) app.Speaker.Play(Sound.Press);
             if (heard.Count - count != 4) Debug.LogError($"of ten sounds at once {heard.Count - count} were taken");
+
+            // Going back in time is heard first, and the stone where it arrives: at once, when the player does not wait.
+            yield return new WaitForSecondsRealtime(1.1f);
+            var started = app.Speaker.Started;
+            app.Speaker.Play(new[] { Sound.Timeline, Sound.StoneX }, 9);
+            yield return Pause();
+            if (app.Speaker.Started != started + 1 || heard[heard.Count - 3] != Sound.Travel) Debug.LogError($"{app.Speaker.Started - started} sounds started when the journey began");
+            app.Speaker.Arrive();
+            yield return new WaitForSecondsRealtime(.4f);
+            if (app.Speaker.Started != started + 3) Debug.LogError($"{app.Speaker.Started - started} of 3 sounds were heard after a journey that was cut short");
         }
 
         /// <summary>
@@ -1498,6 +1508,7 @@ namespace Caro5D.Game
                 if (app.View.Leaving != 1 || says.Count != 1 || says[0] != Texts.DriftsAway(1) || cost.Count != 1 || cost[0] != Texts.DriftsAway(1))
                     Debug.LogError($"the preview shows {app.View.Leaving} leaving, says \"{string.Join(", ", says)}\" there and \"{string.Join(", ", cost)}\" on its page");
                 yield return Picture("goes");
+                var quiet = app.Speaker.Heard.Count;
                 yield return Click(app, "confirm");
                 // For a strip of pictures of the journey, a quarter of a second apart. The check ends there.
                 if (Moves && Argument("-strip") is string strip)
@@ -1521,6 +1532,7 @@ namespace Caro5D.Game
                 }
                 if (Moves && app.View.Leaving != 1) Debug.LogError("the timeline is gone at once, and nobody saw it go");
                 if (Moves && (!app.IsOnJourney || root.Q("tunnel") == null)) Debug.LogError("nobody saw the stone go back in time");
+                if (Moves != app.Speaker.Heard.Skip(quiet).Contains(Sound.Travel)) Debug.LogError($"the journey sounds like \"{string.Join(" ", app.Speaker.Heard.Skip(quiet))}\"");
                 if (Moves)
                 {
                     yield return WaitUntil(() => !app.Rig.IsGliding, "the camera to move away");

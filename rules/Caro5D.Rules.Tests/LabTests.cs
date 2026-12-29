@@ -113,23 +113,6 @@ namespace Caro5D.Rules.Tests
         public void Mining_WithWrongArguments_ShowsTheUsage(string arguments) =>
             Assert.That(Lab.Program.Main(arguments.Split(' ')), Is.EqualTo(2));
 
-        [Test]
-        public void Sounds_AreWrittenAsFilesToListenTo()
-        {
-            var folder = Path.Combine(Path.GetTempPath(), "caro5d-sounds-" + Guid.NewGuid());
-            try
-            {
-                Assert.That(Lab.Program.Main(new[] { "sounds", folder }), Is.EqualTo(0));
-                var files = Directory.GetFiles(folder, "*.wav");
-                Assert.That(files.Length, Is.EqualTo(Enum.GetValues(typeof(Sound)).Length));
-                foreach (var file in files) Assert.That(File.ReadAllBytes(file).Take(4), Is.EqualTo(new byte[] { (byte)'R', (byte)'I', (byte)'F', (byte)'F' }));
-            }
-            finally
-            {
-                if (Directory.Exists(folder)) Directory.Delete(folder, true);
-            }
-        }
-
         [Test, NonParallelizable]
         public void Record_PrintsAWholeGame()
         {

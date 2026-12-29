@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Caro5D.Game
 {
     /// <summary>
-    /// Plays the sounds, which are made of numbers when the app starts. No check may make noise on somebody's computer, so
+    /// Plays the sounds in Resources/Sounds. No check may make noise on somebody's computer, so
     /// without a window the listener is turned all the way down. The sounds still go the whole way, or a mistake on it
     /// would only show when a person plays.
     /// </summary>
@@ -22,7 +22,9 @@ namespace Caro5D.Game
 
         /// <summary>One for each step, because the pitch belongs to the source and not to a sound.</summary>
         readonly AudioSource[] sources;
-        readonly Dictionary<Sound, AudioClip> clips = new Dictionary<Sound, AudioClip>();
+        /// <summary>What was recorded more than once is played in turns.</summary>
+        readonly Dictionary<Sound, AudioClip[]> clips;
+        readonly Dictionary<Sound, int> turns = new Dictionary<Sound, int>();
         readonly List<Sound> heard = new List<Sound>();
         readonly List<(float At, Sound Sound, int Step)> waiting = new List<(float, Sound, int)>();
         readonly List<float> starts = new List<float>();
@@ -52,13 +54,8 @@ namespace Caro5D.Game
                 source.pitch = pitch;
                 return source;
             }).ToArray();
-            foreach (Sound sound in System.Enum.GetValues(typeof(Sound)))
-            {
-                var samples = Sounds.Samples(sound);
-                var clip = AudioClip.Create(sound.ToString(), samples.Length, 1, Sounds.Rate, false);
-                clip.SetData(samples, 0);
-                clips[sound] = clip;
-            }
+            clips = Resources.LoadAll<AudioClip>("Sounds").OrderBy(clip => clip.name, System.StringComparer.Ordinal)
+                .GroupBy(clip => (Sound)System.Enum.Parse(typeof(Sound), clip.name.Split('-')[0])).ToDictionary(group => group.Key, group => group.ToArray());
         }
 
         /// <summary>Asks for a sound, now or some seconds later. It is dropped when the sound is off, or when too many start together.</summary>
@@ -75,14 +72,26 @@ namespace Caro5D.Game
         }
 
         /// <summary>The sounds of one move, one after the other.</summary>
-        public void Play(IReadOnlyList<Sound> sounds)
+        /// <param name="journey">So many seconds the stone flies back in time first, and that is heard too.</param>
+        public void Play(IReadOnlyList<Sound> sounds, float journey = 0)
         {
-            var delay = 0f;
+            var delay = journey;
+            if (journey > 0) Play(Sound.Travel);
             foreach (var sound in sounds)
             {
                 Play(sound, delay);
                 delay += sound == Sound.Timeline ? .22f : sound == Sound.Card ? .13f : .2f;
             }
+        }
+
+        /// <summary>The journey is over before its time: what was to be heard at its end is heard now.</summary>
+        public void Arrive()
+        {
+            // Travel is never played at another pitch. The coins wait for the points that they are for.
+            sources[0].Stop();
+            var early = waiting.Where(w => w.Sound != Sound.Coin).Select(w => w.At - Clock.Now).DefaultIfEmpty(0).Min();
+            for (var i = 0; i < waiting.Count; i++)
+                if (early > 0 && waiting[i].Sound != Sound.Coin) waiting[i] = (waiting[i].At - early, waiting[i].Sound, waiting[i].Step);
         }
 
         /// <summary>Every frame: starts what is due.</summary>
@@ -93,7 +102,10 @@ namespace Caro5D.Game
                 if (waiting[i].At > Clock.Now) continue;
                 if (IsOn)
                 {
-                    sources[waiting[i].Step].PlayOneShot(clips[waiting[i].Sound], Loudness);
+                    var sound = waiting[i].Sound;
+                    turns.TryGetValue(sound, out var turn);
+                    turns[sound] = turn + 1;
+                    sources[waiting[i].Step].PlayOneShot(clips[sound][turn % clips[sound].Length], Loudness);
                     Started++;
                     OnStart?.Invoke(waiting[i].Sound, waiting[i].Step);
                 }

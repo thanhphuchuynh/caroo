@@ -7,6 +7,7 @@ out=$PWD/out/film
 ffmpeg=$(command -v ffmpeg) || { echo "ffmpeg is not installed"; exit 1; }
 rm -rf "$out"
 mkdir -p "$out"
+[ -d out/instruments ] || Sounds/make.py || exit 1
 ../rules/dotnet.sh build ../rules/Caro5D.Lab -c Release -v q > "$out/lab.log" 2>&1 || { cat "$out/lab.log"; exit 1; }
 
 # film <name> <arguments>

@@ -346,6 +346,8 @@ namespace Caro5D.Game
             var back = new Spot(0, 6, new Cell(-2, -1));
             yield return At(17.2f);
             app.View.Point(new[] { back });
+            // It is loudest at its end, on the beat.
+            app.Speaker.Play(Sound.Travel);
             yield return At(20);
             Stone("0 6 -2 -1");
             yield return At(23);

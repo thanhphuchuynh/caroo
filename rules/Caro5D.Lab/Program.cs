@@ -20,7 +20,6 @@ namespace Caro5D.Lab
             "duel <games> <level A> <level B> [timelines] two levels play each other, <games> times with each colour\n" +
             "attack <games> <level>                      how often a level loses against somebody who looks for forced wins and goes\n" +
             "                                            back in time for them\n" +
-            "sounds <folder>                             writes every sound of the game as a file to listen to\n" +
             "film <cues> <wav> [seconds]                 the music of the trailer, with the sounds of the game where the film\n" +
             "                                            wrote them down. See game/film.sh. With seconds: no music\n" +
             "puzzles <games> <group>                     looks for puzzles of a group (join, force, past, cards) in games of the\n" +
@@ -99,18 +98,6 @@ namespace Caro5D.Lab
             if ((args.Length == 3 || (args.Length == 4 && Number(args[3], 1) != null)) && args[0] == "film")
             {
                 Film.Write(args[1], args[2], args.Length == 4 ? Number(args[3], 1) : null);
-                return 0;
-            }
-            if (args.Length == 2 && args[0] == "sounds")
-            {
-                System.IO.Directory.CreateDirectory(args[1]);
-                foreach (Sound sound in Enum.GetValues(typeof(Sound)))
-                {
-                    var samples = Sounds.Samples(sound);
-                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(args[1], sound + ".wav"), Sounds.Wav(samples));
-                    var loud = Math.Sqrt(samples.Sum(s => (double)s * s) / samples.Length);
-                    Console.WriteLine(FormattableString.Invariant($"{sound,-9} {1000 * samples.Length / Sounds.Rate,4} ms  peak {samples.Max(Math.Abs):F2}  rms {loud:F3}"));
-                }
                 return 0;
             }
             if (args.Length == 5 && args[0] == "openings" && Number(args[1], 0) is int quiet && Number(args[2], 1) is int turns
