@@ -412,6 +412,10 @@ namespace Caro5D.Game
             if ((now - end).magnitude > 1) Debug.LogError($"the cell is at {now}, but the mouse is at {end}");
         }
 
+        /// <summary>Nothing lies over it and it is in the window. The library also finds what is far outside, where no mouse and no finger comes.</summary>
+        static bool IsInReach(VisualElement root, VisualElement target) =>
+            root.worldBound.Contains(target.worldBound.min) && root.worldBound.Contains(target.worldBound.max) && root.panel.Pick(target.worldBound.center) == target;
+
         /// <summary>Clicks in the middle of a button, if that is what the mouse finds there.</summary>
         IEnumerator Click(App app, string button)
         {
@@ -427,7 +431,7 @@ namespace Caro5D.Game
                 yield return null;
             }
             if (target == null) Debug.LogError($"there is no {button}");
-            else if (root.panel.Pick(target.worldBound.center) != target) Debug.LogError($"{button} is covered or outside the window");
+            else if (!IsInReach(root, target)) Debug.LogError($"{button} is covered or outside the window");
             else yield return Click(app, target.worldBound.center);
         }
 
@@ -1982,6 +1986,9 @@ namespace Caro5D.Game
         IEnumerator CancelPreview(App app, Move move)
         {
             app.LookAtDueBoards();
+            var board = app.View.CornersOf(move.Timeline, move.Board).ToList();
+            if (!app.Rig.Shows(board, 0)) app.Rig.Glide(() => app.Rig.Frame(board, App.PreviewInset, app.Rig.WideCell));
+            while (app.Rig.IsGliding) yield return null;
             app.Act(() => app.Session.Want(move.Card));
             yield return Click(app, app.Rig.ToPanel(app.View.InSpace(new Spot(move.Timeline, move.Board, move.Cell))));
             if (app.Session.Pending?.Move.ToString() != move.ToString()) Debug.LogError($"{move} is not previewed. {app.Hud.Message}");

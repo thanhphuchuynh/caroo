@@ -69,7 +69,7 @@ namespace Caro5D.Game
             var root = app.Rig.Surface.panel.visualTree;
             var target = root.Q(button);
             if (target == null) Debug.LogError($"there is no {button}");
-            else if (root.panel.Pick(target.worldBound.center) != target) Debug.LogError($"{button} is covered or outside the window");
+            else if (!IsInReach(root, target)) Debug.LogError($"{button} is covered or outside the window");
             else
             {
                 Finger(app, 0, UnityEngine.TouchPhase.Began, target.worldBound.center);
@@ -171,7 +171,13 @@ namespace Caro5D.Game
                 // Late in a long game a turn has several stones, and each may go back in time, which takes seconds to see.
                 yield return WaitUntil(() => app.Session.IsOver || (!app.IsBusy && !app.Session.IsComputersTurn), "a turn of the friend", 25);
                 if (app.Session.IsOver) break;
-                yield return Stone(app, new Bot(turn, Level.Normal).Choose(app.Session.State));
+                var (move, played) = (new Bot(turn, Level.Normal).Choose(app.Session.State), app.Session.State.History.Count);
+                yield return Stone(app, move);
+                if (app.Session.State.History.Count == played)
+                {
+                    Debug.LogError($"{move} was not played after {played} stones. {app.Hud.Message} pending {app.Session.Pending} glide {app.Rig.IsGliding} at {app.Rig.ToPanel(app.View.InSpace(new Spot(move.Timeline, move.Board, move.Cell)))} of {app.Rig.PanelSize}\n{GameRecord.Write(app.Session.State)}");
+                    break;
+                }
                 if (turn == 3) yield return Picture("game");
             }
             yield return WaitUntil(() => app.IsResultShown && friend.Room.End != OnlineEnd.None, "the end of the game");

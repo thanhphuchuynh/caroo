@@ -99,6 +99,9 @@ wait
 phone="-touch -size 2340x1080 -scale 1.8"
 check fingers $phone -fingers &
 check fingers-vietnamese $phone -fingers -vietnamese &
+check tall-preview-phone $phone -open "$games/tall-preview.txt" -cancel "-1 9 3 -2" &
+check tall-preview-phone-vietnamese $phone -vietnamese -open "$games/tall-preview.txt" -cancel "-1 9 3 -2" &
+check tall-preview-small -vietnamese -size 900x640 -open "$games/tall-preview.txt" -cancel "-1 9 3 -2" &
 check fingers-tablet -touch -size 1920x1200 -scale 1.6667 -fingers &
 check full-small -full -vietnamese -size 900x640 &
 wait

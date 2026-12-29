@@ -221,6 +221,9 @@ namespace Caro5D.Game
 
             preview = Box(game, "preview", "page");
             Drawings.Slate(preview);
+            // With much to say it would reach below a phone, and its buttons with it. Then it moves up, over the hand, until it ends above the ruler.
+            preview.RegisterCallback<GeometryChangedEvent>(_ =>
+                preview.style.translate = new Translate(0, -Mathf.Clamp(preview.layout.yMax - tools.layout.yMin + 4, 0, Mathf.Max(0, preview.layout.yMin - 4))));
 
             start = Overlay(root, "start");
             var card = start.Q("card");
